@@ -1,5 +1,4 @@
-import fs from "node:fs";
-import path from "node:path";
+import portfolioHtml from "../index.html";
 import MatrixRain from "./portfolio/MatrixRain";
 import SkillDepth from "./portfolio/SkillDepth";
 import Hero from "./portfolio/Hero";
@@ -8,8 +7,7 @@ import PortfolioNavigation from "./portfolio/PortfolioNavigation";
 import "./portfolio/portfolio.css";
 import "./portfolio/skills-depth.css";
 
-function getPortfolioMarkup() {
-  const source = fs.readFileSync(path.join(process.cwd(), "index.html"), "utf8");
+function getPortfolioMarkup(source) {
   const body = source.match(/<body[^>]*>([\s\S]*?)<\/body>/i)?.[1] ?? "";
 
   return body
@@ -30,7 +28,7 @@ function getPortfolioMarkup() {
 }
 
 export default function HomePage() {
-  const markup = getPortfolioMarkup();
+  const markup = getPortfolioMarkup(portfolioHtml);
   const [, content] = markup.split(/<!-- Hero Section -->[\s\S]*?<!-- About Me Section -->/);
   return (
     <main id="main-content" className="portfolio-page">

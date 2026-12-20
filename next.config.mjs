@@ -13,6 +13,13 @@ const nextConfig = {
     ...(process.env.DEV_TUNNEL_HOSTS || "").split(",").map((host) => host.trim()).filter(Boolean),
   ],
   serverExternalPackages: ["web-push"],
+  webpack(config) {
+    config.module.rules.push({
+      test: /\.html$/,
+      type: "asset/source",
+    });
+    return config;
+  },
   async headers() {
     return [
       {
