@@ -74,15 +74,15 @@ export function proxy(request) {
   if (portfolioHostnames.has(hostname)) {
     if (pathname === "/it" || pathname.startsWith("/it/")) {
       const publicPath = pathname.replace(/^\/it/, "") || "/";
-      return NextResponse.redirect(`https://${itHostname}${publicPath}`, 308);
+      return NextResponse.redirect(`https://${itHostname}${publicPath}${request.nextUrl.search}`, 308);
     }
     if (pathname === "/shop" || pathname.startsWith("/shop/")) {
       const publicPath = pathname.replace(/^\/shop/, "") || "/";
-      return NextResponse.redirect(`https://${shopHostname}${publicPath}`, 308);
+      return NextResponse.redirect(`https://${shopHostname}${publicPath}${request.nextUrl.search}`, 308);
     }
     if (pathname === "/ai" || pathname.startsWith("/ai/")) {
       const publicPath = pathname.replace(/^\/ai/, "") || "/";
-      return NextResponse.redirect(`https://${aiHostname}${publicPath}`, 308);
+      return NextResponse.redirect(`https://${aiHostname}${publicPath}${request.nextUrl.search}`, 308);
     }
   }
 
@@ -90,7 +90,7 @@ export function proxy(request) {
   if (hostname === itHostname) {
     if (pathname === "/it" || pathname.startsWith("/it/")) {
       const publicPath = pathname.replace(/^\/it/, "") || "/";
-      return NextResponse.redirect(`https://${itHostname}${publicPath}`, 308);
+      return NextResponse.redirect(`https://${itHostname}${publicPath}${request.nextUrl.search}`, 308);
     }
 
     if (pathname === "/robots.txt") {
@@ -110,7 +110,7 @@ export function proxy(request) {
   if (hostname === shopHostname) {
     if (pathname === "/shop" || pathname.startsWith("/shop/")) {
       const publicPath = pathname.replace(/^\/shop/, "") || "/";
-      return NextResponse.redirect(`https://${shopHostname}${publicPath}`, 308);
+      return NextResponse.redirect(`https://${shopHostname}${publicPath}${request.nextUrl.search}`, 308);
     }
 
     if (pathname === "/robots.txt") {
@@ -166,6 +166,6 @@ export const config = {
     "/robots.txt",
     "/sitemap.xml",
     // Rewrite page routes, while keeping shared assets and APIs on their original paths.
-    "/((?!(?:_next|api|assets|css|js|i18n|cv|devicon)(?:/|$)|favicon\\.ico$|sw\\.js$|manifest\\.webmanifest$).*)",
+    "/((?!(?:_next|api|assets|ai-assets|css|js|i18n|cv|devicon)(?:/|$)|favicon\\.ico$|sw\\.js$|manifest\\.webmanifest$).*)",
   ],
 };

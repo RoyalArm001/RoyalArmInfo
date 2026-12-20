@@ -1,5 +1,8 @@
 # RoyalArm AI
 
+For running the complete website through Cloudflare Tunnel, see
+[Cloudflared setup and checks](docs/cloudflared.md).
+
 **RoyalArm AI** is a personal AI chat website built with Next.js App Router, TypeScript, Tailwind CSS, and the official OpenAI SDK. Designed for deployment on Vercel at [ai.royalarm.uk](https://ai.royalarm.uk).
 
 ---

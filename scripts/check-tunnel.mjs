@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import http from "node:http";
+import https from "node:https";
+
+function get(url, headers) {
+  return new Promise((resolve, reject) => {
+    const transport = url.startsWith("https:") ? https : http;
+    const request = transport.get(url, { headers }, (response) => {
+      let body = "";
+      response.setEncoding("utf8");
+      response.on("data", (chunk) => { body += chunk; });
+      response.on("end", () => resolve({ status: response.statusCode, headers: response.headers, body }));
+      response.on("error", reject);
+    });
+    request.setTimeout(30000, () => request.destroy(new Error("Request timed out")));
+    request.on("error", reject);
+  });
+}
+
+// Run against a local production server without changing public DNS.
+const origin = process.env.CHECK_ORIGIN || "http://127.0.0.1:3000";
+const cases = [
+  ["www.royalarm.uk", "/", 200],
+  ["www.royalarm.uk", "/cv/en", 200],
+  ["www.royalarm.uk", "/cv/hy", 200],
+  ["it.royalarm.uk", "/", 200],
+  ["it.royalarm.uk", "/specialists", 200],
+  ["shop.royalarm.uk", "/", 200],
+  ["shop.royalarm.uk", "/google-chrome", 200],
+  ["ai.royalarm.uk", "/models", 200],
+  ["ai.royalarm.uk", "/ai-assets/sw.js", 200],
+  ["shop.royalarm.uk", "/ai-assets/sw.js", 200],
+  ["it.royalarm.uk", "/sw.js", 200],
+  ["it.royalarm.uk", "/manifest.webmanifest", 200],
+  ["shop.royalarm.uk", "/assets/software/7-zip.svg", 200],
+  ["shop.royalarm.uk", "/robots.txt", 200],
+  ["it.royalarm.uk", "/sitemap.xml", 200],
+  ["shop.royalarm.uk", "/sitemap.xml", 200],
+  ["www.royalarm.uk", "/shop?category=security", 308, "https://shop.royalarm.uk/?category=security"],
+  ["shop.royalarm.uk", "/shop/google-chrome?source=tunnel", 308, "https://shop.royalarm.uk/google-chrome?source=tunnel"],
+  ["www.royalarm.uk", "/it/specialists?source=tunnel", 308, "https://it.royalarm.uk/specialists?source=tunnel"],
+  ["www.royalarm.uk", "/ai/models?source=tunnel", 308, "https://ai.royalarm.uk/models?source=tunnel"],
+];
+
+for (const forwarded of [false, true]) {
+  for (const [host, path, status, location] of cases) {
+    const response = await get(`${origin}${path}`, forwarded
+        ? { host: "localhost:3000", "x-forwarded-host": host, "x-forwarded-proto": "https" }
+        : { host, "x-forwarded-proto": "https" });
+    const label = `${forwarded ? "forwarded" : "host"} ${host}${path}`;
+    assert.equal(response.status, status, label);
+    if (location) assert.equal(response.headers.location, location, label);
+    if (path.endsWith(".js")) assert.match(response.headers["content-type"], /javascript/, label);
+    if (path.endsWith(".svg")) assert.match(response.headers["content-type"], /image\/svg/, label);
+    const body = response.body;
+    if (path === "/robots.txt") assert.ok(body.includes(`Sitemap: https://${host}/sitemap.xml`), label);
+    console.log(`PASS ${label}`);
+  }
+}
+console.log(`Passed ${cases.length * 2} tunnel routing checks.`);

@@ -1,6 +1,17 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Use exact tunnel hostnames for development; production uses next start.
+  allowedDevOrigins: [
+    "royalarm.uk",
+    "www.royalarm.uk",
+    "it.royalarm.uk",
+    "shop.royalarm.uk",
+    "ai.royalarm.uk",
+    "royalarm.store",
+    "www.royalarm.store",
+    ...(process.env.DEV_TUNNEL_HOSTS || "").split(",").map((host) => host.trim()).filter(Boolean),
+  ],
   serverExternalPackages: ["web-push"],
   async headers() {
     return [

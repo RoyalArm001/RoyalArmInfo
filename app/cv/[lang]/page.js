@@ -58,8 +58,13 @@ export default async function Resume({ params }) {
           {sections.map(({ title, entries, profileLink }, index) => (
             <section key={title} id={`section-${index + 1}`}>
               <h2>{title}</h2>
-              <ul>{entries.map(([subject, detail]) => (
-                <li key={subject || detail}>{subject && <strong>{subject}</strong>}{detail && <span>{detail}</span>}</li>
+              <ul>{entries.map(([subject, detail, href]) => (
+                <li key={subject || detail}>
+                  {href ? (
+                    <a href={href}><strong>{subject}</strong><span>{href}</span></a>
+                  ) : subject && <strong>{subject}</strong>}
+                  {detail && <span>{detail}</span>}
+                </li>
               ))}</ul>
               {profileLink && <a href={profileLink.href} rel="me">{profileLink.label}</a>}
             </section>

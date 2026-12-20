@@ -17,6 +17,7 @@ export default function ShopClient() {
   const [selectedPlatform, setSelectedPlatform] = useState("all");
   const [selectedLicense, setSelectedLicense] = useState("all");
   const [selectedLetter, setSelectedLetter] = useState("ALL");
+  const [selectedPreset, setSelectedPreset] = useState("all");
   const [sortBy, setSortBy] = useState("popular");
   const [activeModalProduct, setActiveModalProduct] = useState(null);
   const lang = usePortfolioLanguage();
@@ -97,7 +98,23 @@ export default function ShopClient() {
         }
       }
 
-      // 5. Search query match
+      // 5. Preset toolkit match
+      let matchesPreset = true;
+      if (selectedPreset === "netadmin") {
+        const netIds = ["winbox", "wireshark", "tailscale", "wireguard", "nmap", "advanced-ip-scanner", "angry-ip-scanner", "putty", "winscp", "mobaxterm", "filezilla", "tcpview", "softperfect-network-scanner", "tightvnc", "anydesk", "rustdesk", "virtualbox", "docker", "ventoy", "rufus", "balena-etcher", "teamviewer"];
+        matchesPreset = netIds.includes(item.id) || item.categories.includes("network");
+      } else if (selectedPreset === "security") {
+        const secIds = ["bitwarden", "keepass", "veracrypt", "proton-vpn", "tor", "brave", "bleachbit", "nmap", "wireshark"];
+        matchesPreset = secIds.includes(item.id) || item.categories.includes("security") || item.categories.includes("antivirus");
+      } else if (selectedPreset === "ai_dev") {
+        const aiDevIds = ["ollama", "cursor-editor", "vscode", "pycharm-community", "intellij", "postman", "github-desktop", "git", "docker", "nodejs", "python", "dbeaver", "mysql", "xampp", "sublime-text", "notepad-plus-plus"];
+        matchesPreset = aiDevIds.includes(item.id) || item.categories.includes("ai");
+      } else if (selectedPreset === "fresh_pc") {
+        const freshIds = ["chrome", "firefox", "brave", "7zip", "bandizip", "winrar", "vlc", "aimp", "potplayer", "libreoffice", "onlyoffice", "sumatrapdf", "adobe-reader", "everything-search", "microsoft-powertoys", "sharex", "faststone", "kdwin", "font"];
+        matchesPreset = freshIds.includes(item.id);
+      }
+
+      // 6. Search query match
       const query = searchQuery.trim().toLowerCase();
       const matchesSearch =
         !query ||
@@ -109,7 +126,7 @@ export default function ShopClient() {
         (item.seoKeywords && item.seoKeywords.some((k) => k.toLowerCase().includes(query))) ||
         item.categories.some((c) => c.toLowerCase().includes(query));
 
-      return matchesCategory && matchesPlatform && matchesLicense && matchesLetter && matchesSearch;
+      return matchesCategory && matchesPlatform && matchesLicense && matchesLetter && matchesPreset && matchesSearch;
     });
 
     // Sorting options
@@ -124,7 +141,7 @@ export default function ShopClient() {
     }
 
     return list;
-  }, [selectedCategory, selectedPlatform, selectedLicense, selectedLetter, searchQuery, sortBy]);
+  }, [selectedCategory, selectedPlatform, selectedLicense, selectedLetter, selectedPreset, searchQuery, sortBy]);
 
   // Network.am-style Categorized Windows
   const windowCategories = useMemo(() => {
@@ -231,8 +248,8 @@ export default function ShopClient() {
       titleGradient: "Պաշտոնական Բեռնումներ",
       subtitle:
         "Բրաուզերներ, Օֆիսային փաթեթներ, ծրագրավորման գործիքներ, դիզայն և համակարգային կոմունալներ։ 100% ստուգված և պաշտոնական հղումներ Սիփան Դանիելյանի կողմից (նման Network.am ինֆոբազային)։",
-      statTools: "45+ Անհրաժեշտ Ծրագրեր",
-      statToolsSub: "Բրաուզերներ, Office, Dev, Tools",
+      statTools: `${PRODUCTS.length}+ Անհրաժեշտ Ծրագրեր`,
+      statToolsSub: "Բրաուզերներ, Office, AI, Dev & Net",
       statLinks: "100% Պաշտոնական Հղումներ",
       statLinksSub: "Ուղիղ մշակողների կայքերից",
       statClean: "Առանց Վիրուսների & Գովազդի",
@@ -291,8 +308,8 @@ export default function ShopClient() {
       titleGradient: "Official Downloads",
       subtitle:
         "High-performance browsers, office productivity suites, developer IDEs, multimedia and system utilities. 100% verified official vendor links curated by Sipan Danielyan.",
-      statTools: "45+ Essential Tools",
-      statToolsSub: "Browsers, Office, Dev & Media",
+      statTools: `${PRODUCTS.length}+ Essential Tools`,
+      statToolsSub: "Browsers, Office, AI, Dev & Net",
       statLinks: "100% Official Links",
       statLinksSub: "Direct from verified vendors",
       statClean: "Zero Malware Guarantee",
@@ -351,8 +368,8 @@ export default function ShopClient() {
       titleGradient: "Официальные Загрузки",
       subtitle:
         "Браузеры, офисные пакеты, среды разработки, дизайн и системные утилиты. 100% проверенные официальные ссылки от Сипана Даниеляна.",
-      statTools: "45+ Проверенных Программ",
-      statToolsSub: "Браузеры, Офис, Dev и Графика",
+      statTools: `${PRODUCTS.length}+ Проверенных Программ`,
+      statToolsSub: "Браузеры, Офис, ИИ, Dev и Сеть",
       statLinks: "100% Официальные Ссылки",
       statLinksSub: "Напрямую от разработчиков",
       statClean: "Без Вирусов и Рекламы",
@@ -712,6 +729,32 @@ export default function ShopClient() {
             </div>
           </div>
 
+          {/* Curated IT & PC Bundles Strip */}
+          <div className="shop-filters-row" style={{ marginBottom: "0.75rem", paddingBottom: "0.75rem", borderBottom: "1px solid var(--shop-border)" }}>
+            <div className="shop-platform-pills" style={{ flexWrap: "wrap", gap: "0.45rem" }}>
+              <span className="shop-platform-label">
+                {lang === "hy" ? "Փաթեթներ:" : lang === "ru" ? "Наборы:" : "Bundles:"}
+              </span>
+              {[
+                { id: "all", hy: "✨ Բոլորը", en: "✨ All Bundles", ru: "✨ Все пакеты" },
+                { id: "fresh_pc", hy: "💻 Նոր Համակարգչի Փաթեթ", en: "💻 Fresh PC Kit", ru: "💻 Набор для нового ПК" },
+                { id: "netadmin", hy: "🌐 Ցանցային & SysAdmin", en: "🌐 Network & SysAdmin", ru: "🌐 Сеть и Админ" },
+                { id: "ai_dev", hy: "🤖 AI & Ծրագրավորում", en: "🤖 AI & Developer", ru: "🤖 ИИ и Разработка" },
+                { id: "security", hy: "🛡️ Անվտանգություն & VPN", en: "🛡️ Security & Privacy", ru: "🛡️ Защита и VPN" },
+              ].map((b) => (
+                <button
+                  key={b.id}
+                  type="button"
+                  data-preset={b.id}
+                  className={`shop-pill-btn ${selectedPreset === b.id ? "active" : ""}`}
+                  onClick={() => setSelectedPreset(b.id)}
+                >
+                  {lang === "hy" ? b.hy : lang === "ru" ? b.ru : b.en}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* Categories Pill Bar */}
           <div className="shop-categories-bar" role="tablist">
             {SHOP_CATEGORIES.map((cat) => {
@@ -760,7 +803,7 @@ export default function ShopClient() {
           <span className="shop-results-count">
             {t.resultsCount} <strong>{filteredProducts.length}</strong> {t.ofTotal} {PRODUCTS.length}
           </span>
-          {(searchQuery || selectedCategory !== "all" || selectedPlatform !== "all" || selectedLicense !== "all" || selectedLetter !== "ALL") && (
+          {(searchQuery || selectedCategory !== "all" || selectedPlatform !== "all" || selectedLicense !== "all" || selectedLetter !== "ALL" || selectedPreset !== "all") && (
             <button
               type="button"
               className="shop-pill-btn"
@@ -770,6 +813,7 @@ export default function ShopClient() {
                 setSelectedPlatform("all");
                 setSelectedLicense("all");
                 setSelectedLetter("ALL");
+                setSelectedPreset("all");
               }}
             >
               ✕ {t.clearSearch}
@@ -795,6 +839,7 @@ export default function ShopClient() {
                 setSelectedPlatform("all");
                 setSelectedLicense("all");
                 setSelectedLetter("ALL");
+                setSelectedPreset("all");
               }}
             >
               {t.clearSearch}
@@ -1054,7 +1099,7 @@ export default function ShopClient() {
 
             {/* Description */}
             <p className="shop-card-desc" style={{ WebkitLineClamp: "unset", fontSize: "0.95rem" }}>
-              {activeModalProduct.fullText || getProductDesc(activeModalProduct)}
+              {lang === "en" ? (activeModalProduct.fullText || getProductDesc(activeModalProduct)) : getProductDesc(activeModalProduct)}
             </p>
 
             {/* Download Options Box */}
