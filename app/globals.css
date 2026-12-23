@@ -638,6 +638,24 @@ html:has(.kino-root) textarea:focus-visible {
   outline-offset: 0 !important;
 }
 
+html:has(.search-root) a:focus-visible,
+html:has(.search-root) button:focus-visible,
+html:has(.search-root) select:focus-visible {
+  outline: 2px solid #38bdf8 !important;
+  outline-offset: 2px !important;
+}
+
+html:has(.kino-root) a:focus-visible,
+html:has(.kino-root) button:focus-visible {
+  outline: 2px solid #fb7185 !important;
+  outline-offset: 2px !important;
+}
+
+html:has(.search-root) body,
+html:has(.kino-root) body {
+  font-family: "Manrope", "Noto Sans Armenian", "Segoe UI", sans-serif;
+}
+
 /* Route streaming fallback (app/loading.js) */
 .route-loading-shell {
   display: grid;

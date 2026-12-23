@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Clapperboard,
   Compass,
+  ExternalLink,
   Film,
   Headphones,
   Languages,
@@ -11,18 +12,28 @@ import {
   PackageSearch,
   UserCheck,
 } from "lucide-react";
+import st from "./app-launcher.module.css";
 
 const APPS = [
-  { name: "Որոնում", sub: "ai.royalarm.uk", href: "https://ai.royalarm.uk/", icon: Compass, color: "#0284c7" },
-  { name: "Թարգմանիչ", sub: "HY · EN · RU", href: "https://ai.royalarm.uk/translate", icon: Languages, color: "#2563eb" },
-  { name: "Ծրագրեր", sub: "shop.royalarm.uk", href: "https://shop.royalarm.uk/", icon: PackageSearch, color: "#059669" },
-  { name: "ԿինոArm", sub: "kinoarm.royalarm.uk", href: "https://kinoarm.royalarm.uk/", icon: Clapperboard, color: "#e11d48" },
-  { name: "Film", sub: "film.royalarm.uk", href: "https://film.royalarm.uk/", icon: Film, color: "#db2777" },
-  { name: "Օգնություն", sub: "it.royalarm.uk", href: "https://it.royalarm.uk/", icon: Headphones, color: "#0d9488" },
-  { name: "Հեղինակ", sub: "royalarm.uk", href: "https://www.royalarm.uk/", icon: UserCheck, color: "#4f46e5" },
+  { hy: "Որոնում", en: "Search", href: "https://ai.royalarm.uk/", icon: Compass, color: "#0284c7" },
+  { hy: "Թարգմանիչ", en: "Translate", href: "https://ai.royalarm.uk/translate", icon: Languages, color: "#2563eb" },
+  { hy: "Ծրագրեր", en: "Software", href: "https://shop.royalarm.uk/", icon: PackageSearch, color: "#059669" },
+  { hy: "ԿինոArm", en: "KinoArm", href: "https://kinoarm.royalarm.uk/", icon: Clapperboard, color: "#e11d48" },
+  { hy: "Film", en: "Film", href: "https://film.royalarm.uk/", icon: Film, color: "#c026d3" },
+  { hy: "Օգնություն", en: "IT Help", href: "https://it.royalarm.uk/", icon: Headphones, color: "#0d9488" },
 ];
 
-export default function AppLauncher({ buttonClass }: { buttonClass?: string }) {
+export default function AppLauncher({
+  buttonClass,
+  lang = "hy",
+  light = false,
+  iconOnly = false,
+}: {
+  buttonClass?: string;
+  lang?: "hy" | "en";
+  light?: boolean;
+  iconOnly?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
 
@@ -43,84 +54,62 @@ export default function AppLauncher({ buttonClass }: { buttonClass?: string }) {
   }, [open]);
 
   return (
-    <div ref={wrapRef} style={{ position: "relative" }}>
+    <div ref={wrapRef} className={st.wrap}>
       <button
         type="button"
-        className={buttonClass}
-        aria-label="RoyalArm ծառայություններ"
+        className={`${buttonClass ?? ""} ${st.trigger}`}
+        aria-label={lang === "hy" ? "RoyalArm ծառայություններ" : "RoyalArm apps"}
         aria-expanded={open}
+        title={lang === "hy" ? "Հավելվածներ" : "Apps"}
         onClick={() => setOpen((v) => !v)}
       >
-        <LayoutGrid size={16} />
-        <span>Հավելվածներ</span>
+        <LayoutGrid size={17} />
+        {!iconOnly && <span>{lang === "hy" ? "Հավելվածներ" : "Apps"}</span>}
       </button>
 
       {open && (
-        <div
-          role="menu"
-          style={{
-            position: "absolute",
-            top: "calc(100% + 10px)",
-            right: 0,
-            width: "min(330px, 90vw)",
-            padding: "14px",
-            borderRadius: "22px",
-            border: "1px solid var(--border, rgba(255,255,255,0.18))",
-            background: "var(--surface-strong, rgba(15, 23, 42, 0.96))",
-            color: "var(--ink, #f8fafc)",
-            backdropFilter: "blur(24px)",
-            boxShadow: "0 22px 54px rgba(2, 8, 20, 0.42)",
-            zIndex: 80,
-          }}
-        >
-          <div style={{ fontSize: "12px", fontWeight: 700, opacity: 0.72, marginBottom: "10px", paddingInline: "6px" }}>
-            RoyalArm Համակարգ
+        <div role="menu" className={`${st.panel} ${light ? st.panelLight : ""}`}>
+          <div className={st.heading}>
+            {lang === "hy" ? "RoyalArm Համակարգ" : "RoyalArm Ecosystem"}
           </div>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-              gap: "8px",
-            }}
-          >
+
+          <div className={st.grid}>
             {APPS.map((item) => {
               const Icon = item.icon;
               return (
-                <a
-                  key={item.href}
-                  href={item.href}
-                  role="menuitem"
-                  style={{
-                    display: "grid",
-                    justifyItems: "center",
-                    gap: "6px",
-                    padding: "10px 6px",
-                    borderRadius: "16px",
-                    textDecoration: "none",
-                    color: "inherit",
-                    textAlign: "center",
-                    transition: "background 0.16s ease, transform 0.16s ease",
-                  }}
-                >
+                <a key={item.href} href={item.href} role="menuitem" className={st.item}>
                   <span
-                    style={{
-                      width: "40px",
-                      height: "40px",
-                      borderRadius: "13px",
-                      display: "grid",
-                      placeItems: "center",
-                      background: item.color,
-                      color: "#fff",
-                      boxShadow: `0 6px 18px ${item.color}55`,
-                    }}
+                    className={st.iconBox}
+                    style={{ background: item.color, boxShadow: `0 6px 18px ${item.color}44` }}
                   >
                     <Icon size={20} />
                   </span>
-                  <span style={{ fontSize: "12px", fontWeight: 700, lineHeight: 1.2 }}>{item.name}</span>
+                  <span className={st.label}>{lang === "hy" ? item.hy : item.en}</span>
                 </a>
               );
             })}
           </div>
+
+          <a href="https://www.royalarm.uk/" role="menuitem" className={st.authorCard}>
+            <span
+              className={st.iconBox}
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 11,
+                background: "linear-gradient(135deg, #4f46e5, #0ea5e9)",
+              }}
+            >
+              <UserCheck size={18} />
+            </span>
+            <span className={st.authorText}>
+              <span className={st.authorName}>
+                {lang === "hy" ? "Հեղինակ · Սիփան Դանիելյան" : "Author · Sipan Danielyan"}
+              </span>
+              <span className={st.authorSub}>royalarm.uk</span>
+            </span>
+            <ExternalLink size={14} style={{ marginLeft: "auto", opacity: 0.6 }} />
+          </a>
         </div>
       )}
     </div>

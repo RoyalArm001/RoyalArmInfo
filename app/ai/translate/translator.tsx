@@ -165,26 +165,17 @@ export default function Translator() {
       <Sky scene={wx.scene} day={wx.day} />
 
       <header className={s.topbar}>
-        <div className={s.topActions}>
+        <div className={s.topGroup}>
           <a href="/" className={s.pill}>
             ← Որոնում
           </a>
-          <a href="https://www.royalarm.uk" className={s.pill}>
-            Հեղինակ
-          </a>
-          <a href="https://shop.royalarm.uk" className={s.pill}>
-            Ծրագրեր
-          </a>
-          <a href="https://kinoarm.royalarm.uk" className={s.pill}>
-            Կինո
-          </a>
         </div>
 
-        <div className={s.topActions}>
+        <div className={s.topGroup}>
           <span className={s.pill}>
-            {wx.city || "Երևան"} · {wx.temp}°C
+            <span className={s.hideSm}>{wx.city || "Երևան"} ·</span> <strong>{wx.temp}°C</strong>
           </span>
-          <AppLauncher buttonClass={s.pill} />
+          <AppLauncher buttonClass={s.pill} light={!isDark} iconOnly />
         </div>
       </header>
 

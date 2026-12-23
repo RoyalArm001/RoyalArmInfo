@@ -261,6 +261,7 @@ async function search(original: string, raw: boolean) {
   }
   function addImage(h: Omit<Hit, "host" | "trust" | "engines" | "kind">, trust = 90) {
     if (!h.thumb || images.some((i) => i.thumb === h.thumb)) return;
+    if (relevance(h.title + " " + h.snippet, sets) === 0) return;
     images.push({ ...h, kind: "image", host: hostOf(h.url), trust, engines: 1 });
   }
 
@@ -306,6 +307,7 @@ async function search(original: string, raw: boolean) {
           url: `https://shop.royalarm.uk/${p.slug}`,
           snippet: clean(p.descriptionHy || p.description || "", 260),
           kind: "software",
+          thumb: p.thumbnail || undefined,
           official: true,
         },
         i,
@@ -335,8 +337,8 @@ async function search(original: string, raw: boolean) {
   }
   if (
     top &&
-    relevance(stripTitle(top.title), [tokens(term)]) >= 0.5 &&
-    relevance(term, [tokens(stripTitle(top.title))]) >= 0.6
+    relevance(stripTitle(top.title), [tokens(term), tokens(translated)]) >= 0.5 &&
+    relevance(term, [tokens(stripTitle(top.title))]) >= 0.5
   )
     panel = {
       title: top.title,
@@ -544,8 +546,10 @@ async function search(original: string, raw: boolean) {
     getJSON<any>(endpoint("space") + enc(translated)).then((d) =>
       (d.collection?.items ?? []).forEach((item: any) => {
         const m = item.data?.[0];
-        if (m?.nasa_id && item.links?.[0]?.href)
-          addImage({ title: clean(m.title, 120), url: "https://images.nasa.gov/details/" + enc(m.nasa_id), snippet: clean(m.description, 200), thumb: item.links[0].href }, 97);
+        if (!m?.nasa_id || !item.links?.[0]?.href) return;
+        const title = clean(m.title, 120);
+        if (relevance(title, sets) === 0) return;
+        addImage({ title, url: "https://images.nasa.gov/details/" + enc(m.nasa_id), snippet: clean(m.description, 200), thumb: item.links[0].href }, 97);
       }),
     ),
     "img-b",

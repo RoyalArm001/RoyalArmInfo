@@ -2,9 +2,9 @@ import s from "./search.module.css";
 
 export type Scene = "clear" | "partly" | "cloudy" | "fog" | "rain" | "snow" | "storm";
 
-// Decorative animated sky. Pure CSS layers, hidden from assistive tech.
+// Decorative atmospheric sky. Pure CSS/SVG layers, hidden from assistive tech.
 export default function Sky({ scene, day }: { scene: Scene; day: boolean }) {
-  const clouds = scene === "partly" ? 3 : scene === "clear" ? 0 : 6;
+  const clouds = scene === "partly" ? 3 : scene === "clear" ? 0 : 4;
   return (
     <div className={s.sky} aria-hidden="true">
       {!day && (scene === "clear" || scene === "partly") && <div className={s.stars} />}
@@ -16,17 +16,39 @@ export default function Sky({ scene, day }: { scene: Scene; day: boolean }) {
       {scene === "storm" && <div className={s.flash} />}
       {scene === "snow" && <div className={s.snow} />}
       {scene === "fog" && <div className={s.fog} />}
-      <svg className={s.mountains} viewBox="0 0 1440 260" preserveAspectRatio="none">
+      <svg className={s.mountains} viewBox="0 0 1440 240" preserveAspectRatio="xMidYMax slice">
+        <defs>
+          <linearGradient id="mtnFarGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--mtn-far)" />
+            <stop offset="100%" stopColor="var(--mtn-near)" stopOpacity="0.45" />
+          </linearGradient>
+          <linearGradient id="mtnNearGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--mtn-near)" />
+            <stop offset="100%" stopColor="var(--mtn-base)" />
+          </linearGradient>
+          <linearGradient id="mtnCapGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--mtn-cap)" />
+            <stop offset="100%" stopColor="var(--mtn-cap)" stopOpacity="0" />
+          </linearGradient>
+        </defs>
         <path
-          className={s.far}
-          d="M0 260V196l120-30 110 18 130-46 120 28 90-20 140-74 70 26 60-8 120-70 50 22 70 54 110 18 90 40 160-6v112z"
+          fill="url(#mtnFarGrad)"
+          d="M0 240V172c90-18 170-26 250-10 85 17 155-32 230-34 80-2 150 34 220 18 75-18 135-62 215-64 80-2 145 48 225 48 80 0 175-30 300-14v124z"
         />
-        {/* Masis & Sis silhouette */}
+        {/* Gentle Masis & Sis inspired horizon */}
         <path
-          className={s.near}
-          d="M0 260v-38l180-16 160 10 150-44 120-24 130-92 40-6 60 30 70 52 50 20 60-22 50-30 60 34 90 52 120 26 150 8v140z"
+          fill="url(#mtnNearGrad)"
+          d="M0 240v-44l150-18 165 14 145-36 135-26 115-64 38-20 42 20 82 48 64 20 46-24 44-32 58 34 90 48 166 12v116z"
         />
-        <path className={s.cap} d="M780 46l40-6 60 30 34 26-44-8-30 10-36-14-40 16-30-6z" />
+        <path
+          fill="url(#mtnCapGrad)"
+          d="M710 66l38-20 42 20 38 22c-16-6-28 2-40 6-14 4-24-4-38-2-14 2-24 10-40 6-12-4-18-10-28-14z"
+        />
+        <path
+          fill="url(#mtnCapGrad)"
+          d="M1082 100l44-32 42 24c-14-4-24 4-36 8-12 4-22-2-32 4-10 4-14 2-18-4z"
+          opacity="0.7"
+        />
       </svg>
     </div>
   );
