@@ -21,6 +21,11 @@ const E = {
   code: "aHR0cHM6Ly9hcGkuc3RhY2tleGNoYW5nZS5jb20vMi4zL3NlYXJjaC9hZHZhbmNlZD9vcmRlcj1kZXNjJnNvcnQ9cmVsZXZhbmNlJmFjY2VwdGVkPVRydWUmcGFnZXNpemU9NiZzaXRlPXN0YWNrb3ZlcmZsb3cmcT0=",
   spell: "aHR0cHM6Ly9hcGkubGFuZ3VhZ2V0b29sLm9yZy92Mi9jaGVjaw==",
   sky: "aHR0cHM6Ly9hcGkub3Blbi1tZXRlby5jb20vdjEvZm9yZWNhc3Q/Y3VycmVudD10ZW1wZXJhdHVyZV8ybSxhcHBhcmVudF90ZW1wZXJhdHVyZSx3ZWF0aGVyX2NvZGUsaXNfZGF5LHdpbmRfc3BlZWRfMTBtLHJlbGF0aXZlX2h1bWlkaXR5XzJtJmRhaWx5PXRlbXBlcmF0dXJlXzJtX21heCx0ZW1wZXJhdHVyZV8ybV9taW4mZm9yZWNhc3RfZGF5cz0xJnRpbWV6b25lPWF1dG8m",
+  tr1: "aHR0cHM6Ly90cmFuc2xhdGUuZ29vZ2xlYXBpcy5jb20vdHJhbnNsYXRlX2Evc2luZ2xlP2NsaWVudD1ndHgmZHQ9dCZkdD1iZCZzbD17c30mdGw9e3R9JnE9",
+  imdb: "aHR0cHM6Ly92My5zZy5tZWRpYS1pbWRiLmNvbS9zdWdnZXN0aW9uL3tjfS97cX0uanNvbg==",
+  tvmaze: "aHR0cHM6Ly9hcGkudHZtYXplLmNvbS9zZWFyY2gvc2hvd3M/cT0=",
+  tvmazePop: "aHR0cHM6Ly9hcGkudHZtYXplLmNvbS9zaG93cz9wYWdlPTA=",
+  archive: "aHR0cHM6Ly9hcmNoaXZlLm9yZy9hZHZhbmNlZHNlYXJjaC5waHA/ZmxbXT1pZGVudGlmaWVyLHRpdGxlLHllYXIsZGVzY3JpcHRpb24sZG93bmxvYWRzJnJvd3M9MTImb3V0cHV0PWpzb24mcT0=",
 } as const;
 
 const decoded = new Map<string, string>();

@@ -53,6 +53,9 @@ const COPY = {
 function isExcludedRoute(hostname, pathname) {
   return (
     hostname.startsWith("ai.") ||
+    /^(film|kinoarm)\./.test(hostname) ||
+    pathname.startsWith("/kino") ||
+    pathname.startsWith("/film") ||
     pathname.startsWith("/admin") ||
     pathname.startsWith("/ai") ||
     pathname.startsWith("/cv")
@@ -129,7 +132,7 @@ export default function SiteEntryLoader() {
       isSearchCrawler ||
       document.documentElement.dataset.skipEntryLoader === "1" ||
       isExcludedRoute(hostname, pathname) ||
-      document.querySelector(".search-root, [data-admin-page], .resume-sheet")
+      document.querySelector(".search-root, .kino-root, [data-admin-page], .resume-sheet")
     ) {
       setPhase("hidden");
       return undefined;

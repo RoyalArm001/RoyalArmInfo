@@ -1,4 +1,5 @@
 import Script from "next/script";
+import PwaRegister from "./PwaRegister";
 import SiteEntryLoader from "./SiteEntryLoader";
 import "./globals.css";
 
@@ -87,6 +88,12 @@ export const metadata = {
     },
   },
   icons: { icon: "/assets/LogoArm.png", apple: "/assets/royalarm-logo-180.png" },
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: "RoyalArm",
+    statusBarStyle: "black-translucent",
+  },
 };
 
 export const viewport = {
@@ -126,8 +133,11 @@ export default function RootLayout({ children }) {
         sameAs: [
           "https://www.royalarm.uk",
           "https://ai.royalarm.uk",
+          "https://ai.royalarm.uk/translate",
           "https://it.royalarm.uk",
           "https://shop.royalarm.uk",
+          "https://kinoarm.royalarm.uk",
+          "https://film.royalarm.uk",
           "https://gen.royalarm.uk",
           "https://www.royalarm.uk/cv/en",
           "https://www.royalarm.uk/cv/hy",
@@ -208,7 +218,7 @@ export default function RootLayout({ children }) {
         <script
           id="theme-init"
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var p=location.pathname;var h=location.hostname.toLowerCase();var isAi=h.indexOf('ai.')===0||p.indexOf('/ai')===0;var saved=localStorage.getItem('portfolio-theme');var theme=isAi?'dark':(saved==='light'?'light':'dark');document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme;if(isAi||p.indexOf('/admin')===0||p.indexOf('/cv')===0){document.documentElement.dataset.skipEntryLoader='1';}}catch(e){document.documentElement.dataset.theme='dark';}})();`,
+            __html: `(function(){try{var p=location.pathname;var h=location.hostname.toLowerCase();var isAi=h.indexOf('ai.')===0||p.indexOf('/ai')===0;var isKino=h.indexOf('kinoarm.')===0||h.indexOf('film.')===0||p.indexOf('/kino')===0||p.indexOf('/film')===0;var saved=localStorage.getItem('portfolio-theme');var theme=(isAi||isKino)?'dark':(saved==='light'?'light':'dark');document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme;if(isAi||isKino||p.indexOf('/admin')===0||p.indexOf('/cv')===0){document.documentElement.dataset.skipEntryLoader='1';}}catch(e){document.documentElement.dataset.theme='dark';}})();`,
           }}
         />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -229,6 +239,7 @@ export default function RootLayout({ children }) {
         <a href="#main-content" className="skip-link">Skip to main content</a>
         {children}
         <SiteEntryLoader />
+        <PwaRegister />
         <Script src="/js/script.js?v=portfolio-navigation-20260920" strategy="afterInteractive" />
       </body>
     </html>

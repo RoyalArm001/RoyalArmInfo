@@ -624,9 +624,18 @@ html.entry-loader-lock body {
 
 html[data-skip-entry-loader="1"] .site-entry-loader,
 html:has(.search-root) .site-entry-loader,
+html:has(.kino-root) .site-entry-loader,
 html:has([data-admin-page]) .site-entry-loader,
 html:has(.resume-sheet) .site-entry-loader {
   display: none !important;
+}
+
+html:has(.search-root) input:focus-visible,
+html:has(.search-root) textarea:focus-visible,
+html:has(.kino-root) input:focus-visible,
+html:has(.kino-root) textarea:focus-visible {
+  outline: none !important;
+  outline-offset: 0 !important;
 }
 
 /* Route streaming fallback (app/loading.js) */

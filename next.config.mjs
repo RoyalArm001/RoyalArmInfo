@@ -8,6 +8,8 @@ const nextConfig = {
     "it.royalarm.uk",
     "shop.royalarm.uk",
     "ai.royalarm.uk",
+    "kinoarm.royalarm.uk",
+    "film.royalarm.uk",
     "royalarm.store",
     "www.royalarm.store",
     ...(process.env.DEV_TUNNEL_HOSTS || "").split(",").map((host) => host.trim()).filter(Boolean),

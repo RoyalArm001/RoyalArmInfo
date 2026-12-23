@@ -1,9 +1,10 @@
 import { NextRequest } from "next/server";
+import { PRODUCTS } from "../../../lib/shopData";
 import { autocorrect } from "../../ai/fixes";
 import { cached, endpoint, getJSON } from "./sources";
 import { MIN_TRUST, hostOf, normalize, trustOf } from "./trust";
 
-type Kind = "web" | "ref" | "science" | "news" | "code" | "image";
+type Kind = "web" | "ref" | "science" | "news" | "code" | "software" | "image";
 type Hit = {
   title: string;
   url: string;
@@ -42,7 +43,15 @@ function clean(s = "", max = 300) {
     .slice(0, max);
 }
 
-const KIND_BOOST: Record<Kind, number> = { web: 5, ref: 4, news: 2, code: 0, science: -5, image: 0 };
+const KIND_BOOST: Record<Kind, number> = {
+  software: 10,
+  web: 5,
+  ref: 4,
+  news: 2,
+  code: 0,
+  science: -5,
+  image: 0,
+};
 
 function detectLang(q: string) {
   if (/[\u0531-\u058F]/.test(q)) return "hy";
@@ -165,6 +174,15 @@ async function suggest(q: string, lang: string) {
     ]);
     const seen = new Set<string>([q.toLowerCase()]);
     const list: string[] = [];
+    const ql = base.toLowerCase();
+    for (const p of PRODUCTS as any[]) {
+      if (list.length >= 2) break;
+      const n = String(p.name || "");
+      if (n && n.toLowerCase().includes(ql) && !seen.has(n.toLowerCase())) {
+        seen.add(n.toLowerCase());
+        list.push(n);
+      }
+    }
     const lists = results.map((r) => (r.status === "fulfilled" && Array.isArray(r.value) ? r.value : []));
     for (let i = 0; i < 8 && list.length < 8; i++)
       for (const l of lists) {
@@ -245,6 +263,43 @@ async function search(original: string, raw: boolean) {
     if (!h.thumb || images.some((i) => i.thumb === h.thumb)) return;
     images.push({ ...h, kind: "image", host: hostOf(h.url), trust, engines: 1 });
   }
+
+  // Integrated RoyalArm Shop verified software catalog.
+  const softTerms = tokens(term);
+  const softIntent = /(ծրագ|բրաուզեր|օֆիս|antivirus|software|app|program|browser|download)/i.test(term);
+  const softHits: { p: any; s: number }[] = [];
+  for (const p of PRODUCTS as any[]) {
+    const hay = [p.name, p.nameHy, p.nameRu, p.category, p.vendor, p.description, p.descriptionHy]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    const nameL = String(p.name || "").toLowerCase();
+    let sc = 0;
+    if (nameL === term.toLowerCase()) sc += 40;
+    else if (nameL.includes(term.toLowerCase())) sc += 26;
+    for (const w of softTerms) {
+      if (nameL.includes(w)) sc += 14;
+      else if (hay.includes(w)) sc += 5;
+    }
+    if (softIntent && sc === 0 && (p.featured || p.ratingValue >= 4.9)) sc = 4;
+    if (sc >= (softIntent ? 4 : 10)) softHits.push({ p, s: sc });
+  }
+  softHits
+    .sort((a, b) => b.s - a.s)
+    .slice(0, softIntent ? 10 : 6)
+    .forEach(({ p, s }, i) => {
+      add(
+        {
+          title: `${p.name}${p.version ? " " + p.version : ""} — RoyalArm Shop`,
+          url: `https://shop.royalarm.uk/${p.slug}`,
+          snippet: clean(p.descriptionHy || p.description || "", 260),
+          kind: "software",
+          official: true,
+        },
+        i,
+        { trust: 98, loose: true, boost: Math.min(s, 30) },
+      );
+    });
 
   // Encyclopedia results + knowledge panel + vetted references.
   pages.forEach((p: any, i: number) => {

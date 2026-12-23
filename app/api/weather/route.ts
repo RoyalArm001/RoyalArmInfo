@@ -23,6 +23,19 @@ const LABEL: Record<string, string> = {
   rain: "Անձրև",
 };
 
+const CITY_HY: Record<string, string> = {
+  yerevan: "Երևան",
+  gyumri: "Գյումրի",
+  vanadzor: "Վանաձոր",
+  jermuk: "Ջերմուկ",
+  abovyan: "Աբովյան",
+  kapan: "Կապան",
+  dilijan: "Դիլիջան",
+  vagharshapat: "Վաղարշապատ",
+  etchmiadzin: "Էջմիածին",
+  hrazdan: "Հրազդան",
+};
+
 function num(v: string | null | undefined) {
   const n = v == null || v === "" ? NaN : Number(v);
   return Number.isFinite(n) ? n : null;
@@ -45,6 +58,7 @@ export async function GET(req: NextRequest) {
       }
     }
   }
+  if (city) city = CITY_HY[city.trim().toLowerCase()] ?? city;
   if (lat == null || lon == null || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
     lat = 40.1792;
     lon = 44.4991;

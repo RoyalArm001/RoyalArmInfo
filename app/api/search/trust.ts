@@ -8,6 +8,10 @@ const OFFICIAL =
 
 const TIERS: [number, string][] = [
   [
+    98,
+    "royalarm.uk",
+  ],
+  [
     96,
     // International bodies and Armenian state / academic institutions.
     "who.int un.org unesco.org unicef.org worldbank.org imf.org oecd.org europa.eu esa.int cern.ch iaea.org wto.org ilo.org fao.org icrc.org coe.int osce.org nato.int ipcc.ch unep.org wmo.int iea.org " +

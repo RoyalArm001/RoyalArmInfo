@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 const itHostname = "it.royalarm.uk";
 const shopHostname = "shop.royalarm.uk";
 const aiHostname = "ai.royalarm.uk";
+const kinoHostname = "kinoarm.royalarm.uk";
+const filmHostname = "film.royalarm.uk";
 const portfolioHostnames = new Set([
   "royalarm.uk",
   "www.royalarm.uk",
@@ -84,6 +86,14 @@ export function proxy(request) {
       const publicPath = pathname.replace(/^\/ai/, "") || "/";
       return NextResponse.redirect(`https://${aiHostname}${publicPath}${request.nextUrl.search}`, 308);
     }
+    if (pathname === "/kino" || pathname.startsWith("/kino/")) {
+      const publicPath = pathname.replace(/^\/kino/, "") || "/";
+      return NextResponse.redirect(`https://${kinoHostname}${publicPath}${request.nextUrl.search}`, 308);
+    }
+    if (pathname === "/film" || pathname.startsWith("/film/")) {
+      const publicPath = pathname.replace(/^\/film/, "") || "/";
+      return NextResponse.redirect(`https://${filmHostname}${publicPath}${request.nextUrl.search}`, 308);
+    }
   }
 
   // 2. Handle it.royalarm.uk subdomain
@@ -149,6 +159,22 @@ export function proxy(request) {
     return NextResponse.rewrite(destination);
   }
 
+  // 5. Handle kinoarm.royalarm.uk & film.royalarm.uk (same pages, two domains)
+  if (hostname === kinoHostname || hostname === filmHostname || hostname.startsWith("kinoarm.") || hostname.startsWith("film.")) {
+    if (pathname === "/robots.txt") {
+      return createSubdomainRobotsResponse(hostname);
+    }
+
+    const destination = request.nextUrl.clone();
+    if (pathname === "/") {
+      destination.pathname = "/kino";
+    } else if (!pathname.startsWith("/kino") && !pathname.startsWith("/api") && !pathname.startsWith("/_next")) {
+      destination.pathname = `/kino${pathname}`;
+    }
+
+    return NextResponse.rewrite(destination);
+  }
+
   return NextResponse.next();
 }
 
@@ -161,11 +187,15 @@ export const config = {
     "/shop/:path*",
     "/ai",
     "/ai/:path*",
+    "/kino",
+    "/kino/:path*",
+    "/film",
+    "/film/:path*",
     "/specialists",
     "/request",
     "/robots.txt",
     "/sitemap.xml",
     // Rewrite page routes, while keeping shared assets and APIs on their original paths.
-    "/((?!(?:_next|api|assets|downloads|css|js|i18n|cv|devicon)(?:/|$)|favicon\\.ico$|sw\\.js$|manifest\\.webmanifest$).*)",
+    "/((?!(?:_next|api|assets|css|js|i18n|cv|devicon)(?:/|$)|favicon\\.ico$|sw\\.js$|manifest\\.webmanifest$).*)",
   ],
 };

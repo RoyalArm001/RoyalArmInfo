@@ -437,6 +437,12 @@
 }
 
 /* ----------------------------------------------------------- search box -- */
+@keyframes searchAurora {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
 .searchBar {
   position: relative;
   display: flex;
@@ -448,12 +454,39 @@
   background: var(--surface-strong);
   backdrop-filter: blur(22px);
   box-shadow: var(--shadow);
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.24s ease, box-shadow 0.28s ease;
+}
+
+.searchBar::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  padding: 2px;
+  background: linear-gradient(120deg, #38bdf8, #818cf8, #34d399, #38bdf8);
+  background-size: 240% 240%;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+  animation: searchAurora 5s linear infinite;
+}
+
+.searchBar:hover {
+  transform: translateY(-1px);
+  border-color: rgba(56, 189, 248, 0.45);
 }
 
 .searchBar:focus-within {
-  border-color: var(--border-focus);
-  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.22), var(--shadow);
+  transform: translateY(-1px);
+  border-color: transparent;
+  box-shadow: 0 0 0 5px rgba(56, 189, 248, 0.16), var(--shadow);
+}
+
+.searchBar:focus-within::before {
+  opacity: 1;
 }
 
 .inputWrap {
@@ -493,7 +526,9 @@
   width: 100%;
   min-width: 0;
   border: 0;
-  outline: none;
+  outline: none !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
   background: transparent;
   color: var(--ink);
   font: inherit;
@@ -501,6 +536,13 @@
   letter-spacing: normal;
   line-height: 1.5;
   padding: 6px 0;
+}
+
+.input:focus,
+.input:focus-visible {
+  outline: none !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
 }
 
 .input::placeholder {
@@ -608,13 +650,21 @@
   color: var(--ink);
   font-size: 13.5px;
   font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
-  transition: transform 0.16s ease, background 0.2s ease;
+  transition: transform 0.16s ease, background 0.2s ease, border-color 0.2s ease;
 }
 
 .quickChip:hover {
-  transform: translateY(-1px);
+  transform: translateY(-2px);
+  border-color: var(--border-focus);
   background: var(--surface-strong);
+}
+
+.quickChipActive {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: transparent;
 }
 
 .hintRow {

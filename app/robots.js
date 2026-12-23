@@ -5,6 +5,8 @@ const PUBLIC_ALLOW = [
   "/service-request",
   "/ai",
   "/ai/",
+  "/kino",
+  "/kino/",
   "/it",
   "/it/",
   "/shop",
@@ -73,7 +75,7 @@ export default function robots() {
       },
       {
         userAgent: AI_SEARCH_CRAWLERS,
-        allow: ["/", "/cv/", "/service-request", "/ai", "/ai/", "/it", "/shop", "/assets/"],
+        allow: ["/", "/cv/", "/service-request", "/ai", "/ai/", "/kino", "/kino/", "/it", "/shop", "/assets/"],
         disallow: PRIVATE_DISALLOW,
       },
       {

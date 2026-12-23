@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import dictionary from "../public/i18n/translations.json";
 import { usePortfolioLanguage } from "./usePortfolioLanguage";
 
-const ignored = "script,style,noscript,svg,code,pre,.site-entry-loader,.resume-sheet,.search-root,[data-no-translate]";
+const ignored = "script,style,noscript,svg,code,pre,.site-entry-loader,.resume-sheet,.search-root,.kino-root,[data-no-translate]";
 const attributes = ["placeholder", "title", "aria-label", "alt"];
 const records = new WeakMap();
 

@@ -28,7 +28,15 @@ const cases = [
   ["shop.royalarm.uk", "/", 200],
   ["shop.royalarm.uk", "/google-chrome", 200],
   ["ai.royalarm.uk", "/", 200],
+  ["ai.royalarm.uk", "/translate", 200],
   ["ai.royalarm.uk", "/opensearch.xml", 200],
+  ["ai.royalarm.uk", "/manifest.webmanifest", 200],
+  ["kinoarm.royalarm.uk", "/", 200],
+  ["kinoarm.royalarm.uk", "/manifest.webmanifest", 200],
+  ["film.royalarm.uk", "/", 200],
+  ["film.royalarm.uk", "/manifest.webmanifest", 200],
+  ["www.royalarm.uk", "/manifest.webmanifest", 200],
+  ["shop.royalarm.uk", "/manifest.webmanifest", 200],
   ["it.royalarm.uk", "/sw.js", 200],
   ["it.royalarm.uk", "/manifest.webmanifest", 200],
   ["shop.royalarm.uk", "/assets/software/7-zip.svg", 200],
@@ -39,6 +47,8 @@ const cases = [
   ["shop.royalarm.uk", "/shop/google-chrome?source=tunnel", 308, "https://shop.royalarm.uk/google-chrome?source=tunnel"],
   ["www.royalarm.uk", "/it/specialists?source=tunnel", 308, "https://it.royalarm.uk/specialists?source=tunnel"],
   ["www.royalarm.uk", "/ai?q=test", 308, "https://ai.royalarm.uk/?q=test"],
+  ["www.royalarm.uk", "/kino", 308, "https://kinoarm.royalarm.uk/"],
+  ["www.royalarm.uk", "/film", 308, "https://film.royalarm.uk/"],
 ];
 
 for (const forwarded of [false, true]) {

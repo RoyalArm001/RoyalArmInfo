@@ -11,7 +11,10 @@ import PwaHeaderControls from "./PwaHeaderControls";
 const appLinks = [
   { href: "/it", label: "Home", tab: "home" },
   { href: "/it/specialists", label: "Specialists", tab: "specialists" },
+  { href: "https://ai.royalarm.uk/", label: "Search", tab: "search" },
+  { href: "https://ai.royalarm.uk/translate", label: "Translator", tab: "translate" },
   { href: "https://shop.royalarm.uk", label: "Shop", tab: "shop" },
+  { href: "https://kinoarm.royalarm.uk", label: "Kino", tab: "kino" },
   { href: "#request", label: "Employer request", tab: "request", action: "request" },
   { href: "#join", label: "Join as a specialist", action: "join" },
 ];

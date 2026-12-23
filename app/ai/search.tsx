@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
-  ArrowUpRight,
   BookOpen,
   Check,
+  PanelTop as Chrome,
+  Clapperboard,
   Cloud,
   CloudFog,
   CloudLightning,
@@ -20,24 +21,28 @@ import {
   ExternalLink,
   FlaskConical,
   Globe,
+  Headphones,
   Image as ImageIcon,
+  Languages,
   Layers,
   LocateFixed,
   MapPin,
   Moon,
   Newspaper,
-  Puzzle,
+  PackageSearch,
   Search,
   ShieldCheck,
   Sun,
+  UserCheck,
   Wind,
   X,
 } from "lucide-react";
+import AppLauncher from "./app-launcher";
 import { autocorrect } from "./fixes";
 import Sky, { Scene } from "./sky";
 import s from "./search.module.css";
 
-type Kind = "web" | "ref" | "science" | "news" | "code" | "image";
+type Kind = "web" | "ref" | "science" | "news" | "code" | "software" | "image";
 type Hit = {
   title: string;
   url: string;
@@ -89,6 +94,7 @@ const SCENES: { id: Scene; label: string }[] = [
 
 const KIND_LABELS: { id: "" | Kind; label: string }[] = [
   { id: "", label: "Բոլորը" },
+  { id: "software", label: "Ծրագրեր" },
   { id: "web", label: "Վեբ" },
   { id: "ref", label: "Տեղեկանք" },
   { id: "science", label: "Գիտություն" },
@@ -96,8 +102,6 @@ const KIND_LABELS: { id: "" | Kind; label: string }[] = [
   { id: "image", label: "Նկարներ" },
   { id: "code", label: "Կոդ" },
 ];
-
-const EXAMPLES = ["Երևան", "Մարս", "Climate change", "TypeScript generics"];
 
 function WeatherIcon({ scene, day, size = 16 }: { scene: Scene; day: boolean; size?: number }) {
   if (scene === "clear") return day ? <Sun size={size} /> : <Moon size={size} />;
@@ -110,6 +114,7 @@ function WeatherIcon({ scene, day, size = 16 }: { scene: Scene; day: boolean; si
 }
 
 function KindIcon({ kind }: { kind: Kind }) {
+  if (kind === "software") return <PackageSearch size={13} />;
   if (kind === "science") return <FlaskConical size={13} />;
   if (kind === "news") return <Newspaper size={13} />;
   if (kind === "code") return <Code2 size={13} />;
@@ -121,6 +126,7 @@ function KindIcon({ kind }: { kind: Kind }) {
 export default function RoyalArmSearch() {
   const [value, setValue] = useState("");
   const [term, setTerm] = useState("");
+  const [softwareMode, setSoftwareMode] = useState(false);
   const [rawMode, setRawMode] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [original, setOriginal] = useState("");
@@ -156,7 +162,8 @@ export default function RoyalArmSearch() {
   const [dayOverride, setDayOverride] = useState<boolean | null>(null);
   const [wxOpen, setWxOpen] = useState(false);
   const [chromeOpen, setChromeOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copiedKey, setCopiedKey] = useState("");
+  const [installPrompt, setInstallPrompt] = useState<any>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const q = value.trim();
@@ -184,7 +191,7 @@ export default function RoyalArmSearch() {
     if (url.toString() !== window.location.href) window.history.pushState({}, "", url);
   }
 
-  function runSearch(text: string, raw = false, pushHistory = true) {
+  function runSearch(text: string, raw = false, pushHistory = true, defaultFilter: "" | Kind = "") {
     const cleaned = text.replace(/\s+/g, " ").trim();
     if (!cleaned) return;
     const next = raw ? cleaned : autocorrect(cleaned);
@@ -193,7 +200,7 @@ export default function RoyalArmSearch() {
     setValue(next);
     setRawMode(raw);
     setMenuOpen(false);
-    setFilter("");
+    setFilter(defaultFilter);
     if (pushHistory) syncUrl(next);
     if (term === next) setAttempt((n) => n + 1);
     setTerm(next);
@@ -209,15 +216,17 @@ export default function RoyalArmSearch() {
     setCorrectedFrom("");
     setTranslated(null);
     setMenuOpen(false);
+    setSoftwareMode(false);
     syncUrl("");
     inputRef.current?.focus();
   }
 
-  // Sync initial ?q= parameter and browser Back/Forward navigation.
   useEffect(() => {
     const applyFromUrl = () => {
-      const param = new URLSearchParams(window.location.search).get("q")?.trim() || "";
-      if (param) runSearch(param, false, false);
+      const sp = new URLSearchParams(window.location.search);
+      const param = sp.get("q")?.trim() || "";
+      const modeParam = sp.get("mode") === "software" ? "software" : "";
+      if (param) runSearch(param, false, false, modeParam);
       else {
         setTerm("");
         setStatus("");
@@ -225,10 +234,18 @@ export default function RoyalArmSearch() {
     };
     applyFromUrl();
     window.addEventListener("popstate", applyFromUrl);
-    return () => window.removeEventListener("popstate", applyFromUrl);
+
+    const onInstallPrompt = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+    };
+    window.addEventListener("beforeinstallprompt", onInstallPrompt);
+    return () => {
+      window.removeEventListener("popstate", applyFromUrl);
+      window.removeEventListener("beforeinstallprompt", onInstallPrompt);
+    };
   }, []);
 
-  // Fetch initial weather based on IP headers / default Yerevan.
   async function loadWeather(url = "/api/weather") {
     try {
       const res = await fetch(url);
@@ -257,7 +274,6 @@ export default function RoyalArmSearch() {
     );
   }
 
-  // Live suggestions & inline text continuation while typing.
   useEffect(() => {
     setOptions([]);
     setCompletion(null);
@@ -288,7 +304,6 @@ export default function RoyalArmSearch() {
     };
   }, [q, clientFix, menuOpen]);
 
-  // Execute global high-trust search.
   useEffect(() => {
     if (!term) return;
     const ctrl = new AbortController();
@@ -304,12 +319,16 @@ export default function RoyalArmSearch() {
         if (!res.ok) throw new Error();
         const data = await res.json();
         if (ctrl.signal.aborted) return;
-        setHits(data.hits ?? []);
+        const list: Hit[] = data.hits ?? [];
+        setHits(list);
         setImages(data.images ?? []);
         setPanel(data.panel ?? null);
         setTranslated(data.translated ?? null);
         setCheckedSources(data.checked ?? 0);
         setTook(data.took ?? 0);
+        if (softwareMode && list.some((h) => h.kind === "software")) {
+          setFilter("software");
+        }
         if (data.corrected) {
           setCorrectedFrom(original || term);
           setValue(data.term);
@@ -333,17 +352,23 @@ export default function RoyalArmSearch() {
     [hits, filter],
   );
 
-  const searchTemplate =
-    typeof window !== "undefined" ? `${window.location.origin}/?q=%s` : "https://ai.royalarm.uk/?q=%s";
+  const origin = typeof window !== "undefined" ? window.location.origin : "https://ai.royalarm.uk";
+  const homeUrl = `${origin}/`;
+  const searchTemplate = `${origin}/?q=%s`;
 
-  function copyTemplate() {
-    navigator.clipboard?.writeText(searchTemplate);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  function copyValue(key: string, val: string) {
+    navigator.clipboard?.writeText(val);
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey(""), 2000);
+  }
+
+  async function installPwa() {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    setInstallPrompt(null);
   }
 
   function handleInputChange(nextVal: string) {
-    // Instant word-level autocorrect as soon as user finishes a word with a space.
     if (nextVal.endsWith(" ") && nextVal.length > value.length) {
       const fixed = autocorrect(nextVal.slice(0, -1)) + " ";
       setValue(fixed);
@@ -353,13 +378,22 @@ export default function RoyalArmSearch() {
     setMenuOpen(true);
   }
 
+  function activateSoftwareSearch() {
+    setSoftwareMode((prev) => {
+      const next = !prev;
+      if (next && q) runSearch(q, false, true, "software");
+      else inputRef.current?.focus();
+      return next;
+    });
+  }
+
   function renderSearchBox() {
     return (
       <form
         className={s.searchBar}
         onSubmit={(e) => {
           e.preventDefault();
-          runSearch(options[activeIdx] ?? value);
+          runSearch(options[activeIdx] ?? value, false, true, softwareMode ? "software" : "");
         }}
       >
         <Search size={20} style={{ color: "var(--muted)", flexShrink: 0 }} />
@@ -374,8 +408,12 @@ export default function RoyalArmSearch() {
             ref={inputRef}
             className={s.input}
             aria-label="Որոնում"
-            placeholder="Որոնեք աշխարհի վստահելի աղբյուրներում…"
-            spellCheck
+            placeholder={
+              softwareMode
+                ? "Որոնեք ծրագիր (Chrome, VLC, 7-Zip, VS Code…)"
+                : "Որոնեք աշխարհի վստահելի աղբյուրներում…"
+            }
+            spellCheck={false}
             autoComplete="off"
             maxLength={200}
             value={value}
@@ -438,7 +476,7 @@ export default function RoyalArmSearch() {
                 aria-selected={activeIdx === idx}
                 className={`${s.menuItem} ${activeIdx === idx ? s.menuSelected : ""}`}
                 onPointerDown={(e) => e.preventDefault()}
-                onClick={() => runSearch(opt)}
+                onClick={() => runSearch(opt, false, true, softwareMode ? "software" : "")}
               >
                 <span>{opt}</span>
                 {opt.toLowerCase() === clientFix.toLowerCase() && clientFix.toLowerCase() !== q.toLowerCase() ? (
@@ -467,12 +505,21 @@ export default function RoyalArmSearch() {
 
       <header className={s.topbar}>
         <div className={s.topActions}>
-          <a href="https://royalarm.uk" className={s.pill}>
-            ← RoyalArm
+          <a href="https://www.royalarm.uk" className={s.pill}>
+            <UserCheck size={14} /> Հեղինակ
           </a>
-          <span className={s.pill}>
-            <ShieldCheck size={15} style={{ color: "var(--trust)" }} /> Միայն բարձր հավաստիություն
-          </span>
+          <a href="/translate" className={s.pill}>
+            <Languages size={14} /> Թարգմանիչ
+          </a>
+          <a href="https://shop.royalarm.uk" className={s.pill}>
+            <PackageSearch size={14} /> Ծրագրեր
+          </a>
+          <a href="https://kinoarm.royalarm.uk" className={s.pill}>
+            <Clapperboard size={14} /> Կինո
+          </a>
+          <a href="https://it.royalarm.uk" className={s.pill}>
+            <Headphones size={14} /> Օգնություն
+          </a>
         </div>
 
         <div className={s.topActions}>
@@ -484,7 +531,7 @@ export default function RoyalArmSearch() {
               onClick={() => setWxOpen((v) => !v)}
             >
               <WeatherIcon scene={activeScene} day={activeDay} />
-              <span>{weather.city || "Եղանակ"}</span>
+              <span>{weather.city || "Երևան"}</span>
               <strong>{weather.temp}°C</strong>
             </button>
 
@@ -550,8 +597,10 @@ export default function RoyalArmSearch() {
           </div>
 
           <button type="button" className={s.pill} onClick={() => setChromeOpen(true)}>
-            <Puzzle size={15} /> Chrome ներդիր
+            <Chrome size={15} /> Chrome մեկնարկ
           </button>
+
+          <AppLauncher buttonClass={s.pill} />
         </div>
       </header>
 
@@ -565,24 +614,48 @@ export default function RoyalArmSearch() {
               </span>
             </button>
             <p className={s.subtitle}>
-              Համաշխարհային որոնում միայն ստուգված պաշտոնական, գիտական և վստահելի կայքերից
+              Համաշխարհային վստահելի որոնում · Թարգմանիչ · Ծրագրային որոնում · Կինո և ՏՏ օգնություն
             </p>
 
             {renderSearchBox()}
 
             <div className={s.quickRow}>
-              {EXAMPLES.map((ex) => (
-                <button key={ex} type="button" className={s.quickChip} onClick={() => runSearch(ex)}>
-                  {ex} <ArrowUpRight size={14} />
-                </button>
-              ))}
+              <button
+                type="button"
+                className={`${s.quickChip} ${!softwareMode ? s.quickChipActive : ""}`}
+                onClick={() => {
+                  setSoftwareMode(false);
+                  inputRef.current?.focus();
+                }}
+              >
+                <Search size={14} /> Որոնում
+              </button>
+              <button
+                type="button"
+                className={`${s.quickChip} ${softwareMode ? s.quickChipActive : ""}`}
+                onClick={activateSoftwareSearch}
+              >
+                <PackageSearch size={14} /> Ծրագրային որոնում
+              </button>
+              <a href="/translate" className={s.quickChip}>
+                <Languages size={14} /> Թարգմանիչ
+              </a>
+              <a href="https://kinoarm.royalarm.uk" className={s.quickChip}>
+                <Clapperboard size={14} /> Կինո
+              </a>
+              <a href="https://it.royalarm.uk" className={s.quickChip}>
+                <Headphones size={14} /> Օգնություն
+              </a>
+              <a href="https://www.royalarm.uk" className={s.quickChip}>
+                <UserCheck size={14} /> Հեղինակ
+              </a>
             </div>
 
             <div className={s.hintRow}>
               <span>
                 <span className={s.kbd}>Tab</span> կամ <span className={s.kbd}>→</span>՝ շարունակել տեքստը
               </span>
-              <span>Ավտոմատ ուղղում հայերեն, անգլերեն և ռուսերեն</span>
+              <span>Ավտոմատ ուղղում · Որոնում ծրագրերի շտեմարանում և համաշխարհային հարթակներում</span>
             </div>
           </div>
         ) : (
@@ -631,6 +704,9 @@ export default function RoyalArmSearch() {
                 </span>
               )}
               {translated && <span>· Միջազգային որոնում՝ «{translated}»</span>}
+              <a href={`/translate?q=${encodeURIComponent(term)}`} className={s.inlineLink}>
+                Թարգմանել հարցումը →
+              </a>
             </div>
 
             <div className={s.resultsGrid}>
@@ -714,7 +790,7 @@ export default function RoyalArmSearch() {
           <div className={s.modal} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
             <div className={s.modalHeader}>
               <h2>
-                <Puzzle size={20} style={{ color: "var(--accent)" }} /> Միացնել Google Chrome-ին
+                <Chrome size={20} style={{ color: "var(--accent)" }} /> Բացել Google Chrome-ում (առանց ներբեռնման)
               </h2>
               <button type="button" className={s.iconBtn} aria-label="Փակել" onClick={() => setChromeOpen(false)}>
                 <X size={20} />
@@ -722,45 +798,67 @@ export default function RoyalArmSearch() {
             </div>
 
             <div className={s.modalBox}>
-              <h3>1. Chrome Նոր Ներդիր (Weather Tab Search)</h3>
-              <p>
-                Ներբեռնեք Chrome ընդլայնումը, որպեսզի ամեն նոր բացվող ներդիրում (New Tab) բացվի RoyalArm
-                Search-ի եղանակային դիզայնով էջը և արագ <code>ra</code> հրամանը հասցեագոտում։
-              </p>
-              <a href="/downloads/royalarm-search-chrome-tab.zip" download className={s.primaryBtn}>
-                <Download size={16} /> Ներբեռնել Chrome Tab ընդլայնումը (.zip)
-              </a>
+              <h3>1. Chrome-ը բացելիս միանգամից բացվի Ձեր որոնման էջը</h3>
               <ol>
-                <li>Բացեք արխիվը (Extract) որևէ պանակում։</li>
-                <li>
-                  Chrome-ում բացեք <code>chrome://extensions</code> և միացրեք <b>Developer mode</b>։
-                </li>
-                <li>
-                  Սեղմեք <b>Load unpacked</b> և ընտրեք պանակը։
-                </li>
+                <li>Chrome-ի հասցեագոտում բացեք <code>chrome://settings/onStartup</code>։</li>
+                <li>Ընտրեք <b>Open a specific page or set of pages</b> → <b>Add a new page</b>։</li>
+                <li>Տեղադրեք ստորև նշված հղումը և պահպանեք․</li>
               </ol>
+              <div className={s.copyRow}>
+                <code>{homeUrl}</code>
+                <button type="button" className={s.pill} onClick={() => copyValue("home", homeUrl)}>
+                  {copiedKey === "home" ? <Check size={14} /> : <Copy size={14} />}
+                  {copiedKey === "home" ? "Պատճենվեց" : "Պատճենել"}
+                </button>
+              </div>
+              <div className={s.copyRow}>
+                <code>chrome://settings/onStartup</code>
+                <button
+                  type="button"
+                  className={s.pill}
+                  onClick={() => copyValue("startup", "chrome://settings/onStartup")}
+                >
+                  {copiedKey === "startup" ? <Check size={14} /> : <Copy size={14} />}
+                  {copiedKey === "startup" ? "Պատճենվեց" : "Պատճենել"}
+                </button>
+              </div>
             </div>
 
             <div className={s.modalBox}>
-              <h3>2. Chrome Հասցեագոտու Որոնիչ (Tab-to-Search)</h3>
+              <h3>2. Chrome հասցեագոտու հիմնական որոնիչ (Default Search)</h3>
               <p>
-                OpenSearch-ն արդեն միացված է այս էջում։ Կարող եք նաև ավելացնել որպես հիմնական որոնիչ{" "}
-                <code>chrome://settings/searchEngines</code> բաժնում.
+                OpenSearch-ը միացված է։ Կարող եք նաև ավելացնել որպես հիմնական որոնիչ <code>chrome://settings/searchEngines</code> բաժնում․
               </p>
               <div className={s.copyRow}>
                 <code>{searchTemplate}</code>
-                <button type="button" className={s.pill} onClick={copyTemplate}>
-                  {copied ? <Check size={14} /> : <Copy size={14} />}
-                  {copied ? "Պատճենված է" : "Պատճենել"}
+                <button type="button" className={s.pill} onClick={() => copyValue("tpl", searchTemplate)}>
+                  {copiedKey === "tpl" ? <Check size={14} /> : <Copy size={14} />}
+                  {copiedKey === "tpl" ? "Պատճենվեց" : "Պատճենել"}
                 </button>
               </div>
+            </div>
+
+            <div className={s.modalBox}>
+              <h3>3. Տեղադրել որպես առանձին հավելված (PWA)</h3>
+              <p>
+                Կարող եք տեղադրել RoyalArm Search-ը նաև որպես PWA՝ Chrome-ի հասցեագոտու տեղադրման կոճակից կամ ներքևի կոճակով։
+              </p>
+              {installPrompt ? (
+                <button type="button" className={s.primaryBtn} onClick={installPwa}>
+                  <Download size={16} /> Տեղադրել RoyalArm Search (PWA)
+                </button>
+              ) : (
+                <p>
+                  Chrome մենյու (⋮) → <b>Cast, save, and share</b> → <b>Install page as app…</b>
+                </p>
+              )}
             </div>
           </div>
         </div>
       )}
 
       <footer className={s.footer}>
-        RoyalArm Search · Համաշխարհային ստուգված աղբյուրներ, գիտական շտեմարաններ, պաշտոնական կայքեր և կենդանի եղանակ
+        RoyalArm Search · Հեղինակ՝ Սիփան Դանիելյան · Որոնում, Թարգմանիչ, Ծրագրեր, Կինո և Օգնություն
       </footer>
     </main>
   );

@@ -141,6 +141,9 @@ export default function Hero() {
           </a>
           <a href="#resume">View CV</a>
           <a href="https://ai.royalarm.uk/">RoyalArm Search</a>
+          <a href="https://ai.royalarm.uk/translate">Translator</a>
+          <a href="https://shop.royalarm.uk/">Software Shop</a>
+          <a href="https://kinoarm.royalarm.uk/">KinoArm</a>
         </div>
       </div>
 
