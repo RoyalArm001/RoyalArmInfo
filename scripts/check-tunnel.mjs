@@ -63,6 +63,10 @@ for (const forwarded of [false, true]) {
     if (path.endsWith(".svg")) assert.match(response.headers["content-type"], /image\/svg/, label);
     const body = response.body;
     if (path === "/robots.txt") assert.ok(body.includes(`Sitemap: https://${host}/sitemap.xml`), label);
+    if (path === "/manifest.webmanifest") {
+      const m = JSON.parse(body);
+      assert.ok(m.name && m.start_url === "/", label);
+    }
     console.log(`PASS ${label}`);
   }
 }

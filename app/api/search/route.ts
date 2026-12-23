@@ -176,8 +176,8 @@ async function suggest(q: string, lang: string) {
     const list: string[] = [];
     const ql = base.toLowerCase();
     for (const p of PRODUCTS as any[]) {
-      if (list.length >= 2) break;
-      const n = String(p.name || "");
+      if (list.length >= 3) break;
+      const n = String(p.title || p.name || "");
       if (n && n.toLowerCase().includes(ql) && !seen.has(n.toLowerCase())) {
         seen.add(n.toLowerCase());
         list.push(n);
@@ -269,28 +269,40 @@ async function search(original: string, raw: boolean) {
   const softIntent = /(ծրագ|բրաուզեր|օֆիս|antivirus|software|app|program|browser|download)/i.test(term);
   const softHits: { p: any; s: number }[] = [];
   for (const p of PRODUCTS as any[]) {
-    const hay = [p.name, p.nameHy, p.nameRu, p.category, p.vendor, p.description, p.descriptionHy]
+    const title = String(p.title || p.name || "");
+    const hay = [
+      title,
+      p.titleHy,
+      p.titleRu,
+      p.category,
+      p.developer,
+      p.description,
+      p.descriptionHy,
+      ...(Array.isArray(p.tags) ? p.tags : []),
+      ...(Array.isArray(p.seoKeywords) ? p.seoKeywords : []),
+    ]
       .filter(Boolean)
       .join(" ")
       .toLowerCase();
-    const nameL = String(p.name || "").toLowerCase();
+    const nameL = title.toLowerCase();
     let sc = 0;
-    if (nameL === term.toLowerCase()) sc += 40;
-    else if (nameL.includes(term.toLowerCase())) sc += 26;
+    if (nameL === term.toLowerCase()) sc += 45;
+    else if (nameL.includes(term.toLowerCase())) sc += 28;
     for (const w of softTerms) {
-      if (nameL.includes(w)) sc += 14;
-      else if (hay.includes(w)) sc += 5;
+      if (nameL.includes(w)) sc += 15;
+      else if (hay.includes(w)) sc += 6;
     }
-    if (softIntent && sc === 0 && (p.featured || p.ratingValue >= 4.9)) sc = 4;
+    if (softIntent && sc === 0 && (p.ratingValue ?? 0) >= 4.9) sc = 4;
     if (sc >= (softIntent ? 4 : 10)) softHits.push({ p, s: sc });
   }
   softHits
     .sort((a, b) => b.s - a.s)
     .slice(0, softIntent ? 10 : 6)
     .forEach(({ p, s }, i) => {
+      const title = String(p.title || p.name || "");
       add(
         {
-          title: `${p.name}${p.version ? " " + p.version : ""} — RoyalArm Shop`,
+          title: `${title}${p.version ? " " + p.version : ""} — RoyalArm Shop`,
           url: `https://shop.royalarm.uk/${p.slug}`,
           snippet: clean(p.descriptionHy || p.description || "", 260),
           kind: "software",

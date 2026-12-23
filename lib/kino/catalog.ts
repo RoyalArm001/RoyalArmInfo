@@ -115,9 +115,9 @@ async function fetchWikiFilms(query: string, lang: "hy" | "en", armenianCatalog 
   const base = endpoint("wiki", { l: lang });
   const url = armenianCatalog
     ? base +
-      "action=query&generator=categorymembers&gcmtitle=" +
-      encodeURIComponent("Կատեգորիա:Հայկական ֆիլմեր") +
-      "&gcmnamespace=0&gcmlimit=18&prop=extracts%7Cpageimages%7Cinfo&exintro=1&explaintext=1&exsentences=2&piprop=thumbnail&pithumbsize=480&inprop=url"
+      "action=query&generator=search&gsrlimit=18&gsrsearch=" +
+      encodeURIComponent('incategory:"Հայկական ֆիլմեր"') +
+      "&prop=extracts%7Cpageimages%7Cinfo&exintro=1&explaintext=1&exsentences=2&piprop=thumbnail&pithumbsize=480&inprop=url"
     : base +
       "action=query&generator=search&gsrlimit=8&gsrsearch=" +
       encodeURIComponent(lang === "hy" ? `${query} ֆիլմ` : `${query} film`) +
@@ -129,7 +129,7 @@ async function fetchWikiFilms(query: string, lang: "hy" | "en", armenianCatalog 
     .filter(
       (p: any) =>
         p?.title &&
-        !/թթ\.|կատեգորիա|ցանկ|disambiguation/i.test(p.title) &&
+        !/\d{4}-\d{4}|թթ\.|կատեգորիա|ցանկ|disambiguation/i.test(p.title) &&
         (armenianCatalog || /ֆիլմ|film|movie|cinema|series/i.test((p.extract || "") + " " + p.title)),
     )
     .slice(0, 12)
@@ -146,12 +146,14 @@ async function fetchWikiFilms(query: string, lang: "hy" | "en", armenianCatalog 
 
 async function fetchPopularFeed(): Promise<KinoItem[]> {
   const seeds = ["dune", "interstellar", "oppenheimer", "inception", "gladiator"];
-  const [imLists, tvRows] = await Promise.all([
+  const [imLists, tvRows, wikiRows] = await Promise.all([
     Promise.all(seeds.map((s) => fetchImdbSuggest(s).then((arr) => arr.slice(0, 2)))),
     getJSON<any[]>(endpoint("tvmazePop"), { timeout: 3500 }).catch(() => []),
+    fetchWikiFilms("Interstellar", "en", false).catch(() => []),
   ]);
   const out: KinoItem[] = [];
   for (const grp of imLists) out.push(...grp);
+  for (const w of wikiRows.slice(0, 3)) out.push(w);
   if (Array.isArray(tvRows)) {
     for (const sh of tvRows.slice(0, 8)) {
       if (!sh?.name || ADULT_FILTER.test(sh.name)) continue;
