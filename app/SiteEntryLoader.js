@@ -129,7 +129,7 @@ export default function SiteEntryLoader() {
       isSearchCrawler ||
       document.documentElement.dataset.skipEntryLoader === "1" ||
       isExcludedRoute(hostname, pathname) ||
-      document.querySelector(".ai-root, [data-admin-page], .resume-sheet")
+      document.querySelector(".search-root, [data-admin-page], .resume-sheet")
     ) {
       setPhase("hidden");
       return undefined;

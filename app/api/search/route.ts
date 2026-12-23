@@ -1,175 +1,533 @@
 import { NextRequest } from "next/server";
+import { autocorrect } from "../../ai/fixes";
+import { cached, endpoint, getJSON } from "./sources";
+import { MIN_TRUST, hostOf, normalize, trustOf } from "./trust";
 
-const trusted =
-  "gov.am parliament.am president.am cba.am armstat.am yerevan.am mfa.am edu.am ysu.am nasa.gov nih.gov cdc.gov noaa.gov who.int un.org unesco.org worldbank.org europa.eu esa.int britannica.com nature.com science.org mit.edu harvard.edu ox.ac.uk developer.mozilla.org support.microsoft.com support.apple.com".split(
-    " ",
-  );
-function approved(url: string) {
-  try {
-    const u = new URL(url);
-    return (
-      u.protocol === "https:" &&
-      trusted.some((d) => u.hostname === d || u.hostname.endsWith("." + d))
-    );
-  } catch {
-    return false;
-  }
-}
-function clean(s = "") {
+type Kind = "web" | "ref" | "science" | "news" | "code" | "image";
+type Hit = {
+  title: string;
+  url: string;
+  host: string;
+  snippet: string;
+  kind: Kind;
+  trust: number;
+  engines: number;
+  date?: string;
+  thumb?: string;
+  official?: boolean;
+  score?: number;
+};
+type Panel = {
+  title: string;
+  description?: string;
+  extract: string;
+  image?: string;
+  url: string;
+  website?: string;
+};
+
+const enc = encodeURIComponent;
+
+function clean(s = "", max = 300) {
   return s
     .replace(/<[^>]*>/g, "")
-    .replaceAll("&amp;", "&")
-    .replaceAll("&quot;", '"')
+    .replace(/&(#39|apos);/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n))
+    .replace(/&amp;/g, "&")
     .replace(/\s+/g, " ")
     .trim()
-    .slice(0, 320);
+    .slice(0, max);
 }
-type Hit = { title: string; url: string; source: string; detail: string };
-async function read(url: string, key?: string) {
-  const res = await fetch(url, {
-    signal: AbortSignal.timeout(4500),
-    headers: {
-      "User-Agent": "RoyalArmSearch/1.0 (https://royalarm.uk)",
-      ...(key ? { "X-Subscription-Token": key } : {}),
-    },
+
+const KIND_BOOST: Record<Kind, number> = { web: 5, ref: 4, news: 2, code: 0, science: -5, image: 0 };
+
+function detectLang(q: string) {
+  if (/[\u0531-\u058F]/.test(q)) return "hy";
+  if (/[\u0400-\u04FF]/.test(q)) return /[ієїґ]/i.test(q) ? "uk" : "ru";
+  if (/[\u10A0-\u10FF]/.test(q)) return "ka";
+  if (/[\u0370-\u03FF]/.test(q)) return "el";
+  if (/[\u0590-\u05FF]/.test(q)) return "he";
+  if (/[\u0600-\u06FF]/.test(q)) return /[پچژگ]/.test(q) ? "fa" : "ar";
+  if (/[\u3040-\u30FF]/.test(q)) return "ja";
+  if (/[\uAC00-\uD7AF]/.test(q)) return "ko";
+  if (/[\u4E00-\u9FFF]/.test(q)) return "zh";
+  if (/[\u0900-\u097F]/.test(q)) return "hi";
+  if (/[ğşı]/i.test(q)) return "tr";
+  if (/[ąęłśżź]/i.test(q)) return "pl";
+  if (/[ßäö]/i.test(q)) return "de";
+  if (/[ñ¿¡]/i.test(q)) return "es";
+  if (/[éèêçàù]/i.test(q)) return "fr";
+  return "en";
+}
+
+const SPELL_LANG: Record<string, string> = {
+  en: "en-US",
+  ru: "ru-RU",
+  uk: "uk-UA",
+  de: "de-DE",
+  fr: "fr",
+  es: "es",
+  pl: "pl-PL",
+};
+
+function tokens(s: string) {
+  return [...new Set(s.toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) ?? [])];
+}
+
+function relevance(text: string, sets: string[][]) {
+  const t = text.toLowerCase();
+  let best = 0;
+  for (const set of sets) {
+    if (!set.length) continue;
+    const n = set.filter((w) => t.includes(w)).length / set.length;
+    if (n > best) best = n;
+  }
+  return best;
+}
+
+async function spellcheck(q: string, lang: string) {
+  const code = SPELL_LANG[lang];
+  if (!code || q.length < 3) return null;
+  return cached("sp:" + lang + q, 864e5, async () => {
+    const data = await getJSON<any>(endpoint("spell"), {
+      timeout: 1800,
+      init: {
+        method: "POST",
+        body: new URLSearchParams({ text: q, language: code }),
+      },
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    });
+    let out = q;
+    const matches = (data.matches ?? [])
+      .filter((m: any) => m.rule?.issueType === "misspelling" && m.replacements?.[0]?.value)
+      .sort((a: any, b: any) => b.offset - a.offset);
+    for (const m of matches)
+      out = out.slice(0, m.offset) + m.replacements[0].value + out.slice(m.offset + m.length);
+    return out !== q ? out : null;
+  }).catch(() => null);
+}
+
+async function wikiSuggestion(q: string, lang: string) {
+  const d = await getJSON<any>(
+    endpoint("wiki", { l: lang }) +
+      "action=query&list=search&srlimit=1&srinfo=suggestion&srprop=&srsearch=" +
+      enc(q),
+    { timeout: 1800 },
+  ).catch(() => null);
+  return (d?.query?.searchinfo?.suggestion as string | undefined) ?? null;
+}
+
+function wikiPages(q: string, lang: string, limit = 6) {
+  return getJSON<any>(
+    endpoint("wiki", { l: lang }) +
+      "action=query&generator=search&gsrlimit=" +
+      limit +
+      "&gsrsearch=" +
+      enc(q) +
+      "&prop=extracts%7Cpageimages%7Cpageprops%7Cdescription%7Clanglinks%7Cinfo%7Cextlinks" +
+      "&exintro=1&explaintext=1&exsentences=3&exlimit=max&piprop=thumbnail&pithumbsize=480" +
+      "&ppprop=wikibase_item%7Cdisambiguation&lllang=en&lllimit=max&inprop=url&ellimit=max&elprotocol=https",
+    { timeout: 4500 },
+  ).then((d) =>
+    ((d?.query?.pages ?? []) as any[])
+      .filter((p) => !p.pageprops || !("disambiguation" in p.pageprops))
+      .sort((a, b) => (a.index ?? 99) - (b.index ?? 99)),
+  );
+}
+
+function safePath(u: string) {
+  try {
+    return decodeURI(new URL(u).pathname).slice(0, 120);
+  } catch {
+    return "";
+  }
+}
+
+function stripTitle(t: string) {
+  return t.replace(/\s*\(.*?\)\s*/g, "").toLowerCase();
+}
+
+// ---------------------------------------------------------------- suggest --
+async function suggest(q: string, lang: string) {
+  return cached("sg:" + q, 36e5, async () => {
+    const fix = autocorrect(q);
+    const base = fix.length >= 2 ? fix : q;
+    const results = await Promise.allSettled([
+      getJSON<any>(endpoint("ac1", { l: lang }) + enc(base), { timeout: 1500 }).then((d) => d[1]),
+      getJSON<any>(
+        endpoint("wiki", { l: lang }) + "action=opensearch&limit=6&redirects=resolve&search=" + enc(base),
+        { timeout: 1500 },
+      ).then((d) => d[1]),
+      getJSON<any>(endpoint("ac2") + enc(base), { timeout: 1500 }).then((d) => d[1]),
+    ]);
+    const seen = new Set<string>([q.toLowerCase()]);
+    const list: string[] = [];
+    const lists = results.map((r) => (r.status === "fulfilled" && Array.isArray(r.value) ? r.value : []));
+    for (let i = 0; i < 8 && list.length < 8; i++)
+      for (const l of lists) {
+        const v = typeof l[i] === "string" ? clean(l[i], 120) : "";
+        if (v && !seen.has(v.toLowerCase())) {
+          seen.add(v.toLowerCase());
+          list.push(v);
+        }
+      }
+    let corrected: string | null = fix !== q ? fix : null;
+    if (!corrected && !list.length && q.length >= 4) corrected = await wikiSuggestion(q, lang);
+    const completion = list.find((v) => v.toLowerCase().startsWith(base.toLowerCase()) && v.length > base.length) ?? null;
+    return { list: list.slice(0, 8), fix: corrected, completion };
   });
-  if (!res.ok) throw Error("Unavailable");
-  return res.json();
 }
-export async function GET(req: NextRequest) {
-  const params = req.nextUrl.searchParams;
-  const q = params.get("q")?.trim();
-  if (!q || q.length > 160)
-    return Response.json({ error: "Invalid query" }, { status: 400 });
-  const lang = /[ա-ֆԱ-Ֆ]/.test(q) ? "hy" : /[а-яё]/i.test(q) ? "ru" : "en";
-  const wiki =
-    "https://" + lang + ".wikipedia.org/w/api.php?format=json&action=";
-  const term = encodeURIComponent(q);
-  if (params.has("suggest")) {
-    try {
-      const data = await read(
-        wiki + "opensearch&limit=6&suggest=1&redirects=resolve&search=" + term,
-      );
-      if (data[1]?.length || q.length < 4) return Response.json(data[1] ?? []);
-      const fallback = await read(
-        wiki + "query&list=search&srlimit=1&srinfo=suggestion&srsearch=" + term,
-      );
-      const suggestion = fallback.query?.searchinfo?.suggestion;
-      return Response.json(suggestion ? [suggestion] : []);
-    } catch {
-      return Response.json([]);
+
+// ----------------------------------------------------------------- search --
+async function search(original: string, raw: boolean) {
+  const started = Date.now();
+  const lang = detectLang(original);
+  let term = raw ? original : autocorrect(original);
+
+  // 1. Correction pass (spelling service + encyclopedia "did you mean").
+  let pagesP = wikiPages(term, lang);
+  if (!raw) {
+    const [spelled, pagesRes] = await Promise.all([
+      spellcheck(term, lang),
+      pagesP.then(
+        (v) => ({ ok: true, v }),
+        () => ({ ok: false, v: [] as any[] }),
+      ),
+    ]);
+    let next = spelled;
+    if (!next && pagesRes.ok && !pagesRes.v.length && term.length >= 4) next = await wikiSuggestion(term, lang);
+    if (next && next.toLowerCase() !== term.toLowerCase()) {
+      term = next;
+      pagesP = wikiPages(term, lang);
+    } else pagesP = Promise.resolve(pagesRes.v);
+  }
+  const corrected = term !== original ? term : null;
+
+  // 2. Cross-language bridge: global sources are queried in English.
+  const pages = await pagesP.catch(() => [] as any[]);
+  let translated = term;
+  const q0 = term.toLowerCase();
+  const bridge =
+    pages.find((p: any) => p.langlinks?.[0]?.title && stripTitle(p.title) === q0) ??
+    pages.find((p: any) => {
+      const t = stripTitle(p.title);
+      return p.langlinks?.[0]?.title && (t.includes(q0) || q0.includes(t) || relevance(t, [tokens(q0)]) >= 0.5);
+    });
+  if (lang !== "en" && bridge) translated = bridge.langlinks[0].title.replace(/\s*\(.*?\)\s*/g, "").trim() || term;
+  const latin = /^[\p{Script=Latin}\p{N}\s\p{P}]+$/u.test(translated);
+  const sets = [tokens(term), tokens(translated)];
+
+  const hits = new Map<string, Hit>();
+  const images: Hit[] = [];
+  let panel: Panel | null = null;
+
+  function add(h: Omit<Hit, "host" | "trust" | "engines">, pos: number, opts: { trust?: number; loose?: boolean; boost?: number } = {}) {
+    const trust = Math.max(trustOf(h.url), opts.trust ?? 0);
+    if (trust < MIN_TRUST) return;
+    const rel = relevance(h.title + " " + h.snippet + " " + h.url, sets);
+    if (!opts.loose && rel === 0) return;
+    const key = normalize(h.url);
+    const prev = hits.get(key);
+    const score = trust * 0.5 + rel * 30 + Math.max(0, 10 - pos * 1.3) + (h.official ? 12 : 0) + KIND_BOOST[h.kind] + (opts.boost ?? 0);
+    if (prev) {
+      prev.engines++;
+      prev.score = Math.max(prev.score!, score) + 9;
+      if (!prev.snippet && h.snippet) prev.snippet = h.snippet;
+      if (!prev.thumb && h.thumb) prev.thumb = h.thumb;
+      return;
+    }
+    hits.set(key, { ...h, host: hostOf(h.url), trust, engines: 1, score });
+  }
+  function addImage(h: Omit<Hit, "host" | "trust" | "engines" | "kind">, trust = 90) {
+    if (!h.thumb || images.some((i) => i.thumb === h.thumb)) return;
+    images.push({ ...h, kind: "image", host: hostOf(h.url), trust, engines: 1 });
+  }
+
+  // Encyclopedia results + knowledge panel + vetted references.
+  pages.forEach((p: any, i: number) => {
+    const url = p.canonicalurl || p.fullurl;
+    if (!url) return;
+    add({ title: p.title, url, snippet: clean(p.extract, 320), kind: "ref", thumb: p.thumbnail?.source }, i, {
+      loose: true,
+      boost: i === 0 ? 6 : 0,
+    });
+  });
+  const top = bridge ?? pages[0];
+  if (top) {
+    const seenHosts = new Set<string>();
+    for (const link of top.extlinks ?? []) {
+      const u = link.url as string;
+      const host = hostOf(u);
+      if (seenHosts.size >= 4 || seenHosts.has(host) || trustOf(u) < 90) continue;
+      seenHosts.add(host);
+      add({ title: top.title + " — " + host, url: u, snippet: safePath(u), kind: "web" }, 12, { loose: true });
     }
   }
-  // Use article titles for language matching and extract only approved destinations.
-  const pages = read(
-    wiki +
-      "query&formatversion=2&generator=search&gsrlimit=4&gsrsearch=" +
-      term +
-      "&prop=langlinks%7Cextlinks&lllang=en&ellimit=100&elprotocol=https",
-  ).then((data) => {
-    if (data.error) throw Error("Lookup failed");
-    return (data.query?.pages ?? []).sort(
-      (a: { index: number }, b: { index: number }) => a.index - b.index,
-    );
-  });
-  const translated =
-    lang === "en"
-      ? q
-      : (await pages
-          .then(
-            (p) =>
-              p.find(
-                (a: { title: string }) =>
-                  a.title.toLowerCase() === q.toLowerCase() ||
-                  a.title.toLowerCase() === q.toLowerCase() + " (մոլորակ)",
-              )?.langlinks?.[0]?.title,
-          )
-          .catch(() => null)) || q;
-  const query = encodeURIComponent(translated);
-  const jobs: Promise<Hit[]>[] = [
-    pages.then((list) => {
-      const hits: Hit[] = [];
-      for (const page of list)
-        for (const link of page.extlinks ?? []) {
-          const url = link.url;
-          if (approved(url))
-            hits.push({
-              title: page.title + " · " + new URL(url).hostname,
-              url,
-              source: "Հղումներ",
-              detail:
-                "Վիքիպեդիայի հոդվածում նշված աղբյուր · " +
-                new URL(url).pathname,
-            });
+  if (
+    top &&
+    relevance(stripTitle(top.title), [tokens(term)]) >= 0.5 &&
+    relevance(term, [tokens(stripTitle(top.title))]) >= 0.6
+  )
+    panel = {
+      title: top.title,
+      description: top.description,
+      extract: clean(top.extract, 700),
+      image: top.thumbnail?.source,
+      url: top.canonicalurl || top.fullurl,
+    };
+
+  const jobs: Promise<unknown>[] = [];
+  const names: string[] = [];
+  const job = (p: Promise<unknown>, name = "job" + jobs.length) => {
+    names.push(name);
+    jobs.push(p);
+  };
+
+  if (panel && top?.pageprops?.wikibase_item)
+    job(
+      getJSON<any>(endpoint("wd") + top.pageprops.wikibase_item, { timeout: 3000 }).then((d) => {
+        const site = d.entities?.[top.pageprops.wikibase_item]?.claims?.P856?.[0]?.mainsnak?.datavalue?.value;
+        if (site && panel) {
+          panel.website = site;
+          add({ title: top.title + " — պաշտոնական կայք", url: site, snippet: hostOf(site), kind: "web", official: true }, 0, {
+            trust: 90,
+            loose: true,
+          });
         }
-      return hits.slice(0, 8);
-    }),
-    read(
-      "https://images-api.nasa.gov/search?media_type=image&page_size=5&q=" +
-        query,
-    ).then((data) =>
-      data.collection.items.map((item: { data: Record<string, string>[] }) => {
-        const d = item.data[0];
-        return {
-          title: d.title,
-          url:
-            "https://images.nasa.gov/details/" + encodeURIComponent(d.nasa_id),
-          source: "NASA",
-          detail: clean(d.description),
-        };
       }),
-    ),
-    read(
-      "https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&pageSize=6&query=" +
-        encodeURIComponent(
-          'TITLE_ABS:"' +
-            translated.replaceAll('"', " ") +
-            '" AND SRC:MED AND NOT PUB_TYPE:"Retracted Publication"',
+      "wikidata",
+    );
+
+  // English encyclopedia when the query was in another language.
+  if (lang !== "en" && translated !== term)
+    job(
+      wikiPages(translated, "en", 3).then((list) =>
+        list.forEach((p: any, i: number) =>
+          add({ title: p.title, url: p.canonicalurl || p.fullurl, snippet: clean(p.extract, 320), kind: "ref", thumb: p.thumbnail?.source }, i + 2, {
+            loose: true,
+          }),
         ),
-    ).then((data) =>
-      data.resultList.result
-        .filter((r: { id: string }) => /^\d+$/.test(r.id))
-        .map((r: Record<string, string>) => ({
-          title: clean(r.title),
-          source: "PubMed",
-          url: "https://pubmed.ncbi.nlm.nih.gov/" + r.id + "/",
-          detail: [r.journalTitle, r.pubYear, r.authorString]
+      ),
+      "wiki-en",
+    );
+
+  // Instant answers: abstract, official site, dictionary definition.
+  job(
+    getJSON<any>(endpoint("ia") + enc(translated), { timeout: 3200 }).then((d) => {
+      if (d.AbstractURL && d.AbstractText)
+        add({ title: d.Heading || translated, url: d.AbstractURL, snippet: clean(d.AbstractText), kind: "ref" }, 1, { loose: true });
+      for (const r of (d.Results ?? []).slice(0, 2))
+        if (r.FirstURL)
+          add({ title: /^official site$/i.test(clean(r.Text)) || !r.Text ? (d.Heading || translated) + " — պաշտոնական կայք" : clean(r.Text), url: r.FirstURL, snippet: hostOf(r.FirstURL), kind: "web", official: true }, 0, {
+            trust: 88,
+            loose: true,
+          });
+      if (d.DefinitionURL && d.Definition)
+        add({ title: d.Heading || translated, url: d.DefinitionURL, snippet: clean(d.Definition), kind: "ref" }, 3, { loose: true });
+      if (panel && !panel.image && d.Image) panel.image = new URL(d.Image, atob("aHR0cHM6Ly9kdWNrZHVja2dvLmNvbQ==")).href;
+    }),
+    "instant",
+  );
+
+  // Optional full-web indexes (enabled by environment keys).
+  const kA = process.env.SEARCH_KEY_A || process.env.BRAVE_SEARCH_API_KEY;
+  if (kA)
+    job(
+      getJSON<any>(endpoint("w1") + enc(term), { headers: { "X-Subscription-Token": kA } }).then((d) =>
+        (d.web?.results ?? []).forEach((r: any, i: number) =>
+          add({ title: clean(r.title), url: r.url, snippet: clean(r.description), kind: "web", date: r.page_age }, i),
+        ),
+      ),
+      "web-a",
+    );
+  const kB = process.env.SEARCH_KEY_B,
+    xB = process.env.SEARCH_CX_B;
+  if (kB && xB)
+    job(
+      getJSON<any>(endpoint("w2", { k: enc(kB), x: enc(xB) }) + enc(term)).then((d) =>
+        (d.items ?? []).forEach((r: any, i: number) =>
+          add({ title: clean(r.title), url: r.link, snippet: clean(r.snippet), kind: "web" }, i),
+        ),
+      ),
+      "web-b",
+    );
+  const kC = process.env.SEARCH_KEY_C;
+  if (kC)
+    job(
+      getJSON<any>(endpoint("w3", { k: enc(kC) }) + enc(term)).then((d) =>
+        (d.response?.results ?? []).forEach((r: any, i: number) =>
+          add({ title: clean(r.title), url: r.url, snippet: clean(r.desc), kind: "web" }, i),
+        ),
+      ),
+      "web-c",
+    );
+  // Self-hosted metasearch hub: aggregates dozens of global engines at once.
+  const hub = process.env.SEARCH_HUB_URL;
+  if (hub)
+    job(
+      getJSON<any>(hub.replace(/\/$/, "") + "/search?format=json&language=" + lang + "&q=" + enc(term), {
+        timeout: 5000,
+      }).then((d) =>
+        (d.results ?? []).forEach((r: any, i: number) => {
+          add({ title: clean(r.title), url: r.url, snippet: clean(r.content), kind: "web", date: r.publishedDate }, i, {
+            boost: Math.min(((r.engines?.length ?? 1) - 1) * 6, 24),
+          });
+          if (r.img_src && r.thumbnail_src && trustOf(r.url) >= MIN_TRUST)
+            addImage({ title: clean(r.title), url: r.url, snippet: "", thumb: r.thumbnail_src });
+        }),
+      ),
+      "hub",
+    );
+
+  // Science: open scholarly graph + biomedical literature.
+  job(
+    getJSON<any>(endpoint("sci1") + enc(translated)).then((d) =>
+      (d.results ?? []).forEach((r: any, i: number) => {
+        const landing = r.primary_location?.landing_page_url;
+        const url = r.doi || (landing && trustOf(landing) >= MIN_TRUST ? landing : null);
+        if (!url || !r.display_name) return;
+        add({
+          title: clean(r.display_name),
+          url,
+          snippet: [r.primary_location?.source?.display_name, r.publication_year, r.cited_by_count ? r.cited_by_count + " ցիտում" : ""]
             .filter(Boolean)
             .join(" · "),
-        })),
+          kind: "science",
+          date: r.publication_year ? String(r.publication_year) : undefined,
+        }, i + 2, { trust: r.doi ? 88 : 0, boost: Math.min(Math.log10((r.cited_by_count ?? 0) + 1) * 3, 9) });
+      }),
     ),
-  ];
-  const key = process.env.BRAVE_SEARCH_API_KEY;
-  if (key)
-    jobs.unshift(
-      read(
-        "https://api.search.brave.com/res/v1/web/search?count=20&q=" + term,
-        key,
-      ).then((data) =>
-        (data.web?.results ?? [])
-          .filter((r: Hit) => approved(r.url))
-          .map((r: { url: string; title: string; description: string }) => ({
-            title: clean(r.title),
-            url: r.url,
-            source: "Վեբ",
-            detail: clean(r.description),
-          })),
+    "science-a",
+  );
+  if (latin)
+    job(
+      getJSON<any>(
+        endpoint("sci2") +
+          enc('TITLE_ABS:"' + translated.replaceAll('"', " ") + '" AND SRC:MED AND NOT PUB_TYPE:"Retracted Publication"'),
+        { timeout: 4800 },
+      ).then((d) =>
+        (d.resultList?.result ?? [])
+          .filter((r: any) => /^\d+$/.test(r.id))
+          .forEach((r: any, i: number) =>
+            add({
+              title: clean(r.title),
+              url: "https://pubmed.ncbi.nlm.nih.gov/" + r.id + "/",
+              snippet: [r.journalTitle, r.pubYear, clean(r.authorString, 90)].filter(Boolean).join(" · "),
+              kind: "science",
+              date: r.pubYear,
+            }, i + 3),
+          ),
       ),
+      "science-b",
     );
-  const results = await Promise.allSettled(jobs);
-  const groups = results.flatMap((r) =>
-    r.status === "fulfilled" ? [r.value] : [],
+
+  // Worldwide news (65+ languages), kept only for vetted outlets.
+  const newsTerms = translated.replace(/[^\p{L}\p{N}\s-]/gu, " ").split(/\s+/).filter((w) => w.length >= 3);
+  if (newsTerms.length && latin)
+    job(
+      cached("nw:" + newsTerms.join(" "), 6e5, () =>
+        getJSON<any>(endpoint("news") + enc(newsTerms.length > 1 ? '"' + newsTerms.join(" ") + '"' : newsTerms[0]), { timeout: 4800 }),
+      ).then((d) => {
+        let n = 0;
+        for (const a of d.articles ?? []) {
+          if (n >= 8 || trustOf(a.url) < MIN_TRUST) continue;
+          const s = String(a.seendate ?? "");
+          const date = s.length >= 8 ? s.slice(0, 4) + "-" + s.slice(4, 6) + "-" + s.slice(6, 8) : undefined;
+          add({ title: clean(a.title), url: a.url, snippet: [a.domain, a.sourcecountry].filter(Boolean).join(" · "), kind: "news", date, thumb: a.socialimage || undefined }, n++ + 1);
+        }
+      }),
+      "news",
+    );
+
+  // Programming answers (accepted only).
+  if (latin)
+    job(
+      getJSON<any>(endpoint("code") + enc(translated)).then((d) =>
+        (d.items ?? [])
+          .filter((r: any) => r.score > 0)
+          .forEach((r: any, i: number) =>
+            add({
+              title: clean(r.title),
+              url: r.link,
+              snippet: [r.score + " միավոր", r.answer_count + " պատասխան", (r.tags ?? []).slice(0, 4).join(", ")].join(" · "),
+              kind: "code",
+            }, i + 3),
+          ),
+      ),
+      "code",
+    );
+
+  // Images: free media library + space agency archive.
+  job(
+    getJSON<any>(endpoint("commons") + enc(translated)).then((d) =>
+      ((d.query?.pages ?? []) as any[])
+        .sort((a, b) => (a.index ?? 99) - (b.index ?? 99))
+        .forEach((p) => {
+          const ii = p.imageinfo?.[0];
+          if (ii?.thumburl && /\.(jpe?g|png|webp|gif|svg)$/i.test(p.title))
+            addImage({ title: p.title.replace(/^File:|\.\w+$/g, ""), url: ii.descriptionurl, snippet: "", thumb: ii.thumburl }, 86);
+        }),
+    ),
+    "img-a",
   );
-  const hits = new Map<string, Hit>();
-  for (let i = 0; i < 20; i++)
-    for (const g of groups)
-      if (g[i] && !hits.has(g[i].url)) hits.set(g[i].url, g[i]);
-  return Response.json(
-    {
-      hits: [...hits.values()],
-      partial: groups.length < jobs.length,
-      translated,
-    },
-    { status: groups.length ? 200 : 503 },
+  job(
+    getJSON<any>(endpoint("space") + enc(translated)).then((d) =>
+      (d.collection?.items ?? []).forEach((item: any) => {
+        const m = item.data?.[0];
+        if (m?.nasa_id && item.links?.[0]?.href)
+          addImage({ title: clean(m.title, 120), url: "https://images.nasa.gov/details/" + enc(m.nasa_id), snippet: clean(m.description, 200), thumb: item.links[0].href }, 97);
+      }),
+    ),
+    "img-b",
   );
+
+  const settled = await Promise.allSettled(jobs);
+  const failed = settled.filter((r) => r.status === "rejected").length;
+  if (process.env.NODE_ENV !== "production")
+    settled.forEach((r, i) => r.status === "rejected" && console.warn("[search] failed:", names[i], String(r.reason)));
+  const list = [...hits.values()].sort((a, b) => b.score! - a.score!).slice(0, 48);
+  return {
+    q: original,
+    term,
+    corrected,
+    translated: translated !== term ? translated : null,
+    lang,
+    hits: list.map(({ score, ...h }) => h),
+    images: images.slice(0, 18),
+    panel,
+    partial: failed > 0,
+    checked: jobs.length + 1,
+    took: Date.now() - started,
+  };
+}
+
+export async function GET(req: NextRequest) {
+  const params = req.nextUrl.searchParams;
+  const q = params.get("q")?.replace(/\s+/g, " ").trim();
+  if (!q || q.length > 200) return Response.json({ error: "Invalid query" }, { status: 400 });
+  const lang = detectLang(q);
+
+  if (params.has("suggest")) {
+    const data = await suggest(q, lang).catch(() => ({ list: [] as string[], fix: null }));
+    const body = params.get("fmt") === "os" ? [q, data.list] : data;
+    return Response.json(body, {
+      headers: {
+        "Cache-Control": "public, max-age=300, s-maxage=3600",
+        "Access-Control-Allow-Origin": "*",
+      },
+    });
+  }
+
+  const raw = params.get("raw") === "1";
+  try {
+    const data = await cached("s:" + (raw ? 1 : 0) + q, 6e5, () => search(q, raw));
+    return Response.json(data, {
+      headers: { "Cache-Control": "public, max-age=120, s-maxage=600, stale-while-revalidate=3600" },
+    });
+  } catch {
+    return Response.json({ error: "Search unavailable" }, { status: 503 });
+  }
 }

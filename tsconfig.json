@@ -17,9 +17,6 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "jsx": "react-jsx",
-    "paths": {
-      "@/*": ["./royalarm-ai/*"]
-    },
     "plugins": [
       {
         "name": "next"
@@ -35,10 +32,6 @@
     "**/*.tsx"
   ],
   "exclude": [
-    "node_modules",
-    "apps",
-    "royalarm-ai/app",
-    "royalarm-ai/playwright.config.ts",
-    "royalarm-ai/tests"
+    "node_modules"
   ]
 }

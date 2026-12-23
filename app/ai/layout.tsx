@@ -1,5 +1,5 @@
-import "../../royalarm-ai/app/globals.css";
+import type { ReactNode } from "react";
 
-export default function AiLayout({ children }: { children: React.ReactNode }) {
-  return <div className="ai-root">{children}</div>;
+export default function SearchLayout({ children }: { children: ReactNode }) {
+  return <div className="search-root">{children}</div>;
 }

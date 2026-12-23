@@ -10,7 +10,7 @@ export const metadata = {
     template: "%s | Sipan Danielyan — RoyalArm",
   },
   description:
-    "Official website of Sipan Danielyan (Սիփան Դանիելյան) — IT Technician & Network Engineer in Armenia (Mota-Engil, RoyalArm). Enterprise networks, servers, Proxmox VE, TrueNAS, Nextcloud, Hikvision CCTV, Zabbix monitoring, RoyalArm AI, and remote IT support.",
+    "Official website of Sipan Danielyan (Սիփան Դանիելյան) — IT Technician & Network Engineer in Armenia (Mota-Engil, RoyalArm). Enterprise networks, servers, Proxmox VE, TrueNAS, Nextcloud, Hikvision CCTV, Zabbix monitoring, RoyalArm Search, and remote IT support.",
   keywords: [
     "Sipan Danielyan",
     "Սիփան Դանիելյան",
@@ -54,7 +54,7 @@ export const metadata = {
   openGraph: {
     title: "Sipan Danielyan (Սիփան Դանիելյան) | IT Support & Network Engineer Armenia",
     description:
-      "Official portfolio and IT infrastructure hub of Sipan Danielyan: networks, servers, Proxmox, TrueNAS, CCTV, monitoring systems, and RoyalArm AI.",
+      "Official portfolio and IT infrastructure hub of Sipan Danielyan: networks, servers, Proxmox, TrueNAS, CCTV, monitoring systems, and RoyalArm Search.",
     url: "https://www.royalarm.uk",
     siteName: "Sipan Danielyan — RoyalArm",
     locale: "en_US",
@@ -75,7 +75,7 @@ export const metadata = {
   twitter: {
     card: "summary_large_image",
     title: "Sipan Danielyan (Սիփան Դանիելյան) | IT & Network Engineer Armenia",
-    description: "Official website of Sipan Danielyan: networks, servers, CCTV, monitoring, software, and RoyalArm AI.",
+    description: "Official website of Sipan Danielyan: networks, servers, CCTV, monitoring, software, and RoyalArm Search.",
     images: ["/assets/images/Sipan-Danielyan-2026.jpg"],
   },
   alternates: {
@@ -119,7 +119,7 @@ export default function RootLayout({ children }) {
         image: "https://www.royalarm.uk/assets/images/Sipan-Danielyan-2026.jpg",
         alternateName: ["Սիփան Դանիելյան", "Сипан Даниелян", "RoyalArm"],
         description:
-          "Sipan Danielyan is an IT Technician and Network Engineer in Armenia specializing in enterprise networks, Linux/Windows servers, Proxmox VE, TrueNAS, Nextcloud, Hikvision CCTV, and AI engineering.",
+          "Sipan Danielyan is an IT Technician and Network Engineer in Armenia specializing in enterprise networks, Linux/Windows servers, Proxmox VE, TrueNAS, Nextcloud, Hikvision CCTV, and search/systems engineering.",
         jobTitle: ["IT Technician", "Network Engineer", "Systems Administrator"],
         worksFor: { "@type": "Organization", name: "Mota-Engil" },
         knowsLanguage: ["hy", "en", "ru"],

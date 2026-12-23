@@ -166,6 +166,6 @@ export const config = {
     "/robots.txt",
     "/sitemap.xml",
     // Rewrite page routes, while keeping shared assets and APIs on their original paths.
-    "/((?!(?:_next|api|assets|ai-assets|css|js|i18n|cv|devicon)(?:/|$)|favicon\\.ico$|sw\\.js$|manifest\\.webmanifest$).*)",
+    "/((?!(?:_next|api|assets|downloads|css|js|i18n|cv|devicon)(?:/|$)|favicon\\.ico$|sw\\.js$|manifest\\.webmanifest$).*)",
   ],
 };

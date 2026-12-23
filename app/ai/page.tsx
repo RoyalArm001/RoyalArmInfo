@@ -1,10 +1,26 @@
 import Search from "./search";
+
 export const metadata = {
-  title: { absolute: "RoyalArm Search | Որոնում" },
-  description: "Որոնեք ընտրված պաշտոնական և գիտական աղբյուրներում։",
-  robots: { index: false, follow: false },
+  title: { absolute: "RoyalArm Search | Համաշխարհային վստահելի որոնում" },
+  description:
+    "Որոնեք աշխարհի վստահելի պաշտոնական, գիտական, լրատվական և տեխնիկական աղբյուրներում՝ ավտոմատ ուղղմամբ և եղանակային դիզայնով։",
+  alternates: {
+    canonical: "https://ai.royalarm.uk/",
+  },
 };
-export const viewport = { themeColor: "#f7f8f4" };
+
+export const viewport = { themeColor: "#14385c" };
+
 export default function Page() {
-  return <Search />;
+  return (
+    <>
+      <link
+        rel="search"
+        type="application/opensearchdescription+xml"
+        title="RoyalArm Search"
+        href="/opensearch.xml"
+      />
+      <Search />
+    </>
+  );
 }

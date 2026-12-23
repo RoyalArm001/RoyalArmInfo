@@ -27,9 +27,8 @@ const cases = [
   ["it.royalarm.uk", "/specialists", 200],
   ["shop.royalarm.uk", "/", 200],
   ["shop.royalarm.uk", "/google-chrome", 200],
-  ["ai.royalarm.uk", "/models", 200],
-  ["ai.royalarm.uk", "/ai-assets/sw.js", 200],
-  ["shop.royalarm.uk", "/ai-assets/sw.js", 200],
+  ["ai.royalarm.uk", "/", 200],
+  ["ai.royalarm.uk", "/opensearch.xml", 200],
   ["it.royalarm.uk", "/sw.js", 200],
   ["it.royalarm.uk", "/manifest.webmanifest", 200],
   ["shop.royalarm.uk", "/assets/software/7-zip.svg", 200],
@@ -39,7 +38,7 @@ const cases = [
   ["www.royalarm.uk", "/shop?category=security", 308, "https://shop.royalarm.uk/?category=security"],
   ["shop.royalarm.uk", "/shop/google-chrome?source=tunnel", 308, "https://shop.royalarm.uk/google-chrome?source=tunnel"],
   ["www.royalarm.uk", "/it/specialists?source=tunnel", 308, "https://it.royalarm.uk/specialists?source=tunnel"],
-  ["www.royalarm.uk", "/ai/models?source=tunnel", 308, "https://ai.royalarm.uk/models?source=tunnel"],
+  ["www.royalarm.uk", "/ai?q=test", 308, "https://ai.royalarm.uk/?q=test"],
 ];
 
 for (const forwarded of [false, true]) {
