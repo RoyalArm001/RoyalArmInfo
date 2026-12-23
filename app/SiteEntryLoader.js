@@ -53,7 +53,9 @@ const COPY = {
 function isExcludedRoute(hostname, pathname) {
   return (
     hostname.startsWith("ai.") ||
+    hostname.startsWith("armeng.") ||
     /^(film|kinoarm)\./.test(hostname) ||
+    pathname.startsWith("/armeng") ||
     pathname.startsWith("/kino") ||
     pathname.startsWith("/film") ||
     pathname.startsWith("/admin") ||
@@ -64,10 +66,10 @@ function isExcludedRoute(hostname, pathname) {
 
 function resolveBrandContext(hostname, pathname) {
   if (hostname.startsWith("it.") || pathname.startsWith("/it")) {
-    return { domain: "IT.ROYALARM.UK", title: "RoyalArm IT", roleKey: "roleIt" };
+    return { domain: "IT.ROYALARM.UK", title: "IT Support", roleKey: "roleIt" };
   }
   if (hostname.startsWith("shop.") || pathname.startsWith("/shop")) {
-    return { domain: "SHOP.ROYALARM.UK", title: "RoyalArm Shop", roleKey: "roleShop" };
+    return { domain: "SHOP.ROYALARM.UK", title: "Software Catalog", roleKey: "roleShop" };
   }
   return { domain: "ROYALARM.UK", title: "Sipan Danielyan", roleKey: "rolePortfolio" };
 }
@@ -132,7 +134,7 @@ export default function SiteEntryLoader() {
       isSearchCrawler ||
       document.documentElement.dataset.skipEntryLoader === "1" ||
       isExcludedRoute(hostname, pathname) ||
-      document.querySelector(".search-root, .kino-root, [data-admin-page], .resume-sheet")
+      document.querySelector(".search-root, .kino-root, .armeng-root, [data-admin-page], .resume-sheet")
     ) {
       setPhase("hidden");
       return undefined;

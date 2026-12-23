@@ -9,19 +9,20 @@ import { FlagIcon } from "./FlagIcon";
 import PwaHeaderControls from "./PwaHeaderControls";
 
 const appLinks = [
-  { href: "/it", label: "Home", tab: "home" },
-  { href: "/it/specialists", label: "Specialists", tab: "specialists" },
+  { href: "https://it.royalarm.uk/", label: "Home", tab: "home" },
+  { href: "https://it.royalarm.uk/specialists", label: "Specialists", tab: "specialists" },
   { href: "https://ai.royalarm.uk/", label: "Search", tab: "search" },
   { href: "https://ai.royalarm.uk/translate", label: "Translator", tab: "translate" },
   { href: "https://shop.royalarm.uk", label: "Shop", tab: "shop" },
   { href: "https://kinoarm.royalarm.uk", label: "Kino", tab: "kino" },
+  { href: "https://armeng.royalarm.uk", label: "Learn", tab: "learn" },
   { href: "#request", label: "Employer request", tab: "request", action: "request" },
   { href: "#join", label: "Join as a specialist", action: "join" },
 ];
 
 const bottomLinks = [
-  { href: "/it", label: "Home", tab: "home", icon: "fas fa-home" },
-  { href: "/it/specialists", label: "Specialists", tab: "specialists", icon: "fas fa-users" },
+  { href: "https://it.royalarm.uk/", label: "Home", tab: "home", icon: "fas fa-home" },
+  { href: "https://it.royalarm.uk/specialists", label: "Specialists", tab: "specialists", icon: "fas fa-users" },
   { href: "#request", label: "Request", tab: "request", icon: "fas fa-clipboard-list", action: "request" },
   { href: "#join", label: "Join", tab: "join", icon: "fas fa-user-plus", action: "join" },
 ];
@@ -104,7 +105,7 @@ export default function ItAppNav() {
     <>
       <header className={styles.appHeader}>
         <div className={styles.brandCluster}>
-          <a href="/it" className={styles.brand} aria-label="RoyalArm IT app home">
+          <a href="https://it.royalarm.uk/" className={styles.brand} aria-label="IT Support app home">
             <span className={styles.brandLogo} aria-hidden="true">
               <img
                 src="/assets/LogoArm.png"
@@ -113,7 +114,7 @@ export default function ItAppNav() {
                 alt=""
               />
             </span>
-            <span className={styles.brandName}>RoyalArm <b>IT</b></span>
+            <span className={styles.brandName}><b>IT</b> Support</span>
           </a>
           <PwaHeaderControls />
         </div>
@@ -182,7 +183,7 @@ export default function ItAppNav() {
             />
           </span>
           <div>
-            <span>ROYALARM / IT</span>
+            <span>IT SUPPORT</span>
             <strong>Specialist platform</strong>
           </div>
         </div>
@@ -210,7 +211,7 @@ export default function ItAppNav() {
         >
           <span>
             <small>Leave the web app</small>
-            <strong>Open RoyalArm website</strong>
+            <strong>Visit the main website</strong>
           </span>
           <b aria-hidden="true">↗</b>
         </a>

@@ -265,7 +265,7 @@ async function search(original: string, raw: boolean) {
     images.push({ ...h, kind: "image", host: hostOf(h.url), trust, engines: 1 });
   }
 
-  // Integrated RoyalArm Shop verified software catalog.
+  // Integrated Software Catalog verified software catalog.
   const softTerms = tokens(term);
   const softIntent = /(ծրագ|բրաուզեր|օֆիս|antivirus|software|app|program|browser|download)/i.test(term);
   const softHits: { p: any; s: number }[] = [];
@@ -303,7 +303,7 @@ async function search(original: string, raw: boolean) {
       const title = String(p.title || p.name || "");
       add(
         {
-          title: `${title}${p.version ? " " + p.version : ""} — RoyalArm Shop`,
+          title: `${title}${p.version ? " " + p.version : ""} — Software Catalog`,
           url: `https://shop.royalarm.uk/${p.slug}`,
           snippet: clean(p.descriptionHy || p.description || "", 260),
           kind: "software",

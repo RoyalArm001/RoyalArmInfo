@@ -7,11 +7,11 @@ const appOrigin = "https://it.royalarm.uk";
 
 export const metadata = {
   metadataBase: new URL(appOrigin),
-  applicationName: "RoyalArm IT",
+  applicationName: "IT Support",
   manifest: `${appOrigin}/manifest.webmanifest`,
   appleWebApp: {
     capable: true,
-    title: "RoyalArm IT",
+    title: "IT Support",
     statusBarStyle: "black-translucent",
   },
   icons: {

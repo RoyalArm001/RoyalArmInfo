@@ -51,7 +51,7 @@ export async function POST(request) {
 
     const { notifyAppUsers } = await import("../../../lib/push");
     await notifyAppUsers({
-      title: "RoyalArm IT",
+      title: "IT Support",
       body: `New request from ${record.name}: ${record.service}`,
       url: "https://it.royalarm.uk/",
     });

@@ -20,6 +20,7 @@ function NavigationLinks({ activeSection }) {
       <a href="https://ai.royalarm.uk/translate" className="site-nav-link">Translator</a>
       <a href="https://shop.royalarm.uk/" className="site-nav-link">Shop</a>
       <a href="https://kinoarm.royalarm.uk/" className="site-nav-link">KinoArm</a>
+      <a href="https://armeng.royalarm.uk/" className="site-nav-link">Learn English</a>
       <a href="https://it.royalarm.uk/" className="site-nav-link">IT App</a>
     </>
   );

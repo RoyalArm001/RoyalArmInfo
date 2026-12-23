@@ -26,9 +26,17 @@ const specialistAreas = [
 ];
 
 export const metadata = {
-  title: "Approved IT Specialists in Armenia | RoyalArm IT",
-  description: "Browse RoyalArm IT specialist areas and administrator-approved IT professionals in Armenia.",
+  title: "Approved IT Specialists in Armenia | IT Support",
+  description: "Browse IT specialties and administrator-approved IT professionals in Armenia.",
   alternates: { canonical: "https://it.royalarm.uk/specialists" },
+  openGraph: {
+    type: "website",
+    title: "IT Specialists in Armenia | IT Support",
+    description: "Explore IT support, networking, CCTV and software specialists serving Armenia.",
+    url: "https://it.royalarm.uk/specialists",
+    siteName: "IT Support",
+    images: ["/assets/royalarm-it-512.png"],
+  },
 };
 
 export default function SpecialistsPage() {

@@ -98,7 +98,7 @@ export async function POST(request) {
 
     const { notifyAppUsers } = await import("../../../lib/push");
     await notifyAppUsers({
-      title: "RoyalArm IT",
+      title: "IT Support",
       body: `New specialist application from ${record.name}`,
       url: "https://it.royalarm.uk/",
     });
@@ -165,7 +165,7 @@ export async function PATCH(request) {
     if (status === "approved") {
       const { notifyAppUsers } = await import("../../../lib/push");
       await notifyAppUsers({
-        title: "RoyalArm IT",
+        title: "IT Support",
         body: `${updated.name} is now available as an IT specialist.`,
         url: "https://it.royalarm.uk/specialists",
       });

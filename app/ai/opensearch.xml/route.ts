@@ -8,7 +8,7 @@ export async function GET(req: NextRequest) {
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/" xmlns:moz="http://www.mozilla.org/2006/browser/search/">
-  <ShortName>RoyalArm Search</ShortName>
+  <ShortName>Search</ShortName>
   <Description>Որոնում աշխարհի վստահելի և հավաստի աղբյուրներում</Description>
   <InputEncoding>UTF-8</InputEncoding>
   <OutputEncoding>UTF-8</OutputEncoding>

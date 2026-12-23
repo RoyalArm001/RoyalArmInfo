@@ -37,17 +37,47 @@ const CITY_HY: Record<string, string> = {
 };
 
 function num(v: string | null | undefined) {
-  const n = v == null || v === "" ? NaN : Number(v);
+  const n = v?.trim() ? Number(v) : NaN;
   return Number.isFinite(n) ? n : null;
 }
 
+type Forecast = {
+  elevation: number;
+  current: Record<string, number>;
+  daily: {
+    time: string[];
+    weather_code: number[];
+    temperature_2m_min: number[];
+    temperature_2m_max: number[];
+    precipitation_probability_max?: number[];
+  };
+};
+
+function rounded(n?: number) {
+  return typeof n === "number" && Number.isFinite(n) ? Math.round(n) : null;
+}
+
+// Keep permission-granted coordinates out of URLs and access logs.
+export async function POST(req: NextRequest) {
+  const body = await req.json().catch(() => null);
+  if (!Number.isFinite(body?.lat) || !Number.isFinite(body?.lon)) {
+    return Response.json({ error: "Invalid coordinates" }, { status: 400 });
+  }
+  return forecast(req, new URLSearchParams({ lat: String(body.lat), lon: String(body.lon) }));
+}
+
 export async function GET(req: NextRequest) {
-  const p = req.nextUrl.searchParams;
+  return forecast(req, req.nextUrl.searchParams);
+}
+
+async function forecast(req: NextRequest, p: URLSearchParams) {
   const h = req.headers;
-  let lat = num(p.get("lat")) ?? num(h.get("cf-iplatitude")) ?? num(h.get("x-vercel-ip-latitude"));
-  let lon = num(p.get("lon")) ?? num(h.get("cf-iplongitude")) ?? num(h.get("x-vercel-ip-longitude"));
+  const explicit = p.has("lat") || p.has("lon");
+  let lat = explicit ? num(p.get("lat")) : (num(h.get("cf-iplatitude")) ?? num(h.get("x-vercel-ip-latitude")));
+  let lon = explicit ? num(p.get("lon")) : (num(h.get("cf-iplongitude")) ?? num(h.get("x-vercel-ip-longitude")));
+  let source = explicit ? "coordinates" : "network";
   let city: string | null = null;
-  if (p.has("lat")) city = p.get("city");
+  if (explicit) city = p.get("city")?.trim().slice(0, 100) || null;
   else {
     const raw = h.get("cf-ipcity") || h.get("x-vercel-ip-city");
     if (raw) {
@@ -60,33 +90,71 @@ export async function GET(req: NextRequest) {
   }
   if (city) city = CITY_HY[city.trim().toLowerCase()] ?? city;
   if (lat == null || lon == null || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+    if (explicit) return Response.json({ error: "Invalid coordinates" }, { status: 400 });
+    source = "default";
     lat = 40.1792;
     lon = 44.4991;
     city = "Երևան";
   }
-  const la = lat.toFixed(2),
-    lo = lon.toFixed(2);
+  const la = lat.toFixed(3),
+    lo = lon.toFixed(3);
   try {
-    const d = await cached("wx:" + la + lo, 6e5, () =>
-      getJSON<any>(endpoint("sky") + "latitude=" + la + "&longitude=" + lo, { timeout: 4000 }),
-    );
-    const c = d.current ?? {};
-    const scene = sceneOf(c.weather_code ?? 0);
+    const d = await cached(`wx2:${la}:${lo}:${Math.floor(Date.now() / 600000)}`, 600000, async () => {
+      const url = new URL(endpoint("sky"));
+      url.searchParams.set("latitude", la);
+      url.searchParams.set("longitude", lo);
+      url.searchParams.set("forecast_days", "2");
+      url.searchParams.set(
+        "daily",
+        "temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max",
+      );
+      const result = await getJSON<Forecast>(url.href, { timeout: 6500 });
+      if (
+        !Number.isFinite(result.current?.temperature_2m) ||
+        !Number.isFinite(result.current.weather_code) ||
+        ![0, 1].every(
+          (i) =>
+            result.daily?.time?.[i] &&
+            Number.isFinite(result.daily.weather_code?.[i]) &&
+            Number.isFinite(result.daily.temperature_2m_min?.[i]) &&
+            Number.isFinite(result.daily.temperature_2m_max?.[i]),
+        )
+      ) {
+        throw new Error("Incomplete weather data");
+      }
+      return result;
+    });
+    const c = d.current;
+    const scene = sceneOf(c.weather_code);
+    const days = d.daily.time.slice(0, 2).map((date, i) => {
+      const sky = sceneOf(d.daily.weather_code[i]);
+      return {
+        date,
+        scene: sky,
+        label: LABEL[sky],
+        min: Math.round(d.daily.temperature_2m_min[i]),
+        max: Math.round(d.daily.temperature_2m_max[i]),
+        rainChance: rounded(d.daily.precipitation_probability_max?.[i]),
+      };
+    });
     return Response.json(
       {
         city,
+        source,
+        days,
+        elevation: rounded(d.elevation),
         temp: Math.round(c.temperature_2m),
-        feels: Math.round(c.apparent_temperature),
-        wind: Math.round(c.wind_speed_10m),
+        feels: rounded(c.apparent_temperature),
+        wind: rounded(c.wind_speed_10m),
         humidity: c.relative_humidity_2m,
-        max: Math.round(d.daily?.temperature_2m_max?.[0]),
-        min: Math.round(d.daily?.temperature_2m_min?.[0]),
+        max: days[0].max,
+        min: days[0].min,
         day: c.is_day === 1,
         code: c.weather_code,
         scene,
         label: LABEL[scene],
       },
-      { headers: { "Cache-Control": "private, max-age=600", "Access-Control-Allow-Origin": "*" } },
+      { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch {
     return Response.json({ error: "Weather unavailable" }, { status: 503 });

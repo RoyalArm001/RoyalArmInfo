@@ -23,8 +23,8 @@ export async function generateMetadata({ params }) {
   return {
     title, description,
     alternates: { canonical: url, languages: { en: "/cv/en", hy: "/cv/hy" } },
-    openGraph: { type: "profile", title, description, url, locale: lang === "hy" ? "hy_AM" : "en_US" },
-    twitter: { card: "summary", title, description },
+    openGraph: { type: "profile", title, description, url, images: ["/assets/images/Sipan-Danielyan-2026.jpg"], locale: lang === "hy" ? "hy_AM" : "en_US" },
+    twitter: { card: "summary", title, description, images: ["/assets/images/Sipan-Danielyan-2026.jpg"] },
   };
 }
 

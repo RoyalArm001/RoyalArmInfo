@@ -61,7 +61,7 @@ export default function ApprovedSpecialists() {
                   <h4>{specialist.name}</h4>
                   <p>{specialist.specialty}</p>
                 </div>
-                <span className={styles.verifiedBadge} title="Approved by RoyalArm IT">
+                <span className={styles.verifiedBadge} title="Approved by IT Support">
                   <i className="fas fa-check" aria-hidden="true" /> Verified
                 </span>
               </div>

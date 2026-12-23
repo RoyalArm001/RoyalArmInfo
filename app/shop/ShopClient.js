@@ -243,7 +243,7 @@ export default function ShopClient() {
       languageButton: "Փոխել լեզուն",
       alphabetFilter: "Զտել ըստ սկզբնատառի",
       searchLabel: "Որոնել ծրագրեր",
-      badge: "ROYALARM ՍՏՈՒԳՎԱԾ ԾՐԱԳՐԵՐԻ ԿԱՏԱԼՈԳ",
+      badge: "ՍՏՈՒԳՎԱԾ ԾՐԱԳՐԵՐԻ ԿԱՏԱԼՈԳ",
       title: "Անհրաժեշտ Ծրագրեր և",
       titleGradient: "Պաշտոնական Բեռնումներ",
       subtitle:
@@ -290,7 +290,7 @@ export default function ShopClient() {
       resultsCount: "Ցուցադրված է",
       ofTotal: "-ից",
       disclaimerTitle: "Անվտանգության & Օրինականության Երաշխիք",
-      disclaimerText: "Ուշադրություն. RoyalArm Shop-ում ներկայացված բոլոր ծրագրերի հղումները տանում են բացառապես մշակողների պաշտոնական կայքեր և ստուգված հայելային աղբյուրներ (Google, Microsoft, Mozilla, The Document Foundation, Adobe, Ghisler, Oracle և այլն)։ Ֆայլերը չեն պարունակում կողմնակի գովազդային հավելվածներ (adware/malware): Բոլոր ապրանքանիշերը և լոգոտիպերը պատկանում են իրենց օրինական իրավատերերին։",
+      disclaimerText: "Ուշադրություն. Կատալոգում ներկայացված բոլոր ծրագրերի հղումները տանում են բացառապես մշակողների պաշտոնական կայքեր և ստուգված հայելային աղբյուրներ (Google, Microsoft, Mozilla, The Document Foundation, Adobe, Ghisler, Oracle և այլն)։ Ֆայլերը չեն պարունակում կողմնակի գովազդային հավելվածներ (adware/malware): Բոլոր ապրանքանիշերը և լոգոտիպերը պատկանում են իրենց օրինական իրավատերերին։",
     },
     en: {
       windowView: "Windows",
@@ -303,7 +303,7 @@ export default function ShopClient() {
       languageButton: "Change language",
       alphabetFilter: "Filter by initial letter",
       searchLabel: "Search software catalog",
-      badge: "ROYALARM VERIFIED SOFTWARE HUB",
+      badge: "VERIFIED SOFTWARE HUB",
       title: "Essential Software &",
       titleGradient: "Official Downloads",
       subtitle:
@@ -350,7 +350,7 @@ export default function ShopClient() {
       resultsCount: "Showing",
       ofTotal: "of",
       disclaimerTitle: "Official Vendor & Safety Guarantee",
-      disclaimerText: "Notice: All download links provided on RoyalArm Shop lead strictly to verified official vendor domains and secure repositories (Google, Microsoft, Mozilla, The Document Foundation, Adobe, Ghisler, Oracle, etc.). Files are clean, unmodified, and free of adware or third-party wrappers. All trademarks and logos belong to their respective owners.",
+      disclaimerText: "Notice: All download links provided in this catalog lead strictly to verified official vendor domains and secure repositories (Google, Microsoft, Mozilla, The Document Foundation, Adobe, Ghisler, Oracle, etc.). Files are clean, unmodified, and free of adware or third-party wrappers. All trademarks and logos belong to their respective owners.",
     },
     ru: {
       windowView: "Окна",
@@ -363,7 +363,7 @@ export default function ShopClient() {
       languageButton: "Сменить язык",
       alphabetFilter: "Фильтр по первой букве",
       searchLabel: "Поиск программ",
-      badge: "КАТАЛОГ ПРОВЕРЕННОГО ПО ROYALARM",
+      badge: "КАТАЛОГ ПРОВЕРЕННОГО ПО",
       title: "Необходимый Софт и",
       titleGradient: "Официальные Загрузки",
       subtitle:
@@ -410,7 +410,7 @@ export default function ShopClient() {
       resultsCount: "Показано",
       ofTotal: "из",
       disclaimerTitle: "Гарантия подлинности и безопасности",
-      disclaimerText: "Внимание: Все ссылки в каталоге RoyalArm Shop ведут исключительно на официальные сайты разработчиков и проверенные зеркала. Файлы не содержат рекламного или вредоносного кода. Все права и товарные знаки принадлежат их правообладателям.",
+      disclaimerText: "Внимание: Все ссылки в каталоге ведут исключительно на официальные сайты разработчиков и проверенные зеркала. Файлы не содержат рекламного или вредоносного кода. Все права и товарные знаки принадлежат их правообладателям.",
     },
   }[lang] || {};
 
@@ -435,12 +435,12 @@ export default function ShopClient() {
       {/* Navigation Header */}
       <header className="shop-nav">
         <div className="shop-nav-inner">
-          <Link href="/" className="shop-brand" aria-label="RoyalArm Portfolio Home">
-            <span>RoyalArm Shop</span>
+          <Link href="/" className="shop-brand" aria-label="Portfolio Home">
+            <span>Software Catalog</span>
           </Link>
 
           <nav className="shop-nav-links">
-            <Link href="/" className="shop-nav-link">
+            <Link href="https://www.royalarm.uk/" className="shop-nav-link">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
                 <polyline points="9 22 9 12 15 12 15 22" />
@@ -478,6 +478,14 @@ export default function ShopClient() {
               <span>{lang === "hy" ? "Կինո" : lang === "ru" ? "Кино" : "Kino"}</span>
             </a>
 
+            <a href="https://armeng.royalarm.uk/" className="shop-nav-link">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+                <path d="M6 12v5c3 3 9 3 12 0v-5" />
+              </svg>
+              <span>{lang === "hy" ? "Ուսուցում" : lang === "ru" ? "Обучение" : "Learn"}</span>
+            </a>
+
             <a href="https://it.royalarm.uk/" className="shop-nav-link" target="_blank" rel="noopener noreferrer">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
@@ -487,7 +495,7 @@ export default function ShopClient() {
               <span>{t.itPlatform}</span>
             </a>
 
-            <Link href="/service-request" className="shop-nav-cta">
+            <Link href="https://www.royalarm.uk/service-request" className="shop-nav-cta">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                 <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
               </svg>
@@ -894,13 +902,14 @@ export default function ShopClient() {
                     const primaryDownload = p.downloads && p.downloads[0] ? p.downloads[0].url : p.officialSite;
                     return (
                       <div key={p.id} className="shop-window-row">
-                        <div
+                        <a
                           className="shop-window-item-main"
-                          onClick={() => setActiveModalProduct(p)}
-                          role="button"
-                          tabIndex={0}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") setActiveModalProduct(p);
+                          href={"https://shop.royalarm.uk/" + p.slug}
+                          style={{ color: "inherit", textDecoration: "none" }}
+                          onClick={(event) => {
+                            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                            event.preventDefault();
+                            setActiveModalProduct(p);
                           }}
                         >
                           <img
@@ -918,7 +927,7 @@ export default function ShopClient() {
                               v{p.version} • {p.developer}
                             </span>
                           </div>
-                        </div>
+                        </a>
 
                         <div className="shop-window-item-tags">
                           <span
@@ -1017,7 +1026,7 @@ export default function ShopClient() {
                   </div>
 
                   {/* Title & Description */}
-                  <h2 className="shop-card-title">{p.title}</h2>
+                  <h2 className="shop-card-title"><a href={`https://shop.royalarm.uk/${p.slug}`} style={{ color: "inherit" }}>{p.title}</a></h2>
                   <p className="shop-card-desc">{getProductDesc(p)}</p>
 
                   {/* OS Chips */}
@@ -1236,7 +1245,7 @@ export default function ShopClient() {
             {/* Dedicated Page Link */}
             <div style={{ marginTop: "1.25rem", textAlign: "right" }}>
               <Link
-                href={`/shop/${activeModalProduct.slug}`}
+                href={`https://shop.royalarm.uk/${activeModalProduct.slug}`}
                 className="shop-modal-official-link"
                 style={{ fontSize: "0.86rem" }}
               >
@@ -1251,7 +1260,7 @@ export default function ShopClient() {
                 <p>{t.specialistSub}</p>
               </div>
 
-              <Link href="/service-request" className="shop-specialist-btn">
+              <Link href="https://www.royalarm.uk/service-request" className="shop-specialist-btn">
                 {t.requestSpecialist}
               </Link>
             </div>

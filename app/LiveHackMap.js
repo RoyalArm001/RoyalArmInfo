@@ -99,7 +99,7 @@ export default function LiveHackMap() {
               <span className="site-map-loader-orbit" />
               <span className="site-map-loader-dot" />
             </div>
-            <strong>ROYALARM / IT</strong>
+            <strong>IT SUPPORT</strong>
             <span>Initializing live cyber map</span>
             <div className="site-map-loader-track" aria-hidden="true">
               <i />

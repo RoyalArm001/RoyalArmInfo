@@ -1,4 +1,4 @@
-const CACHE = "royalarm-pwa-v1";
+const CACHE = "royalarm-pwa-v2";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -37,7 +37,13 @@ self.addEventListener("fetch", (event) => {
   }
 
   // Cache-first for icons and static Next.js build assets.
-  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/assets/icon-")) {
+  if (
+    url.pathname.startsWith("/_next/static/") ||
+    url.pathname.startsWith("/assets/icon-") ||
+    url.pathname.startsWith("/assets/armeng/") ||
+    url.pathname === "/icon" ||
+    url.pathname === "/apple-icon"
+  ) {
     event.respondWith(
       caches.match(req).then(
         (hit) =>
@@ -74,21 +80,44 @@ self.addEventListener("push", (event) => {
   );
 });
 
+self.addEventListener("message", (event) => {
+  const data = event.data || {};
+  if (data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
+  if (data.type === "SHOW_NOTIFICATION") {
+    event.waitUntil(
+      self.registration.showNotification(data.title || "HayLingo — RoyalArm", {
+        body: data.body || "Այսօր ունես նոր առաջադրանք։",
+        icon: "/assets/armeng/icon-192.svg",
+        badge: "/assets/armeng/icon-192.svg",
+        tag: data.tag || "haylingo-reminder",
+        renotify: true,
+        data: { url: data.url || "/?tab=daily-words" },
+      }),
+    );
+  }
+});
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = event.notification.data?.url || "https://it.royalarm.uk/";
+  const rawUrl = event.notification.data?.url || "/";
+  const targetUrl = rawUrl.startsWith("http") ? rawUrl : new URL(rawUrl, self.location.origin).href;
 
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
       const existing = clients.find((client) => client.url.startsWith(self.location.origin));
       if (existing) {
         existing.focus();
+        if (rawUrl.includes("tab=")) {
+          existing.postMessage({ type: "NAVIGATE_TAB", url: rawUrl });
+        }
         if ("navigate" in existing) {
-          return existing.navigate(url.startsWith("http") ? url : `https://it.royalarm.uk${url}`);
+          return existing.navigate(targetUrl);
         }
         return undefined;
       }
-      return self.clients.openWindow(url.startsWith("http") ? url : `https://it.royalarm.uk${url}`);
+      return self.clients.openWindow(targetUrl);
     }),
   );
 });

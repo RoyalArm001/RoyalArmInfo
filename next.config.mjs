@@ -10,11 +10,12 @@ const nextConfig = {
     "ai.royalarm.uk",
     "kinoarm.royalarm.uk",
     "film.royalarm.uk",
+    "armeng.royalarm.uk",
     "royalarm.store",
     "www.royalarm.store",
     ...(process.env.DEV_TUNNEL_HOSTS || "").split(",").map((host) => host.trim()).filter(Boolean),
   ],
-  serverExternalPackages: ["web-push"],
+  serverExternalPackages: ["web-push", "mongodb"],
   webpack(config) {
     config.module.rules.push({
       test: /\.html$/,

@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
+import { robotsText } from "./lib/crawl";
 
 const itHostname = "it.royalarm.uk";
 const shopHostname = "shop.royalarm.uk";
 const aiHostname = "ai.royalarm.uk";
 const kinoHostname = "kinoarm.royalarm.uk";
 const filmHostname = "film.royalarm.uk";
+const armengHostname = "armeng.royalarm.uk";
 const portfolioHostnames = new Set([
   "royalarm.uk",
   "www.royalarm.uk",
@@ -19,53 +21,24 @@ function getHostname(request) {
 }
 
 function createSubdomainRobotsResponse(hostname) {
-  const crawlers = [
-    "*",
-    "Googlebot",
-    "Googlebot-Image",
-    "Googlebot-Mobile",
-    "AdsBot-Google",
-    "Bingbot",
-    "Yandex",
-    "YandexBot",
-    "YandexImages",
-    "DuckDuckBot",
-    "Applebot",
-    "OAI-SearchBot",
-    "ChatGPT-User",
-    "PerplexityBot",
-    "ClaudeBot",
-    "Claude-SearchBot",
-    "Google-Extended",
-    "TelegramBot",
-    "WhatsApp",
-    "facebookexternalhit",
-    "Twitterbot",
-    "LinkedInBot",
-  ];
+  return new Response(robotsText(hostname), {
+    headers: {
+      "content-type": "text/plain; charset=utf-8",
+      "cache-control": "public, max-age=3600",
+    },
+  });
+}
 
-  const agentLines = crawlers.map((agent) => `User-agent: ${agent}`).join("\n");
-
-  return new Response(
-    `${agentLines}
-Allow: /
-Allow: /_next/static/
-Allow: /_next/image/
-Allow: /assets/
-Disallow: /api/
-Disallow: /admin
-Disallow: /admin/
-
-Host: https://${hostname}
-Sitemap: https://${hostname}/sitemap.xml
-`,
-    {
-      headers: {
-        "content-type": "text/plain; charset=utf-8",
-        "cache-control": "public, max-age=3600, s-maxage=3600",
-      },
-    }
-  );
+function rewritePublicPage(request, destination) {
+  const forwarded = new Headers(request.headers);
+  forwarded.set("x-site-host", getHostname(request));
+  forwarded.set("x-site-path", request.nextUrl.pathname);
+  const response = NextResponse.rewrite(destination, {request: {headers: forwarded}});
+  // Search terms, translator input and filtered catalogues are not landing pages.
+  if (["q", "text", "search"].some(key => request.nextUrl.searchParams.has(key))) {
+    response.headers.set("X-Robots-Tag", "noindex, follow");
+  }
+  return response;
 }
 
 export function proxy(request) {
@@ -94,13 +67,17 @@ export function proxy(request) {
       const publicPath = pathname.replace(/^\/film/, "") || "/";
       return NextResponse.redirect(`https://${filmHostname}${publicPath}${request.nextUrl.search}`, 308);
     }
+    if (pathname === "/armeng" || pathname.startsWith("/armeng/")) {
+      const publicPath = pathname.replace(/^\/armeng/, "") || "/";
+      return NextResponse.redirect(`https://${armengHostname}${publicPath}${request.nextUrl.search}`, 308);
+    }
   }
 
   // 2. Handle it.royalarm.uk subdomain
   if (hostname === itHostname) {
     if (pathname === "/it" || pathname.startsWith("/it/")) {
-      const publicPath = pathname.replace(/^\/it/, "") || "/";
-      return NextResponse.redirect(`https://${itHostname}${publicPath}${request.nextUrl.search}`, 308);
+      // Internal rewrites can re-enter the proxy through a local reverse proxy.
+      return NextResponse.next();
     }
 
     if (pathname === "/robots.txt") {
@@ -113,14 +90,14 @@ export function proxy(request) {
     if (pathname === "/request") return NextResponse.redirect(`https://${itHostname}/#request`, 308);
     if (pathname === "/sitemap.xml") destination.pathname = "/it/sitemap.xml";
 
-    return NextResponse.rewrite(destination);
+    return rewritePublicPage(request, destination);
   }
 
   // 3. Handle shop.royalarm.uk subdomain
   if (hostname === shopHostname) {
     if (pathname === "/shop" || pathname.startsWith("/shop/")) {
-      const publicPath = pathname.replace(/^\/shop/, "") || "/";
-      return NextResponse.redirect(`https://${shopHostname}${publicPath}${request.nextUrl.search}`, 308);
+      // Internal rewrites can re-enter the proxy through a local reverse proxy.
+      return NextResponse.next();
     }
 
     if (pathname === "/robots.txt") {
@@ -137,16 +114,13 @@ export function proxy(request) {
       destination.pathname = `/shop${pathname}`;
     }
 
-    return NextResponse.rewrite(destination);
+    return rewritePublicPage(request, destination);
   }
 
   // 4. Handle ai.royalarm.uk subdomain
   if (hostname === aiHostname || hostname.startsWith("ai.")) {
     if (pathname === "/robots.txt") {
-      return new Response(
-        `User-agent: *\nAllow: /\n\nSitemap: https://${aiHostname}/sitemap.xml\n`,
-        { headers: { "content-type": "text/plain; charset=utf-8" } }
-      );
+      return createSubdomainRobotsResponse(aiHostname);
     }
 
     const destination = request.nextUrl.clone();
@@ -156,13 +130,13 @@ export function proxy(request) {
       destination.pathname = `/ai${pathname}`;
     }
 
-    return NextResponse.rewrite(destination);
+    return rewritePublicPage(request, destination);
   }
 
   // 5. Handle kinoarm.royalarm.uk & film.royalarm.uk (same pages, two domains)
   if (hostname === kinoHostname || hostname === filmHostname || hostname.startsWith("kinoarm.") || hostname.startsWith("film.")) {
     if (pathname === "/robots.txt") {
-      return createSubdomainRobotsResponse(hostname);
+      return createSubdomainRobotsResponse(hostname.startsWith("film.") ? filmHostname : kinoHostname);
     }
 
     const destination = request.nextUrl.clone();
@@ -172,7 +146,23 @@ export function proxy(request) {
       destination.pathname = `/kino${pathname}`;
     }
 
-    return NextResponse.rewrite(destination);
+    return rewritePublicPage(request, destination);
+  }
+
+  // 6. Handle armeng.royalarm.uk (HayLingo English Learning App)
+  if (hostname === armengHostname || hostname.startsWith("armeng.")) {
+    if (pathname === "/robots.txt") {
+      return createSubdomainRobotsResponse(armengHostname);
+    }
+
+    const destination = request.nextUrl.clone();
+    if (pathname === "/") {
+      destination.pathname = "/armeng";
+    } else if (!pathname.startsWith("/armeng") && !pathname.startsWith("/api") && !pathname.startsWith("/_next")) {
+      destination.pathname = `/armeng${pathname}`;
+    }
+
+    return rewritePublicPage(request, destination);
   }
 
   return NextResponse.next();
@@ -191,6 +181,8 @@ export const config = {
     "/kino/:path*",
     "/film",
     "/film/:path*",
+    "/armeng",
+    "/armeng/:path*",
     "/specialists",
     "/request",
     "/robots.txt",

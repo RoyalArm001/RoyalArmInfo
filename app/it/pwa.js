@@ -59,7 +59,7 @@ export async function enablePushNotifications() {
     }
   } catch (_) {}
 
-  await registration.showNotification("RoyalArm IT", {
+  await registration.showNotification("IT Support", {
     body: "Notifications are on. You will get updates in this app.",
     icon: "/assets/royalarm-logo-192.png",
     data: { url: APP_ORIGIN + "/" },

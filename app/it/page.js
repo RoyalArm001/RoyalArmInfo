@@ -40,24 +40,24 @@ const serviceCompanies = [
 ];
 
 export const metadata = {
-  applicationName: "RoyalArm IT",
-  title: "Find an IT Specialist in Armenia | RoyalArm IT",
+  applicationName: "IT Support",
+  title: "Find an IT Specialist in Armenia | IT Support",
   description:
-    "Send your IT task to RoyalArm IT and get matched with a suitable support, network, server, CCTV, web, or software specialist in Armenia.",
+    "Send your IT task to IT Support and get matched with a suitable support, network, server, CCTV, web, or software specialist in Armenia.",
   keywords: [
     "find IT specialist Armenia",
     "IT contractor Armenia",
     "network engineer Armenia",
     "system administrator Armenia",
     "IT jobs Armenia",
-    "RoyalArm IT",
+    "IT Support",
     "Sipan Danielyan",
     "ՏՏ մասնագետ Հայաստան",
   ],
   alternates: { canonical: appDomain },
   appleWebApp: {
     capable: true,
-    title: "RoyalArm IT",
+    title: "IT Support",
     statusBarStyle: "black-translucent",
   },
   icons: {
@@ -70,11 +70,13 @@ export const metadata = {
     apple: [{ url: "/assets/royalarm-logo-180.png", sizes: "180x180", type: "image/png" }],
   },
   openGraph: {
-    title: "RoyalArm IT | Find the Right IT Specialist",
+    title: "IT Support | Find the Right IT Specialist",
     description:
       "Describe the work and receive a suitable IT specialist recommendation for remote or on-site work in Armenia.",
     url: appDomain,
     type: "website",
+    siteName: "IT Support",
+    images: ["/assets/royalarm-it-512.png"],
   },
 };
 
@@ -82,10 +84,11 @@ export default function AppLandingPage() {
   const structuredData = {
     "@context": "https://schema.org",
     "@type": "WebApplication",
-    name: "RoyalArm IT",
+    name: "IT Support",
     description:
       "An intermediary web application connecting employers and customers with suitable IT specialists in Armenia.",
     url: appDomain,
+    isPartOf: { "@type": "WebSite", name: "IT Support", url: appDomain },
     applicationCategory: "BusinessApplication",
     operatingSystem: "Any",
     browserRequirements: "Requires a modern web browser",
@@ -93,11 +96,11 @@ export default function AppLandingPage() {
       "Submit an employer IT request",
       "Apply as an IT specialist",
       "Match remote and on-site IT work with relevant specialists",
-      "Manage both application types in the RoyalArm admin panel",
+      "Manage both application types in the admin panel",
     ],
     author: {
       "@type": "Person",
-      "@id": "https://royalarm.store/#person",
+      "@id": "https://www.royalarm.uk/#person",
       name: "Sipan Danielyan",
       jobTitle: "IT Programmer and Network Engineer",
     },
@@ -116,7 +119,7 @@ export default function AppLandingPage() {
             <span className={styles.eyebrow}>IT specialist matching in Armenia</span>
             <h1 id="app-title">Find the right IT specialist for your work</h1>
             <p className={styles.lead}>
-              Describe your task. RoyalArm IT reviews the request and helps connect you with a
+              Describe your task. IT Support reviews the request and helps connect you with a
               suitable specialist for remote or on-site work.
             </p>
 
@@ -131,10 +134,10 @@ export default function AppLandingPage() {
             <InstallAppButton />
           </div>
 
-          <div className={styles.appPreview} aria-label="RoyalArm IT matching process">
+          <div className={styles.appPreview} aria-label="IT Support matching process">
             <div className={styles.previewTopbar}>
               <span /><span /><span />
-              <strong>ROYALARM / IT</strong>
+              <strong>IT SUPPORT</strong>
             </div>
             <div className={styles.previewBody}>
               <span className={styles.online}><i /> Matching platform online</span>
@@ -185,7 +188,7 @@ export default function AppLandingPage() {
         </div>
 
         <p className={styles.companyDisclaimer}>
-          Independent informational list. Inclusion does not imply a RoyalArm partnership or endorsement.
+          Independent informational list. Inclusion does not imply a partnership or endorsement.
         </p>
       </article>
     </>

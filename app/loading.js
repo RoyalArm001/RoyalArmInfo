@@ -5,7 +5,7 @@ export default function Loading() {
         <div className="route-loading-spinner" aria-hidden="true">
           <span />
         </div>
-        <strong>ROYALARM</strong>
+        <strong>•••</strong>
         <span>Loading route…</span>
       </div>
     </div>

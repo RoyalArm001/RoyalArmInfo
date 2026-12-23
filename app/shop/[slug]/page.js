@@ -18,17 +18,17 @@ export async function generateMetadata({ params }) {
 
   if (!product) {
     return {
-      title: "Software Not Found | RoyalArm Shop",
+      title: "Software Not Found | Software Catalog",
     };
   }
 
-  const pageTitle = `${product.title} (v${product.version}) - Official Download & Setup | RoyalArm Shop`;
-  const pageDescription = `Download ${product.title} by ${product.developer} for ${product.os}. Official verified mirrors, features, system requirements, and setup guide by Sipan Danielyan.`;
+  const pageTitle = `${product.title} Download & Setup | Software Catalog`;
+  const pageDescription = `${product.title} by ${product.developer}. Check supported platforms, license details and system requirements, then find download links and installation steps.`;
 
   return {
     title: pageTitle,
     description: pageDescription,
-    keywords: product.seoKeywords || [product.title, product.developer, "RoyalArm", "Sipan Danielyan"],
+    keywords: product.seoKeywords || [product.title, product.developer, "software", "installation"],
     alternates: {
       canonical: `https://shop.royalarm.uk/${product.slug}`,
     },
@@ -36,23 +36,21 @@ export async function generateMetadata({ params }) {
       title: pageTitle,
       description: pageDescription,
       url: `https://shop.royalarm.uk/${product.slug}`,
-      siteName: "RoyalArm Shop",
-      locale: "hy_AM",
-      type: "article",
+      siteName: "Software Catalog",
+      locale: "en_US",
+      type: "website",
       images: [
         {
-          url: `https://shop.royalarm.uk${product.thumbnail}`,
-          width: 512,
-          height: 512,
-          alt: `${product.title} Official Logo`,
+          url: "https://shop.royalarm.uk/assets/icon-shop-512.png",
+          alt: "Software Catalog",
         },
       ],
     },
     twitter: {
-      card: "summary_large_image",
+      card: "summary",
       title: pageTitle,
       description: pageDescription,
-      images: [`https://shop.royalarm.uk${product.thumbnail}`],
+      images: ["https://shop.royalarm.uk/assets/icon-shop-512.png"],
     },
   };
 }
@@ -80,29 +78,11 @@ export default async function ProductDetailPage({ params }) {
     description: product.description,
     image: `https://shop.royalarm.uk${product.thumbnail}`,
     downloadUrl: product.downloads[0]?.url || product.officialSite,
-    offers: {
-      "@type": "Offer",
-      price: "0",
-      priceCurrency: "USD",
-      availability: "https://schema.org/InStock",
-    },
-    aggregateRating: {
-      "@type": "AggregateRating",
-      ratingValue: String(product.ratingValue || "4.9"),
-      ratingCount: String(product.reviewCount || 120),
-      bestRating: "5",
-      worstRating: "1",
-    },
+    url: `https://shop.royalarm.uk/${product.slug}`,
     author: {
       "@type": "Organization",
       name: product.developer,
       url: product.officialSite,
-    },
-    publisher: {
-      "@type": "Person",
-      name: "Sipan Danielyan",
-      url: "https://royalarm.store",
-      jobTitle: "IT Support & Network Engineer",
     },
   };
 
@@ -114,7 +94,7 @@ export default async function ProductDetailPage({ params }) {
         "@type": "ListItem",
         position: 1,
         name: "Home",
-        item: "https://royalarm.store",
+        item: "https://www.royalarm.uk/",
       },
       {
         "@type": "ListItem",
@@ -137,37 +117,6 @@ export default async function ProductDetailPage({ params }) {
     ],
   };
 
-  const faqSchema = {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: [
-      {
-        "@type": "Question",
-        name: `Is ${product.title} free to download and use?`,
-        acceptedAnswer: {
-          "@type": "Answer",
-          text: `${product.title} is distributed under the ${product.license} license. You can download and install it safely via the official mirrors on this page.`,
-        },
-      },
-      {
-        "@type": "Question",
-        name: `How to install ${product.title} on Windows or macOS?`,
-        acceptedAnswer: {
-          "@type": "Answer",
-          text: `Download the appropriate installer (.exe for Windows or .dmg for macOS) from the verified links above, launch the file, and follow the standard on-screen wizard instructions.`,
-        },
-      },
-      {
-        "@type": "Question",
-        name: `Can Sipan Danielyan assist with ${product.title} installation or configuration?`,
-        acceptedAnswer: {
-          "@type": "Answer",
-          text: `Yes, Sipan Danielyan provides professional remote and on-site IT assistance across Armenia for software installation, driver setup, and system configuration.`,
-        },
-      },
-    ],
-  };
-
   return (
     <div className="shop-container">
       {/* Schema.org Structured Data */}
@@ -179,10 +128,6 @@ export default async function ProductDetailPage({ params }) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
       />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
-      />
 
       <div className="shop-glow-1" aria-hidden="true" />
       <div className="shop-glow-2" aria-hidden="true" />
@@ -190,20 +135,20 @@ export default async function ProductDetailPage({ params }) {
       {/* Top Navbar */}
       <header className="shop-nav">
         <div className="shop-nav-inner">
-          <Link href="/shop" className="shop-brand">
+          <Link href="https://shop.royalarm.uk/" className="shop-brand">
             <span className="shop-brand-badge">S/D</span>
-            <span>RoyalArm Shop</span>
+            <span>Software Catalog</span>
           </Link>
 
           <nav className="shop-nav-links">
-            <Link href="/shop" className="shop-nav-link">
+            <Link href="https://shop.royalarm.uk/" className="shop-nav-link">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <polyline points="15 18 9 12 15 6" />
               </svg>
               <span>Back to Catalog</span>
             </Link>
 
-            <Link href="/service-request" className="shop-nav-cta">
+            <Link href="https://www.royalarm.uk/service-request" className="shop-nav-cta">
               Request IT Specialist
             </Link>
           </nav>
@@ -217,11 +162,11 @@ export default async function ProductDetailPage({ params }) {
         <nav aria-label="Breadcrumb" style={{ marginBottom: "1.5rem" }}>
           <ol style={{ display: "flex", gap: "0.5rem", listStyle: "none", padding: 0, margin: 0, fontSize: "0.85rem", color: "var(--shop-text-dim)" }}>
             <li>
-              <Link href="/" style={{ color: "var(--shop-text-muted)", textDecoration: "none" }}>Home</Link>
+              <Link href="https://www.royalarm.uk/" style={{ color: "var(--shop-text-muted)", textDecoration: "none" }}>Home</Link>
               <span style={{ margin: "0 0.4rem" }}>/</span>
             </li>
             <li>
-              <Link href="/shop" style={{ color: "var(--shop-text-muted)", textDecoration: "none" }}>Shop</Link>
+              <Link href="https://shop.royalarm.uk/" style={{ color: "var(--shop-text-muted)", textDecoration: "none" }}>Shop</Link>
               <span style={{ margin: "0 0.4rem" }}>/</span>
             </li>
             <li style={{ color: "var(--shop-cyan)", fontWeight: "700" }}>{product.title}</li>
@@ -389,7 +334,7 @@ export default async function ProductDetailPage({ params }) {
                 />
               </p>
             </div>
-            <Link href="/service-request" className="shop-specialist-btn">
+            <Link href="https://www.royalarm.uk/service-request" className="shop-specialist-btn">
               Contact Sipan Danielyan
             </Link>
           </div>
@@ -415,7 +360,7 @@ export default async function ProductDetailPage({ params }) {
                     {rel.title}
                   </h4>
                   <p className="shop-card-desc"><LocalizedText en={rel.description} hy={rel.descriptionHy} ru={rel.descriptionRu} /></p>
-                  <Link href={`/shop/${rel.slug}`} className="shop-btn-primary" style={{ height: "38px" }}>
+                  <Link href={`https://shop.royalarm.uk/${rel.slug}`} className="shop-btn-primary" style={{ height: "38px" }}>
                     View & Download
                   </Link>
                 </article>

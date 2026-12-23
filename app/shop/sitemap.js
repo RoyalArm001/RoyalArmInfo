@@ -3,29 +3,13 @@ import { PRODUCTS } from "../../lib/shopData";
 export const revalidate = 3600;
 
 export default function sitemap() {
-  const baseUrl = "https://shop.royalarm.uk";
-
-  // Base routes for the shop subdomain
-  const routes = [
-    {
-      url: baseUrl,
-      lastModified: new Date(),
-      changeFrequency: "daily",
-      priority: 1.0,
-    },
+  const origin = "https://shop.royalarm.uk/";
+  const products = [...new Map(PRODUCTS.map(product => [product.slug, product])).values()];
+  return [
+    { url: origin, images: [origin + "assets/icon-shop-512.png"] },
+    ...products.sort((a, b) => a.slug.localeCompare(b.slug)).map(product => ({
+      url: origin + product.slug,
+      lastModified: Number.isFinite(Date.parse(product.updatedAt)) ? new Date(product.updatedAt) : undefined,
+    })),
   ];
-
-  // Dynamic routes for all products
-  const productRoutes = [...new Map(PRODUCTS.map((product) => [product.slug, product])).values()]
-    .sort((a, b) => a.slug.localeCompare(b.slug))
-    .map((product) => ({
-    url: `${baseUrl}/${product.slug}`,
-    lastModified: Number.isFinite(Date.parse(product.updatedAt || product.published))
-      ? new Date(product.updatedAt || product.published)
-      : undefined,
-    changeFrequency: "weekly",
-    priority: 0.8,
-  }));
-
-  return [...routes, ...productRoutes];
 }

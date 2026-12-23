@@ -8,6 +8,8 @@ export const metadata = {
     description: "Remote IT support and installation requests across Armenia.",
     url: "/service-request",
     type: "website",
+    siteName: "RoyalArm",
+    images: ["/assets/royalarm-logo-512.png"],
   },
 };
 

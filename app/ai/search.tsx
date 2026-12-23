@@ -21,29 +21,42 @@ import {
   ExternalLink,
   FlaskConical,
   Globe,
+  GraduationCap,
   Headphones,
   Image as ImageIcon,
   Languages,
   Layers,
   LocateFixed,
   MapPin,
+  Mountain,
+  Droplets,
   Moon,
   Newspaper,
   PackageSearch,
   Search,
   ShieldCheck,
   Sun,
-  UserCheck,
+  House,
   Wind,
   X,
 } from "lucide-react";
 import AppLauncher from "./app-launcher";
 import { autocorrect } from "./fixes";
+import {
+  detectBrowserLang,
+  LANG_META,
+  LANG_STORAGE_KEY,
+  localizeCity,
+  SEARCH_I18N,
+  SUPPORTED_LANGS,
+  type BrowserId,
+  type Lang,
+  type SearchKind as Kind,
+} from "./i18n";
 import Sky, { Scene } from "./sky";
+import { cities, useWeather } from "./use-weather";
 import s from "./search.module.css";
 
-type Kind = "web" | "ref" | "science" | "news" | "code" | "software" | "image";
-type BrowserId = "chrome" | "edge" | "firefox" | "safari";
 type Hit = {
   title: string;
   url: string;
@@ -64,45 +77,8 @@ type Panel = {
   url: string;
   website?: string;
 };
-type Weather = {
-  city: string | null;
-  temp: number;
-  feels: number;
-  wind: number;
-  humidity: number;
-  max: number;
-  min: number;
-  day: boolean;
-  scene: Scene;
-  label: string;
-};
-
-const CITIES = [
-  { name: "Երևան", lat: 40.1792, lon: 44.4991 },
-  { name: "Գյումրի", lat: 40.7942, lon: 43.8453 },
-  { name: "Վանաձոր", lat: 40.8128, lon: 44.4883 },
-  { name: "Ջերմուկ", lat: 39.8417, lon: 45.6697 },
-];
-
-const SCENES: { id: Scene; label: string }[] = [
-  { id: "clear", label: "Պարզ" },
-  { id: "partly", label: "Ամպամած" },
-  { id: "rain", label: "Անձրև" },
-  { id: "snow", label: "Ձյուն" },
-  { id: "storm", label: "Ամպրոպ" },
-  { id: "fog", label: "Մառախուղ" },
-];
-
-const KIND_LABELS: { id: "" | Kind; label: string }[] = [
-  { id: "", label: "Բոլորը" },
-  { id: "software", label: "Ծրագրեր" },
-  { id: "web", label: "Վեբ" },
-  { id: "ref", label: "Տեղեկանք" },
-  { id: "science", label: "Գիտություն" },
-  { id: "news", label: "Լուրեր" },
-  { id: "image", label: "Նկարներ" },
-  { id: "code", label: "Կոդ" },
-];
+const SCENE_IDS: Scene[] = ["clear", "partly", "rain", "snow", "storm", "fog"];
+const KIND_IDS: ("" | Kind)[] = ["", "software", "web", "ref", "science", "news", "image", "code"];
 
 const BROWSER_NAMES: Record<BrowserId, string> = {
   chrome: "Chrome / Brave",
@@ -150,7 +126,11 @@ function KindIcon({ kind }: { kind: Kind }) {
   return <Globe size={13} />;
 }
 
-export default function RoyalArmSearch() {
+export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) {
+  const [lang, setLang] = useState<Lang>(initialLang ?? "hy");
+  const [langOpen, setLangOpen] = useState(false);
+  const t = SEARCH_I18N[lang];
+
   const [value, setValue] = useState("");
   const [term, setTerm] = useState("");
   const [softwareMode, setSoftwareMode] = useState(false);
@@ -173,30 +153,30 @@ export default function RoyalArmSearch() {
   const [filter, setFilter] = useState<"" | Kind>("");
   const [status, setStatus] = useState<"" | "loading" | "done" | "partial" | "error">("");
 
-  const [weather, setWeather] = useState<Weather>({
-    city: "Երևան",
-    temp: 14,
-    feels: 13,
-    wind: 7,
-    humidity: 52,
-    max: 17,
-    min: 6,
-    day: true,
-    scene: "partly",
-    label: "Մասամբ ամպամած",
-  });
+  const { weather, message: wxMessage, failed: wxFailed, choice, choose } = useWeather();
+  const rawPlace = weather?.city || choice.city?.name || "";
+  const place = rawPlace ? localizeCity(rawPlace, lang) : t.weather.fallbackBtn;
   const [sceneOverride, setSceneOverride] = useState<Scene | null>(null);
   const [dayOverride, setDayOverride] = useState<boolean | null>(null);
   const [wxOpen, setWxOpen] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
+  const [setupStep, setSetupStep] = useState(0);
   const [browserTab, setBrowserTab] = useState<BrowserId>("chrome");
   const [promptDismissed, setPromptDismissed] = useState(true);
   const [copiedKey, setCopiedKey] = useState("");
   const [installPrompt, setInstallPrompt] = useState<any>(null);
   const [publicOrigin, setPublicOrigin] = useState("https://ai.royalarm.uk");
+  const [localRoutes, setLocalRoutes] = useState(false);
+  const langPrefix = localRoutes ? "/ai" : "";
+  const translateHref = `${langPrefix}/${lang}/translate`;
+  const kinoHref = localRoutes ? "/kino" : "https://kinoarm.royalarm.uk/";
+  const learnHref = localRoutes ? "/armeng" : "https://armeng.royalarm.uk/";
+  const helpHref = localRoutes ? "/it" : "https://it.royalarm.uk/";
+  const shopHref = localRoutes ? "/shop" : "https://shop.royalarm.uk/";
 
   const inputRef = useRef<HTMLInputElement>(null);
   const wxRef = useRef<HTMLDivElement>(null);
+  const langRef = useRef<HTMLDivElement>(null);
   const blurTimer = useRef<number | null>(null);
   const softwareModeRef = useRef(false);
   softwareModeRef.current = softwareMode;
@@ -204,8 +184,8 @@ export default function RoyalArmSearch() {
   const q = value.trim();
   const clientFix = useMemo(() => autocorrect(q), [q]);
 
-  const activeScene = sceneOverride ?? weather.scene;
-  const activeDay = dayOverride ?? weather.day;
+  const activeScene = sceneOverride ?? weather?.scene ?? "partly";
+  const activeDay = dayOverride ?? weather?.day ?? true;
   const isDark = !activeDay || activeScene === "rain" || activeScene === "storm";
 
   const ghostRest = useMemo(() => {
@@ -258,6 +238,10 @@ export default function RoyalArmSearch() {
 
   useEffect(() => {
     const h = window.location.hostname;
+    setLocalRoutes(/^\/ai(\/|$)/.test(window.location.pathname) && !h.startsWith("ai."));
+    if (!initialLang) {
+      setLang(detectBrowserLang());
+    }
     if (h && !h.startsWith("localhost") && !h.startsWith("127.0.0.1")) {
       setPublicOrigin(window.location.origin);
     }
@@ -311,6 +295,27 @@ export default function RoyalArmSearch() {
   }, [wxOpen]);
 
   useEffect(() => {
+    document.documentElement.lang = lang;
+    document.title = t.pageTitle;
+  }, [lang, t.pageTitle]);
+
+  useEffect(() => {
+    if (!langOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (langRef.current && !langRef.current.contains(e.target as Node)) setLangOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLangOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [langOpen]);
+
+  useEffect(() => {
     if (!setupOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setSetupOpen(false);
@@ -319,32 +324,10 @@ export default function RoyalArmSearch() {
     return () => document.removeEventListener("keydown", onKey);
   }, [setupOpen]);
 
-  async function loadWeather(url = "/api/weather") {
-    try {
-      const res = await fetch(url);
-      if (!res.ok) return;
-      const data = await res.json();
-      setWeather(data);
-    } catch {}
-  }
-
-  useEffect(() => {
-    loadWeather();
-  }, []);
-
-  function locateWeather() {
-    if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setSceneOverride(null);
-        setDayOverride(null);
-        loadWeather(
-          `/api/weather?lat=${pos.coords.latitude.toFixed(4)}&lon=${pos.coords.longitude.toFixed(4)}&city=${encodeURIComponent("Իմ տեղանքը")}`,
-        );
-      },
-      () => {},
-      { timeout: 6000 },
-    );
+  function selectPlace(city?: (typeof cities)[number]) {
+    setSceneOverride(null);
+    setDayOverride(null);
+    choose({ city });
   }
 
   useEffect(() => {
@@ -487,12 +470,8 @@ export default function RoyalArmSearch() {
             <input
               ref={inputRef}
               className={s.input}
-              aria-label="Որոնում"
-              placeholder={
-                softwareMode
-                  ? "Որոնեք ծրագիր (Chrome, VLC, 7-Zip, VS Code…)"
-                  : "Որոնեք վստահելի աղբյուրներում…"
-              }
+              aria-label={t.searchAria}
+              placeholder={softwareMode ? t.softwarePlaceholder : t.placeholder}
               spellCheck={false}
               autoCapitalize="none"
               autoCorrect="off"
@@ -538,7 +517,7 @@ export default function RoyalArmSearch() {
             <button
               type="button"
               className={s.iconBtn}
-              aria-label="Մաքրել"
+              aria-label={t.clearAria}
               onClick={() => {
                 setValue("");
                 inputRef.current?.focus();
@@ -547,7 +526,7 @@ export default function RoyalArmSearch() {
               <X size={18} />
             </button>
           )}
-          <button className={s.goBtn} aria-label="Որոնել">
+          <button className={s.goBtn} aria-label={t.submitAria}>
             <ArrowRight size={19} />
           </button>
         </form>
@@ -569,7 +548,7 @@ export default function RoyalArmSearch() {
                   <span>{opt}</span>
                 </span>
                 {opt.toLowerCase() === clientFix.toLowerCase() && clientFix.toLowerCase() !== q.toLowerCase() ? (
-                  <span className={s.menuTag}>Ուղղում</span>
+                  <span className={s.menuTag}>{t.correctionTag}</span>
                 ) : opt.toLowerCase().startsWith(value.toLowerCase()) ? (
                   <span className={s.menuTag}>Tab ⇥</span>
                 ) : null}
@@ -584,7 +563,7 @@ export default function RoyalArmSearch() {
   return (
     <main
       id="main-content"
-      lang="hy"
+      lang={lang}
       className={s.page}
       data-scene={activeScene}
       data-day={String(activeDay)}
@@ -594,9 +573,9 @@ export default function RoyalArmSearch() {
 
       <header className={s.topbar}>
         <div className={s.topGroup}>
-          <a href="https://www.royalarm.uk" className={s.pill} title="RoyalArm">
+          <a href="https://www.royalarm.uk" className={s.pill} title={t.quick.home}>
             <ArrowLeft size={14} />
-            <span>RoyalArm</span>
+            <span>{t.quick.home}</span>
           </a>
         </div>
 
@@ -604,97 +583,222 @@ export default function RoyalArmSearch() {
           <div ref={wxRef} className={s.weatherWrap}>
             <button
               type="button"
-              className={s.pill}
+              className={`${s.pill} ${s.weatherButton}`}
               aria-expanded={wxOpen}
+              aria-controls={wxOpen ? "weather-details" : undefined}
               onClick={() => setWxOpen((v) => !v)}
             >
-              <WeatherIcon scene={activeScene} day={activeDay} />
-              <span className={s.hideSm}>{weather.city || "Երևան"}</span>
-              <strong>{weather.temp}°C</strong>
+              {weather ? <WeatherIcon scene={weather.scene} day={weather.day} /> : <MapPin size={15} />}
+              <span>{place}</span>
+              <strong>{weather ? weather.temp + "°C" : wxFailed ? "—" : "…"}</strong>
             </button>
 
             {wxOpen && (
-              <div className={s.weatherPop}>
-                <div className={s.wxStats}>
-                  <div>
-                    <div style={{ fontWeight: 700, color: "var(--ink)" }}>
-                      {weather.city || "Ընթացիկ տեղանք"} · {weather.label}
+              <div className={s.weatherPop} id="weather-details" role="region" aria-label={t.weather.regionAria}>
+                {weather ? (
+                  <>
+                    <div className={s.wxStats}>
+                      <div>
+                        <div className={s.wxPlace}>
+                          <MapPin size={16} /> {place}
+                        </div>
+                        <div className={s.wxElevation}>
+                          <Mountain size={15} />
+                          {weather.elevation == null
+                            ? t.weather.unknownElev
+                            : t.weather.elev(weather.elevation)}
+                        </div>
+                      </div>
+                      <strong>{weather.temp}°C</strong>
                     </div>
-                    <div>
-                      <Wind size={12} style={{ display: "inline", verticalAlign: "-2px" }} /> {weather.wind} կմ/ժ ·{" "}
-                      {weather.humidity}% · {weather.min}° / {weather.max}°
+                    <div className={s.wxNow}>
+                      <span>
+                        {t.weather.scenes[weather.scene] || weather.label}
+                        {weather.feels != null && ` · ${t.weather.feels(weather.feels)}`}
+                      </span>
+                      {weather.wind != null && (
+                        <span>
+                          <Wind size={14} /> {t.weather.wind(weather.wind)}
+                        </span>
+                      )}
+                      {weather.humidity != null && (
+                        <span>
+                          <Droplets size={14} /> {t.weather.humidity(weather.humidity)}
+                        </span>
+                      )}
                     </div>
+                    <div className={s.wxDays}>
+                      {weather.days.map((d, index) => (
+                        <div key={d.date} className={s.wxDay}>
+                          <div>
+                            <b>{index ? t.weather.tomorrow : t.weather.today}</b>
+                            <time dateTime={d.date}>
+                              {d.date.slice(8)}.{d.date.slice(5, 7)}
+                            </time>
+                          </div>
+                          <div>
+                            <WeatherIcon scene={d.scene} day size={19} /> {t.weather.scenes[d.scene] || d.label}
+                          </div>
+                          <div>
+                            <span>
+                              {t.weather.min} <b>{d.min}°</b>
+                            </span>
+                            <span>
+                              {t.weather.max} <b>{d.max}°</b>
+                            </span>
+                          </div>
+                          {d.rainChance != null && <span>{t.weather.rainChance(d.rainChance)}</span>}
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  !wxFailed && <div role="status">{t.weather.loading}</div>
+                )}
+                {wxMessage && lang === "hy" && (
+                  <div className={s.wxNote} role="status">
+                    {wxMessage}
                   </div>
-                  <strong>{weather.temp}°</strong>
-                </div>
+                )}
 
                 <div className={s.wxGrid}>
-                  <button type="button" className={s.wxChip} onClick={locateWeather}>
-                    <LocateFixed size={12} /> Իմ տեղանքը
+                  <button
+                    type="button"
+                    className={s.wxChip}
+                    onClick={() => selectPlace()}
+                    aria-pressed={!choice.city && weather?.source === "coordinates"}
+                  >
+                    <LocateFixed size={12} /> {t.weather.myLocation}
                   </button>
-                  {CITIES.map((c) => (
+                  {cities.map((c) => (
                     <button
                       type="button"
                       key={c.name}
                       className={s.wxChip}
-                      aria-pressed={weather.city === c.name && !sceneOverride}
-                      onClick={() => {
-                        setSceneOverride(null);
-                        setDayOverride(null);
-                        loadWeather(`/api/weather?lat=${c.lat}&lon=${c.lon}&city=${encodeURIComponent(c.name)}`);
-                      }}
+                      aria-pressed={choice.city?.name === c.name}
+                      onClick={() => selectPlace(c)}
                     >
-                      <MapPin size={11} /> {c.name}
+                      <MapPin size={11} /> {localizeCity(c.name, lang)}
                     </button>
                   ))}
                 </div>
 
-                <div className={s.wxGrid}>
-                  {SCENES.map((sc) => (
+                <details className={s.wxAppearance}>
+                  <summary>{t.weather.bgSettings}</summary>
+                  <div className={s.wxGrid}>
                     <button
                       type="button"
-                      key={sc.id}
                       className={s.wxChip}
-                      aria-pressed={activeScene === sc.id}
-                      onClick={() => setSceneOverride(sc.id)}
+                      aria-pressed={sceneOverride == null && dayOverride == null}
+                      onClick={() => {
+                        setSceneOverride(null);
+                        setDayOverride(null);
+                      }}
                     >
-                      {sc.label}
+                      {t.weather.autoWeather}
                     </button>
-                  ))}
-                  <button
-                    type="button"
-                    className={s.wxChip}
-                    aria-pressed={!activeDay}
-                    onClick={() => setDayOverride((v) => !(v ?? weather.day))}
-                  >
-                    {activeDay ? "Ցերեկ" : "Գիշեր"}
-                  </button>
+                    {SCENE_IDS.map((scId) => (
+                      <button
+                        type="button"
+                        key={scId}
+                        className={s.wxChip}
+                        aria-pressed={sceneOverride === scId}
+                        onClick={() => setSceneOverride(scId)}
+                      >
+                        {t.weather.scenes[scId]}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      className={s.wxChip}
+                      aria-pressed={!activeDay}
+                      onClick={() => setDayOverride((v) => !(v ?? weather?.day ?? true))}
+                    >
+                      {activeDay ? t.weather.day : t.weather.night}
+                    </button>
+                  </div>
+                </details>
+                <div className={s.wxNote}>
+                  {t.weather.srcWeather}{" "}
+                  <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
+                    Open-Meteo
+                  </a>
+                  {" · "}
+                  {t.weather.srcLocation}{" "}
+                  <a href="https://www.bigdatacloud.com/" target="_blank" rel="noreferrer">
+                    BigDataCloud
+                  </a>
                 </div>
               </div>
             )}
           </div>
 
-          <button type="button" className={s.pill} onClick={() => setSetupOpen(true)}>
+          <button
+            type="button"
+            className={s.pill}
+            onClick={() => {
+              setSetupStep(0);
+              setSetupOpen(true);
+            }}
+          >
             <BrowserBadgeIcon size={15} />
-            <span className={s.hideSm}>Դարձնել հիմնական</span>
+            <span className={s.hideSm}>{t.makeDefault}</span>
           </button>
 
-          <AppLauncher buttonClass={s.pill} light={!isDark} iconOnly />
+          <div ref={langRef} className={s.langWrap}>
+            <button
+              type="button"
+              className={s.pill}
+              aria-expanded={langOpen}
+              aria-label={t.langAria}
+              onClick={() => setLangOpen((v) => !v)}
+            >
+              <Globe size={15} />
+              <span>{LANG_META[lang].short}</span>
+            </button>
+            {langOpen && (
+              <div className={s.langMenu} role="menu" aria-label={t.langAria}>
+                {SUPPORTED_LANGS.map((code) => {
+                  const href = `${langPrefix}/${code}${term ? `?q=${encodeURIComponent(term)}` : ""}`;
+                  return (
+                    <a
+                      key={code}
+                      href={href}
+                      role="menuitem"
+                      className={`${s.langOption} ${lang === code ? s.langOptionActive : ""}`}
+                      onClick={() => {
+                        try {
+                          localStorage.setItem(LANG_STORAGE_KEY, code);
+                        } catch {}
+                        setLang(code);
+                        setLangOpen(false);
+                      }}
+                    >
+                      <span>{LANG_META[code].native}</span>
+                      <span>{LANG_META[code].short}</span>
+                    </a>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <AppLauncher buttonClass={s.pill} lang={lang} light={!isDark} iconOnly />
         </div>
       </header>
 
       <section className={s.stage}>
         {!term ? (
           <div className={s.home}>
-            <button type="button" className={s.brandBtn} onClick={resetHome}>
-              <Compass size={42} style={{ color: "var(--accent)" }} />
-              <span>
-                RoyalArm <span className={s.brandAccent}>Search</span>
-              </span>
-            </button>
-            <p className={s.subtitle}>
-              Համաշխարհային վստահելի որոնում · Թարգմանիչ · Ծրագրեր · Կինո և Օգնություն
-            </p>
+            <h1 style={{ margin: 0, lineHeight: 1 }}>
+              <button type="button" className={s.brandBtn} onClick={resetHome}>
+                <Compass size={42} style={{ color: "var(--accent)" }} />
+                <span>
+                  <span className={s.brandAccent}>{t.quick.search}</span>
+                </span>
+              </button>
+            </h1>
+            <p className={s.subtitle}>{t.subtitle}</p>
 
             {renderSearchBox()}
 
@@ -707,34 +811,35 @@ export default function RoyalArmSearch() {
                   inputRef.current?.focus();
                 }}
               >
-                <Search size={14} /> Որոնում
+                <Search size={14} /> {t.quick.search}
               </button>
               <button
                 type="button"
                 className={`${s.quickChip} ${softwareMode ? s.quickChipActive : ""}`}
                 onClick={activateSoftwareSearch}
               >
-                <PackageSearch size={14} /> Ծրագրային որոնում
+                <PackageSearch size={14} /> {t.quick.software}
               </button>
-              <a href="/translate" className={s.quickChip}>
-                <Languages size={14} /> Թարգմանիչ
+              <a href={translateHref} className={s.quickChip}>
+                <Languages size={14} /> {t.quick.translate}
               </a>
-              <a href="https://kinoarm.royalarm.uk" className={s.quickChip}>
-                <Clapperboard size={14} /> Կինո
+              <a href={kinoHref} className={s.quickChip}>
+                <Clapperboard size={14} /> {t.quick.cinema}
               </a>
-              <a href="https://it.royalarm.uk" className={s.quickChip}>
-                <Headphones size={14} /> Օգնություն
+              <a href={helpHref} className={s.quickChip}>
+                <Headphones size={14} /> {t.quick.help}
               </a>
               <a href="https://www.royalarm.uk" className={s.quickChip}>
-                <UserCheck size={14} /> Հեղինակ
+                <House size={14} /> {t.quick.home}
               </a>
             </div>
 
             <div className={s.hintRow}>
               <span>
-                <span className={s.kbd}>Tab</span> կամ <span className={s.kbd}>→</span>՝ շարունակել տեքստը
+                <span className={s.kbd}>Tab</span> {t.hint.or} <span className={s.kbd}>→</span>
+                {t.hint.continueText}
               </span>
-              <span>Ավտոմատ ուղղում և վստահելի աղբյուրներ</span>
+              <span>{t.hint.rightBadge}</span>
             </div>
 
             {!promptDismissed && (
@@ -742,24 +847,22 @@ export default function RoyalArmSearch() {
                 <div className={s.promptInfo}>
                   <BrowserBadgeIcon size={24} />
                   <div className={s.promptText}>
-                    <span className={s.promptTitle}>
-                      Ընտրեք RoyalArm Search-ը որպես {BROWSER_NAMES[browserTab]}-ի հիմնական որոնիչ
-                    </span>
-                    <span className={s.promptSub}>
-                      Թող բրաուզերը բացելիս և հասցեագոտուց որոնելիս բացվի Ձեր որոնման էջը։
-                    </span>
+                    <span className={s.promptTitle}>{t.prompt.title(BROWSER_NAMES[browserTab])}</span>
+                    <span className={s.promptSub}>{t.prompt.sub}</span>
                   </div>
                 </div>
                 <div className={s.promptActions}>
-                  <button type="button" className={s.primaryBtn} onClick={() => setSetupOpen(true)}>
-                    Միացնել հիմա
-                  </button>
                   <button
                     type="button"
-                    className={s.iconBtn}
-                    aria-label="Փակել հուշումը"
-                    onClick={dismissPrompt}
+                    className={s.primaryBtn}
+                    onClick={() => {
+                      setSetupStep(0);
+                      setSetupOpen(true);
+                    }}
                   >
+                    {t.prompt.enableNow}
+                  </button>
+                  <button type="button" className={s.iconBtn} aria-label={t.prompt.close} onClick={dismissPrompt}>
                     <X size={16} />
                   </button>
                 </div>
@@ -769,49 +872,47 @@ export default function RoyalArmSearch() {
         ) : (
           <div>
             <div className={s.resultsTop}>
-              <button type="button" className={s.brandBtn} onClick={resetHome} aria-label="Գլխավոր էջ">
+              <button type="button" className={s.brandBtn} onClick={resetHome} aria-label={t.quick.home}>
                 <Compass size={25} style={{ color: "var(--accent)" }} />
                 <span>
-                  RoyalArm <span className={s.brandAccent}>Search</span>
+                  <span className={s.brandAccent}>{t.quick.search}</span>
                 </span>
               </button>
               {renderSearchBox()}
             </div>
 
-            <div className={s.tabs} role="tablist" aria-label="Աղբյուրի տեսակ">
-              {KIND_LABELS.filter((t) => t.id === "" || (counts[t.id] ?? 0) > 0).map((t) => (
+            <div className={s.tabs} role="tablist" aria-label={t.results.tabsAria}>
+              {KIND_IDS.filter((id) => id === "" || (counts[id] ?? 0) > 0).map((id) => (
                 <button
-                  key={t.id || "all"}
+                  key={id || "all"}
                   type="button"
                   className={s.tabBtn}
-                  aria-pressed={filter === t.id}
-                  onClick={() => setFilter(t.id)}
+                  aria-pressed={filter === id}
+                  onClick={() => setFilter(id)}
                 >
-                  {t.id ? <KindIcon kind={t.id} /> : <Layers size={13} />}
-                  {t.label} ({counts[t.id] ?? 0})
+                  {id ? <KindIcon kind={id} /> : <Layers size={13} />}
+                  {t.kinds[id]} ({counts[id] ?? 0})
                 </button>
               ))}
             </div>
 
             <div className={s.metaBanner} role="status">
-              {status === "loading" && <span>Որոնում ենք վստահելի հարթակներում…</span>}
-              {status === "error" && <span>Չհաջողվեց կապվել որոնման աղբյուրներին։ Փորձեք կրկին։</span>}
+              {status === "loading" && <span>{t.results.loading}</span>}
+              {status === "error" && <span>{t.results.error}</span>}
               {(status === "done" || status === "partial") && (
-                <span>
-                  {hits.length} արդյունք · {checkedSources} հարթակ · {(took / 1000).toFixed(2)} վրկ
-                </span>
+                <span>{t.results.summary(hits.length, checkedSources, (took / 1000).toFixed(2))}</span>
               )}
               {correctedFrom && correctedFrom.toLowerCase() !== term.toLowerCase() && (
                 <span>
-                  · Ուղղված է «{correctedFrom}»-ից →{" "}
+                  · {t.results.corrected(correctedFrom)} →{" "}
                   <button type="button" className={s.inlineLink} onClick={() => runSearch(correctedFrom, true)}>
-                    որոնել «{correctedFrom}»
+                    {t.results.searchRaw(correctedFrom)}
                   </button>
                 </span>
               )}
-              {translated && <span>· Միջազգային որոնում՝ «{translated}»</span>}
-              <a href={`/translate?q=${encodeURIComponent(term)}`} className={s.inlineLink}>
-                Թարգմանել →
+              {translated && <span>· {t.results.intl(translated)}</span>}
+              <a href={`${translateHref}?q=${encodeURIComponent(term)}`} className={s.inlineLink}>
+                {t.results.translateLink}
               </a>
             </div>
 
@@ -820,7 +921,13 @@ export default function RoyalArmSearch() {
                 {filter === "image" ? (
                   <div className={s.imageStrip}>
                     {images.map((img) => (
-                      <a key={img.url + img.thumb} href={img.url} target="_blank" rel="noopener noreferrer" className={s.imageCard}>
+                      <a
+                        key={img.url + img.thumb}
+                        href={img.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={s.imageCard}
+                      >
                         <img src={img.thumb} alt={img.title} loading="lazy" />
                         <span>{img.title}</span>
                       </a>
@@ -831,7 +938,13 @@ export default function RoyalArmSearch() {
                     {!filter && images.length >= 2 && (
                       <div className={s.imageStrip}>
                         {images.slice(0, 4).map((img) => (
-                          <a key={img.url + img.thumb} href={img.url} target="_blank" rel="noopener noreferrer" className={s.imageCard}>
+                          <a
+                            key={img.url + img.thumb}
+                            href={img.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={s.imageCard}
+                          >
                             <img src={img.thumb} alt={img.title} loading="lazy" />
                             <span>{img.title}</span>
                           </a>
@@ -853,7 +966,7 @@ export default function RoyalArmSearch() {
                                 <ShieldCheck size={12} /> {h.trust}%
                               </span>
                               {h.date && <span>· {h.date}</span>}
-                              {h.engines > 1 && <span>· {h.engines} աղբյուր</span>}
+                              {h.engines > 1 && <span>· {t.results.sources(h.engines)}</span>}
                             </div>
                             <a href={h.url} target="_blank" rel="noopener noreferrer" className={s.cardTitle}>
                               {h.title}
@@ -865,16 +978,14 @@ export default function RoyalArmSearch() {
                     ))}
 
                     {status !== "loading" && status !== "error" && visibleHits.length === 0 && (
-                      <div className={s.card}>
-                        Հավաստի արդյունք չգտնվեց։ Փորձեք ճշգրտել հարցումը կամ գրել անգլերեն անվանումը։
-                      </div>
+                      <div className={s.card}>{t.results.empty}</div>
                     )}
                   </>
                 )}
               </div>
 
               {panel && (
-                <aside className={s.panel} aria-label="Համառոտ տեղեկանք">
+                <aside className={s.panel} aria-label={t.results.panelAria}>
                   {panel.image && <img src={panel.image} alt={panel.title} className={s.panelImg} />}
                   <div>
                     <h2 className={s.panelTitle}>{panel.title}</h2>
@@ -884,11 +995,11 @@ export default function RoyalArmSearch() {
                   <div className={s.panelActions}>
                     {panel.website && (
                       <a href={panel.website} target="_blank" rel="noopener noreferrer" className={s.primaryBtn}>
-                        Պաշտոնական կայք <ExternalLink size={14} />
+                        {t.results.officialSite} <ExternalLink size={14} />
                       </a>
                     )}
                     <a href={panel.url} target="_blank" rel="noopener noreferrer" className={s.pill}>
-                      Ամբողջական հոդված ↗
+                      {t.results.fullArticle}
                     </a>
                   </div>
                 </aside>
@@ -898,148 +1009,233 @@ export default function RoyalArmSearch() {
         )}
       </section>
 
-      {setupOpen && (
-        <div className={s.modalBackdrop} onClick={() => setSetupOpen(false)}>
-          <div className={s.modal} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-            <div className={s.modalHeader}>
-              <h2>
-                <BrowserBadgeIcon size={20} /> Դարձնել հիմնական որոնման էջ
-              </h2>
-              <button type="button" className={s.iconBtn} aria-label="Փակել" onClick={() => setSetupOpen(false)}>
-                <X size={20} />
-              </button>
-            </div>
+      {setupOpen &&
+        (() => {
+          const totalSteps = browserTab === "safari" ? 2 : 3;
+          const step = Math.min(setupStep, totalSteps - 1);
+          const isLast = step === totalSteps - 1;
+          const settingsStartup =
+            browserTab === "edge"
+              ? "edge://settings/startHomeNTP"
+              : browserTab === "firefox"
+                ? "about:preferences#home"
+                : "chrome://settings/onStartup";
+          const settingsSearch =
+            browserTab === "edge"
+              ? "edge://settings/searchEngines"
+              : browserTab === "firefox"
+                ? "about:preferences#search"
+                : "chrome://settings/searchEngines";
 
-            <div className={s.browserTabs} role="tablist">
-              {(["chrome", "edge", "firefox", "safari"] as BrowserId[]).map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={s.wxChip}
-                  aria-pressed={browserTab === id}
-                  onClick={() => setBrowserTab(id)}
-                >
-                  {BROWSER_NAMES[id]}
-                </button>
-              ))}
-            </div>
-
-            {browserTab === "chrome" && (
-              <>
-                <div className={s.modalBox}>
-                  <h3>1. Chrome-ը բացելիս միանգամից բացվի RoyalArm Search-ը</h3>
-                  <ol>
-                    <li>Բացեք <code>chrome://settings/onStartup</code>։</li>
-                    <li>Ընտրեք <b>Open a specific page or set of pages</b> → <b>Add a new page</b>։</li>
-                    <li>Տեղադրեք հղումը և պահպանեք․</li>
-                  </ol>
-                  <div className={s.copyRow}>
-                    <code>{homeUrl}</code>
-                    <button type="button" className={s.pill} onClick={() => copyValue("home", homeUrl)}>
-                      {copiedKey === "home" ? <Check size={14} /> : <Copy size={14} />}
-                      {copiedKey === "home" ? "Պատճենվեց" : "Պատճենել"}
-                    </button>
-                  </div>
-                  <div className={s.copyRow}>
-                    <code>chrome://settings/onStartup</code>
-                    <button type="button" className={s.pill} onClick={() => copyValue("startup", "chrome://settings/onStartup")}>
-                      {copiedKey === "startup" ? <Check size={14} /> : <Copy size={14} />}
-                      {copiedKey === "startup" ? "Պատճենվեց" : "Պատճենել"}
-                    </button>
-                  </div>
-                </div>
-
-                <div className={s.modalBox}>
-                  <h3>2. Հասցեագոտու հիմնական որոնիչ (OpenSearch)</h3>
-                  <ol>
-                    <li>Բացեք <code>chrome://settings/searchEngines</code>։</li>
-                    <li><b>Site search</b> բաժնում սեղմեք <b>Add</b> և տեղադրեք URL-ը․</li>
-                    <li>Կողքի ⋮ մենյուից ընտրեք <b>Make default</b>։</li>
-                  </ol>
-                  <div className={s.copyRow}>
-                    <code>{searchTemplate}</code>
-                    <button type="button" className={s.pill} onClick={() => copyValue("tpl", searchTemplate)}>
-                      {copiedKey === "tpl" ? <Check size={14} /> : <Copy size={14} />}
-                      {copiedKey === "tpl" ? "Պատճենվեց" : "Պատճենել"}
-                    </button>
-                  </div>
-                </div>
-              </>
-            )}
-
-            {browserTab === "edge" && (
-              <div className={s.modalBox}>
-                <h3>Microsoft Edge-ում միացնել որպես հիմնական որոնիչ</h3>
-                <ol>
-                  <li>Բացեք <code>edge://settings/searchEngines</code>։</li>
-                  <li>Սեղմեք <b>Add</b> և URL դաշտում տեղադրեք ստորևի հղումը։</li>
-                  <li>⋮ մենյուից ընտրեք <b>Make default</b>։</li>
-                </ol>
-                <div className={s.copyRow}>
-                  <code>{searchTemplate}</code>
-                  <button type="button" className={s.pill} onClick={() => copyValue("edge", searchTemplate)}>
-                    {copiedKey === "edge" ? <Check size={14} /> : <Copy size={14} />}
-                    {copiedKey === "edge" ? "Պատճենվեց" : "Պատճենել"}
+          return (
+            <div className={s.modalBackdrop} onClick={() => setSetupOpen(false)}>
+              <div className={s.modal} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+                <div className={s.modalHeader}>
+                  <h2>
+                    <BrowserBadgeIcon size={20} /> {t.wizard.title}
+                  </h2>
+                  <button
+                    type="button"
+                    className={s.iconBtn}
+                    aria-label={t.wizard.close}
+                    onClick={() => setSetupOpen(false)}
+                  >
+                    <X size={20} />
                   </button>
                 </div>
-              </div>
-            )}
 
-            {browserTab === "firefox" && (
-              <div className={s.modalBox}>
-                <h3>Firefox-ում ավտոմատ ավելացում (OpenSearch)</h3>
-                <ol>
-                  <li>Այս էջում սեղմեք Firefox-ի հասցեագոտու աջ կողմում հայտնվող որոնման պատկերակի <b>+</b> կոճակը։</li>
-                  <li>Բացեք <code>about:preferences#search</code> և <b>Default Search Engine</b> ցանկից ընտրեք <b>RoyalArm Search</b>։</li>
-                </ol>
-                <div className={s.copyRow}>
-                  <code>about:preferences#search</code>
-                  <button type="button" className={s.pill} onClick={() => copyValue("ff", "about:preferences#search")}>
-                    {copiedKey === "ff" ? <Check size={14} /> : <Copy size={14} />}
-                    {copiedKey === "ff" ? "Պատճենվեց" : "Պատճենել"}
+                <div className={s.browserTabs} role="tablist">
+                  {(["chrome", "edge", "firefox", "safari"] as BrowserId[]).map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className={s.wxChip}
+                      aria-pressed={browserTab === id}
+                      onClick={() => {
+                        setBrowserTab(id);
+                        setSetupStep(0);
+                      }}
+                    >
+                      {BROWSER_NAMES[id]}
+                    </button>
+                  ))}
+                </div>
+
+                <div className={s.wizardBody}>
+                  {step === 0 && (
+                    <div className={s.modalBox}>
+                      <span className={s.stepBadge}>{t.wizard.stepOf(1, totalSteps)}</span>
+                      <h3>{t.wizard.step1Title}</h3>
+                      <p>{t.wizard.step1Text}</p>
+                      {installPrompt ? (
+                        <button type="button" className={s.primaryBtn} onClick={installPwa}>
+                          <Download size={16} /> {t.wizard.installBtn}
+                        </button>
+                      ) : browserTab === "safari" ? (
+                        <p>
+                          <b>{t.wizard.safariHintPrefix}</b> Share → <b>{t.wizard.safariHintAction}</b>
+                        </p>
+                      ) : (
+                        <p>
+                          {t.wizard.menuHintPrefix} <b>Install page as app</b> / <b>Add to Home Screen</b>
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {step === 1 && (
+                    <div className={s.modalBox}>
+                      <span className={s.stepBadge}>{t.wizard.stepOf(2, totalSteps)}</span>
+                      <h3>{browserTab === "safari" ? t.wizard.step2SafariTitle : t.wizard.step2Title}</h3>
+                      {browserTab === "safari" ? (
+                        <ol>
+                          <li>{t.wizard.step2SafariLi1}</li>
+                          <li>{t.wizard.step2SafariLi2}</li>
+                        </ol>
+                      ) : (
+                        <ol>
+                          <li>
+                            {t.wizard.step2Li1Prefix} <code>{settingsStartup}</code> {t.wizard.step2Li1Suffix}
+                          </li>
+                          <li>
+                            {t.wizard.step2Li2Prefix} <b>Open a specific page</b> / <b>Custom URL</b>
+                          </li>
+                          <li>{t.wizard.step2Li3}</li>
+                        </ol>
+                      )}
+                      <div className={s.copyRow}>
+                        <code>{homeUrl}</code>
+                        <button type="button" className={s.pill} onClick={() => copyValue("home", homeUrl)}>
+                          {copiedKey === "home" ? <Check size={14} /> : <Copy size={14} />}
+                          {copiedKey === "home" ? t.wizard.copied : t.wizard.copy}
+                        </button>
+                      </div>
+                      {browserTab !== "safari" && (
+                        <div className={s.copyRow}>
+                          <code>{settingsStartup}</code>
+                          <button
+                            type="button"
+                            className={s.pill}
+                            onClick={() => copyValue("startup", settingsStartup)}
+                          >
+                            {copiedKey === "startup" ? <Check size={14} /> : <Copy size={14} />}
+                            {copiedKey === "startup" ? t.wizard.copied : t.wizard.copy}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {step === 2 && browserTab !== "safari" && (
+                    <div className={s.modalBox}>
+                      <span className={s.stepBadge}>{t.wizard.stepOf(3, totalSteps)}</span>
+                      <h3>{t.wizard.step3Title}</h3>
+                      {browserTab === "firefox" ? (
+                        <ol>
+                          <li>{t.wizard.step3FfLi1}</li>
+                          <li>
+                            {t.wizard.step3FfLi2Prefix} <code>{settingsSearch}</code> {t.wizard.step3FfLi2Mid}{" "}
+                            <b>Search</b>
+                          </li>
+                        </ol>
+                      ) : (
+                        <ol>
+                          <li>
+                            {t.wizard.step2Li1Prefix} <code>{settingsSearch}</code> {t.wizard.step2Li1Suffix}
+                          </li>
+                          <li>
+                            <b>Site search</b> → <b>Add</b> → {t.wizard.step3CrLi2}
+                          </li>
+                          <li>
+                            {t.wizard.step3CrLi3} <b>Make default</b>
+                          </li>
+                        </ol>
+                      )}
+                      <div className={s.copyRow}>
+                        <code>{searchTemplate}</code>
+                        <button type="button" className={s.pill} onClick={() => copyValue("tpl", searchTemplate)}>
+                          {copiedKey === "tpl" ? <Check size={14} /> : <Copy size={14} />}
+                          {copiedKey === "tpl" ? t.wizard.copied : t.wizard.copy}
+                        </button>
+                      </div>
+                      <div className={s.copyRow}>
+                        <code>{settingsSearch}</code>
+                        <button type="button" className={s.pill} onClick={() => copyValue("se", settingsSearch)}>
+                          {copiedKey === "se" ? <Check size={14} /> : <Copy size={14} />}
+                          {copiedKey === "se" ? t.wizard.copied : t.wizard.copy}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className={s.wizardNav}>
+                  <button
+                    type="button"
+                    className={s.pill}
+                    disabled={step === 0}
+                    style={{ opacity: step === 0 ? 0.45 : 1 }}
+                    onClick={() => setSetupStep((n) => Math.max(0, n - 1))}
+                  >
+                    <ArrowLeft size={14} /> {t.wizard.prev}
                   </button>
+
+                  <div className={s.wizardDots} aria-hidden="true">
+                    {Array.from({ length: totalSteps }, (_, i) => (
+                      <span key={i} className={`${s.wizardDot} ${i === step ? s.wizardDotActive : ""}`} />
+                    ))}
+                  </div>
+
+                  {isLast ? (
+                    <button type="button" className={s.primaryBtn} onClick={() => setSetupOpen(false)}>
+                      <Check size={14} /> {t.wizard.done}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className={s.primaryBtn}
+                      onClick={() => setSetupStep((n) => Math.min(totalSteps - 1, n + 1))}
+                    >
+                      {t.wizard.next} <ArrowRight size={14} />
+                    </button>
+                  )}
                 </div>
               </div>
-            )}
-
-            {browserTab === "safari" && (
-              <div className={s.modalBox}>
-                <h3>Safari / iPhone / Mac</h3>
-                <ol>
-                  <li><b>Mac Safari:</b> Settings → General → <b>Homepage</b> դաշտում տեղադրեք <code>{homeUrl}</code>։</li>
-                  <li><b>iPhone / iPad:</b> Share → <b>Add to Home Screen</b> (կբացվի որպես հավելված)։</li>
-                </ol>
-                <div className={s.copyRow}>
-                  <code>{homeUrl}</code>
-                  <button type="button" className={s.pill} onClick={() => copyValue("sf", homeUrl)}>
-                    {copiedKey === "sf" ? <Check size={14} /> : <Copy size={14} />}
-                    {copiedKey === "sf" ? "Պատճենվեց" : "Պատճենել"}
-                  </button>
-                </div>
-              </div>
-            )}
-
-            <div className={s.modalBox}>
-              <h3>Տեղադրել որպես առանձին հավելված (PWA)</h3>
-              <p>
-                Բրաուզերները անվտանգության նպատակով թույլ չեն տալիս կայքին առանց Ձեր համաձայնության փոխել հիմնական որոնիչը, բայց կարող եք տեղադրել RoyalArm Search-ը 1 քլիքով․
-              </p>
-              {installPrompt ? (
-                <button type="button" className={s.primaryBtn} onClick={installPwa}>
-                  <Download size={16} /> Տեղադրել RoyalArm Search
-                </button>
-              ) : (
-                <p>
-                  Բրաուզերի մենյու (⋮) → <b>Install page as app</b> / <b>Add to Home Screen</b>։
-                </p>
-              )}
             </div>
-          </div>
-        </div>
-      )}
+          );
+        })()}
 
       <footer className={s.footer}>
-        RoyalArm Search · Հեղինակ՝ Սիփան Դանիելյան · Որոնում, Թարգմանիչ, Ծրագրեր, Կինո և Օգնություն
+        <nav aria-label={t.footerAria}>
+          <a href="https://www.royalarm.uk/">
+            <House size={16} /> {t.footerHome}
+          </a>
+          <button
+            type="button"
+            onClick={() => {
+              resetHome();
+              window.scrollTo(0, 0);
+              requestAnimationFrame(() => inputRef.current?.focus());
+            }}
+          >
+            <Search size={16} /> {t.quick.search}
+          </button>
+          <a href={translateHref}>
+            <Languages size={16} /> {t.quick.translate}
+          </a>
+          <a href={shopHref}>
+            <PackageSearch size={16} /> {t.kinds.software}
+          </a>
+          <a href={kinoHref}>
+            <Clapperboard size={16} /> {t.quick.cinema}
+          </a>
+          <a href={learnHref}>
+            <GraduationCap size={16} /> {t.quick.learn}
+          </a>
+          <a href={helpHref}>
+            <Headphones size={16} /> {t.quick.help}
+          </a>
+        </nav>
       </footer>
     </main>
   );

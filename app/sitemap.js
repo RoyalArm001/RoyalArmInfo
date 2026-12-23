@@ -1,79 +1,13 @@
 export default function sitemap() {
-  const baseUrl = "https://www.royalarm.uk";
-  const now = new Date();
-
-  const staticRoutes = [
+  const base = "https://www.royalarm.uk";
+  const languages = { en: base + "/cv/en", hy: base + "/cv/hy" };
+  return [
     {
-      url: baseUrl,
-      lastModified: now,
-      changeFrequency: "weekly",
-      priority: 1.0,
-      images: [
-        `${baseUrl}/assets/images/Sipan-Danielyan-2026.jpg`,
-        `${baseUrl}/assets/royalarm-logo-512.png`,
-      ],
+      url: base + "/",
+      images: [base + "/assets/images/Sipan-Danielyan-2026.jpg"],
     },
-    {
-      url: `${baseUrl}/service-request`,
-      lastModified: now,
-      changeFrequency: "monthly",
-      priority: 0.9,
-    },
-    {
-      url: `${baseUrl}/cv/en`,
-      lastModified: now,
-      changeFrequency: "monthly",
-      priority: 0.85,
-      alternates: {
-        languages: {
-          en: `${baseUrl}/cv/en`,
-          hy: `${baseUrl}/cv/hy`,
-        },
-      },
-    },
-    {
-      url: `${baseUrl}/cv/hy`,
-      lastModified: now,
-      changeFrequency: "monthly",
-      priority: 0.85,
-      alternates: {
-        languages: {
-          en: `${baseUrl}/cv/en`,
-          hy: `${baseUrl}/cv/hy`,
-        },
-      },
-    },
-    {
-      url: `${baseUrl}/ai`,
-      lastModified: now,
-      changeFrequency: "weekly",
-      priority: 0.9,
-    },
-    {
-      url: `${baseUrl}/ai/translate`,
-      lastModified: now,
-      changeFrequency: "weekly",
-      priority: 0.85,
-    },
-    {
-      url: `${baseUrl}/kino`,
-      lastModified: now,
-      changeFrequency: "weekly",
-      priority: 0.85,
-    },
-    {
-      url: `${baseUrl}/it`,
-      lastModified: now,
-      changeFrequency: "weekly",
-      priority: 0.85,
-    },
-    {
-      url: `${baseUrl}/shop`,
-      lastModified: now,
-      changeFrequency: "weekly",
-      priority: 0.85,
-    },
+    { url: base + "/service-request" },
+    { url: base + "/shopblog" },
+    ...Object.values(languages).map(url => ({ url, alternates: { languages } })),
   ];
-
-  return staticRoutes;
 }

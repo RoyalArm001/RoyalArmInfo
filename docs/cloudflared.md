@@ -10,7 +10,7 @@ npm.cmd run start -- --hostname localhost --port 3000
 
 In Cloudflare's tunnel dashboard, point each public hostname to
 `http://127.0.0.1:3000`: `royalarm.uk`, `www.royalarm.uk`, `it.royalarm.uk`,
-`shop.royalarm.uk`, `ai.royalarm.uk`, `kinoarm.royalarm.uk`, and `film.royalarm.uk`. The connector must run on this PC.
+`shop.royalarm.uk`, `ai.royalarm.uk`, `kinoarm.royalarm.uk`, `film.royalarm.uk`, and `armeng.royalarm.uk`. The connector must run on this PC.
 Keep the HTTP Host Header override empty so the app receives the public
 hostname. If an override is needed, set it to that route's public hostname,
 not `localhost`: the app uses the hostname to select the correct site.

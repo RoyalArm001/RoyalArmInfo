@@ -11,12 +11,112 @@ import {
   X,
 } from "lucide-react";
 import AppLauncher from "../app-launcher";
+import {
+  detectBrowserLang,
+  LANG_META,
+  LANG_STORAGE_KEY,
+  localizeCity,
+  SEARCH_I18N,
+  SUPPORTED_LANGS,
+  type Lang,
+} from "../i18n";
 import Sky, { Scene } from "../sky";
 import s from "../search.module.css";
 import t from "./translator.module.css";
 
+const AUTO_LABEL: Record<Lang, string> = {
+  hy: "Ավտոմատ հայտնաբերում",
+  en: "Auto-detect",
+  ru: "Автоопределение",
+};
+
+const TR_UI: Record<
+  Lang,
+  {
+    backSearch: string;
+    heading: string;
+    sub: string;
+    srcAria: string;
+    swapAria: string;
+    dstAria: string;
+    placeholder: string;
+    listen: string;
+    clear: string;
+    translating: string;
+    emptyOut: string;
+    modeOffline: string;
+    modeLive: string;
+    modeReady: string;
+    copy: string;
+    copied: string;
+    alts: string;
+    footer: string;
+  }
+> = {
+  hy: {
+    backSearch: "← Որոնում",
+    heading: "Թարգմանիչ",
+    sub: "Գրելիս տեքստն ուղարկվում է Google Translate-ին։ Մի մուտքագրեք գաղտնի տվյալներ։",
+    srcAria: "Ելակետային լեզու",
+    swapAria: "Փոխել լեզուները",
+    dstAria: "Թիրախ լեզու",
+    placeholder: "Գրեք կամ տեղադրեք տեքստը թարգմանելու համար…",
+    listen: "Լսել",
+    clear: "Մաքրել",
+    translating: "Թարգմանվում է…",
+    emptyOut: "Թարգմանությունը կհայտնվի այստեղ",
+    modeOffline: "Օֆլայն բառարան",
+    modeLive: "Առցանց թարգմանություն",
+    modeReady: "Պատրաստ է",
+    copy: "Պատճենել",
+    copied: "Պատճենվեց",
+    alts: "Այլ տարբերակներ՝",
+    footer: "Գլխավոր էջ",
+  },
+  en: {
+    backSearch: "← Search",
+    heading: "Translator",
+    sub: "Text is sent to Google Translate as you type. Do not enter sensitive information.",
+    srcAria: "Source language",
+    swapAria: "Swap languages",
+    dstAria: "Target language",
+    placeholder: "Type or paste text to translate…",
+    listen: "Listen",
+    clear: "Clear",
+    translating: "Translating…",
+    emptyOut: "Translation will appear here",
+    modeOffline: "Offline dictionary",
+    modeLive: "Online translation",
+    modeReady: "Ready",
+    copy: "Copy",
+    copied: "Copied",
+    alts: "Alternatives:",
+    footer: "Home",
+  },
+  ru: {
+    backSearch: "← Поиск",
+    heading: "Переводчик",
+    sub: "При вводе текст отправляется в Google Translate. Не вводите конфиденциальные данные.",
+    srcAria: "Исходный язык",
+    swapAria: "Поменять языки",
+    dstAria: "Целевой язык",
+    placeholder: "Введите или вставьте текст для перевода…",
+    listen: "Слушать",
+    clear: "Очистить",
+    translating: "Переводим…",
+    emptyOut: "Перевод появится здесь",
+    modeOffline: "Офлайн-словарь",
+    modeLive: "Онлайн-перевод",
+    modeReady: "Готово",
+    copy: "Копировать",
+    copied: "Скопировано",
+    alts: "Другие варианты:",
+    footer: "Главная",
+  },
+};
+
 const LANGS = [
-  { code: "auto", label: "Ավտոմատ հայտնաբերում" },
+  { code: "auto", label: "Auto" },
   { code: "hy", label: "Հայերեն" },
   { code: "en", label: "English" },
   { code: "ru", label: "Русский" },
@@ -46,9 +146,13 @@ function instantOffline(text: string, target: string) {
   return hit ? hit[idx] : "";
 }
 
-export default function Translator() {
+export default function Translator({ initialLang }: { initialLang?: Lang }) {
+  const [uiLang, setUiLang] = useState<Lang>(initialLang ?? "hy");
+  const [localRoutes, setLocalRoutes] = useState(false);
+  const tr = TR_UI[uiLang];
+  const langPrefix = localRoutes ? "/ai" : "";
   const [source, setSource] = useState("auto");
-  const [target, setTarget] = useState("hy");
+  const [target, setTarget] = useState<string>(initialLang ?? "hy");
   const [text, setText] = useState("");
   const [output, setOutput] = useState("");
   const [detected, setDetected] = useState("");
@@ -65,6 +169,14 @@ export default function Translator() {
   });
 
   useEffect(() => {
+    const h = window.location.hostname;
+    setLocalRoutes(/^\/ai(\/|$)/.test(window.location.pathname) && !h.startsWith("ai."));
+    if (!initialLang) {
+      const detectedUi = detectBrowserLang();
+      setUiLang(detectedUi);
+      const p0 = new URLSearchParams(window.location.search);
+      if (!p0.get("tl")) setTarget(detectedUi);
+    }
     const p = new URLSearchParams(window.location.search);
     const qText = p.get("q") || p.get("text");
     const qTl = p.get("tl");
@@ -75,7 +187,12 @@ export default function Translator() {
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => d && setWx(d))
       .catch(() => {});
-  }, []);
+  }, [initialLang]);
+
+  useEffect(() => {
+    document.documentElement.lang = uiLang;
+    document.title = SEARCH_I18N[uiLang].translateTitle;
+  }, [uiLang]);
 
   useEffect(() => {
     const trimmed = text.trim();
@@ -156,7 +273,7 @@ export default function Translator() {
   return (
     <main
       id="main-content"
-      lang="hy"
+      lang={uiLang}
       className={s.page}
       data-scene={wx.scene}
       data-day={String(wx.day)}
@@ -166,51 +283,61 @@ export default function Translator() {
 
       <header className={s.topbar}>
         <div className={s.topGroup}>
-          <a href="/" className={s.pill}>
-            ← Որոնում
+          <a href={`${langPrefix}/${uiLang}`} className={s.pill}>
+            <strong style={{fontSize:13}}>{tr.backSearch}</strong>
           </a>
         </div>
 
         <div className={s.topGroup}>
           <span className={s.pill}>
-            <span className={s.hideSm}>{wx.city || "Երևան"} ·</span> <strong>{wx.temp}°C</strong>
+            <span className={s.hideSm}>{localizeCity(wx.city || "Երևան", uiLang)} ·</span> <strong>{wx.temp}°C</strong>
           </span>
-          <AppLauncher buttonClass={s.pill} light={!isDark} iconOnly />
+          <a
+            href={`${langPrefix}/${SUPPORTED_LANGS[(SUPPORTED_LANGS.indexOf(uiLang) + 1) % SUPPORTED_LANGS.length]}/translate`}
+            className={s.pill}
+            onClick={() => {
+              const next = SUPPORTED_LANGS[(SUPPORTED_LANGS.indexOf(uiLang) + 1) % SUPPORTED_LANGS.length];
+              try {
+                localStorage.setItem(LANG_STORAGE_KEY, next);
+              } catch {}
+            }}
+          >
+            {LANG_META[uiLang].short}
+          </a>
+          <AppLauncher buttonClass={s.pill} lang={uiLang} light={!isDark} iconOnly />
         </div>
       </header>
 
       <section className={t.wrap}>
         <div className={t.headerBlock}>
           <h1 className={t.title}>
-            <Languages size={34} style={{ color: "var(--accent)" }} /> RoyalArm Թարգմանիչ
+            <Languages size={34} style={{ color: "var(--accent)" }} /> {tr.heading}
           </h1>
-          <p className={t.sub}>
-            Գրելիս տեքստն ուղարկվում է Google Translate-ին։ Մի մուտքագրեք գաղտնի տվյալներ։
-          </p>
+          <p className={t.sub}>{tr.sub}</p>
         </div>
 
         <div className={t.card}>
           <div className={t.langBar}>
             <select
-              aria-label="Ելակետային լեզու"
+              aria-label={tr.srcAria}
               className={t.select}
               value={source}
               onChange={(e) => setSource(e.target.value)}
             >
               {LANGS.map((l) => (
                 <option key={l.code} value={l.code}>
-                  {l.label}
+                  {l.code === "auto" ? AUTO_LABEL[uiLang] : l.label}
                   {l.code === "auto" && detected ? ` (${detected.toUpperCase()})` : ""}
                 </option>
               ))}
             </select>
 
-            <button type="button" className={t.swapBtn} aria-label="Փոխել լեզուները" onClick={swap}>
+            <button type="button" className={t.swapBtn} aria-label={tr.swapAria} onClick={swap}>
               <ArrowLeftRight size={18} />
             </button>
 
             <select
-              aria-label="Թիրախ լեզու"
+              aria-label={tr.dstAria}
               className={t.select}
               value={target}
               onChange={(e) => setTarget(e.target.value)}
@@ -227,7 +354,7 @@ export default function Translator() {
             <div className={t.pane}>
               <textarea
                 className={t.textarea}
-                placeholder="Գրեք կամ տեղադրեք տեքստը թարգմանելու համար…"
+                placeholder={tr.placeholder}
                 value={text}
                 maxLength={4000}
                 onChange={(e) => setText(e.target.value)}
@@ -240,11 +367,11 @@ export default function Translator() {
                     className={t.toolBtn}
                     onClick={() => speak(text, source === "auto" ? detected || "en" : source)}
                   >
-                    <Volume2 size={13} /> Լսել
+                    <Volume2 size={13} /> {tr.listen}
                   </button>
                   {text && (
                     <button type="button" className={t.toolBtn} onClick={() => setText("")}>
-                      <X size={13} /> Մաքրել
+                      <X size={13} /> {tr.clear}
                     </button>
                   )}
                 </div>
@@ -253,23 +380,23 @@ export default function Translator() {
 
             <div className={t.pane}>
               <div className={t.outputText}>
-                {busy && !output ? "Թարգմանվում է…" : output || "Թարգմանությունը կհայտնվի այստեղ"}
+                {busy && !output ? tr.translating : output || tr.emptyOut}
               </div>
               <div className={t.paneFooter}>
                 <span>
                   {mode === "offline"
-                    ? "Օֆլայն բառարան"
+                    ? tr.modeOffline
                     : mode === "live"
-                      ? "Առցանց թարգմանություն"
-                      : "Պատրաստ է"}
+                      ? tr.modeLive
+                      : tr.modeReady}
                 </span>
                 <div className={t.tools}>
                   <button type="button" className={t.toolBtn} onClick={() => speak(output, target)}>
-                    <Volume2 size={13} /> Լսել
+                    <Volume2 size={13} /> {tr.listen}
                   </button>
                   <button type="button" className={t.toolBtn} onClick={copyOut}>
                     {copied ? <Check size={13} /> : <Copy size={13} />}
-                    {copied ? "Պատճենվեց" : "Պատճենել"}
+                    {copied ? tr.copied : tr.copy}
                   </button>
                   <a href={googleUrl} target="_blank" rel="noopener noreferrer" className={t.toolBtn}>
                     Google Translate <ExternalLink size={12} />
@@ -281,7 +408,7 @@ export default function Translator() {
 
           {alternatives.length > 0 && (
             <div className={t.alts}>
-              <span>Այլ տարբերակներ՝</span>
+              <span>{tr.alts}</span>
               {alternatives.map((a) => (
                 <span key={a} className={t.altChip}>
                   {a}
@@ -292,8 +419,16 @@ export default function Translator() {
         </div>
       </section>
 
-      <footer className={s.footer}>
-        RoyalArm Թարգմանիչ · Ինտեգրված է RoyalArm Որոնման, Ծրագրերի և Կինո հարթակների հետ
+      <footer
+        className={s.footer}
+        style={{
+          textAlign: "center",
+          fontSize: 12.5,
+          color: "rgba(241, 247, 254, 0.88)",
+          textShadow: "0 1px 8px rgba(4, 12, 24, 0.42)",
+        }}
+      >
+        <a href="https://www.royalarm.uk/">{tr.footer}</a>
       </footer>
     </main>
   );

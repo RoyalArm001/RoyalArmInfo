@@ -1,106 +1,38 @@
-import { headers } from "next/headers";
-import { cinemaOrigin, collection, filmLink } from "../../lib/kino/collection";
-import KinoApp from "./kino";
+import type { Metadata } from "next";
+import { ensureKinoScheduler } from "../../lib/kino/importer";
+import { getHomeCatalog } from "../../lib/kino/queries";
+import { getKinoContext } from "../../lib/kino/server-context";
+import HomeClient from "./components/HomeClient";
 
-type Props = { searchParams: Promise<{ watch?: string; lang?: string }> };
-async function context({ searchParams }: Props) {
-  const [query, h] = await Promise.all([searchParams, headers()]);
-  const host = (h.get("x-forwarded-host") || h.get("host") || "").toLowerCase();
-  const brand = host.startsWith("film.") ? "RoyalArm Film" : "KinoArm";
-  const lang = query.lang === "en" ? ("en" as const) : ("hy" as const);
-  const films = collection(lang);
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const ctx = await getKinoContext();
+  const isEn = ctx.defaultLang === "en";
   return {
-    brand,
-    lang,
-    films,
-    selected: films.find((f) => f.id === query.watch),
-  };
-}
-export const viewport = { themeColor: "#0b0c10", viewportFit: "cover" };
-export async function generateMetadata(props: Props) {
-  const { brand, lang, films, selected } = await context(props);
-  const title =
-    (selected?.title ||
-      (lang === "hy"
-        ? "Հայկական և համաշխարհային կինո"
-        : "Armenian and world cinema")) +
-    " | " +
-    brand;
-  const description =
-    selected?.summary ||
-    (lang === "hy"
-      ? "Դիտեք կարճամետրաժ ֆիլմեր, բացահայտեք հայկական կինոն և կազմեք ձեր դիտացանկը։"
-      : "Watch short films, explore Armenian cinema and build your watchlist.");
-  const url = cinemaOrigin + filmLink(lang, selected?.id);
-  const images = [new URL((selected || films[0]).poster!, cinemaOrigin).href];
-  return {
-    applicationName: brand,
+    title: {
+      absolute: isEn
+        ? `${ctx.siteName} — Online Cinema | Movies, Series, Cartoons & Anime`
+        : `${ctx.siteName} — Օնլայն Կինոթատրոն | Ֆիլմեր, Սերիալներ, Մուլտֆիլմեր և Անիմե`,
+    },
+    description: isEn
+      ? "Stream movies, classic cinema, cartoons, anime, and TV series online with multiple player sources and mobile app support."
+      : "Դիտեք ֆիլմեր, սերիալներ, մուլտֆիլմեր, անիմե և հայկական կինո օնլայն՝ բազմաթիվ աղբյուրներով և բջջային հավելվածի հարմարավետությամբ։",
     manifest: "/manifest.webmanifest",
-    icons: {
-      icon: [192, 512].map((n) => ({
-        url: "/assets/icon-kino-" + n + ".png",
-        sizes: n + "x" + n,
-        type: "image/png",
-      })),
-      apple: "/assets/icon-kino-192.png",
-    },
-    appleWebApp: {
-      capable: true,
-      title: brand,
-      statusBarStyle: "black-translucent",
-    },
-    title: { absolute: title },
-    description,
-    alternates: {
-      canonical: url,
-      languages: {
-        hy: cinemaOrigin + filmLink("hy", selected?.id),
-        en: cinemaOrigin + filmLink("en", selected?.id),
-      },
-    },
+    alternates: { canonical: `${ctx.origin}/` },
     openGraph: {
-      title,
-      description,
-      url,
-      images,
-      siteName: brand,
-      locale: lang === "hy" ? "hy_AM" : "en_US",
-      type: selected ? "video.movie" : "website",
+      title: ctx.siteName,
+      description: isEn ? "Online Cinema Platform" : "Հայկական օնլայն կինոթատրոն",
+      url: `${ctx.origin}/`,
+      siteName: ctx.siteName,
+      images: [ctx.origin + "/assets/kino/spring.webp"],
+      type: "website",
     },
-    twitter: { card: "summary_large_image", title, description, images },
   };
 }
-export default async function KinoPage(props: Props) {
-  const { brand, lang, films, selected } = await context(props);
-  const movies = films.map((f) => ({
-    "@type": "Movie",
-    name: f.title,
-    url: cinemaOrigin + filmLink(lang, f.id),
-    image: new URL(f.poster!, cinemaOrigin).href,
-    description: f.summary,
-  }));
-  const data = selected
-    ? movies.find((m) => m.name === selected.title)
-    : {
-        "@type": "ItemList",
-        itemListElement: movies.map((item, i) => ({
-          "@type": "ListItem",
-          position: i + 1,
-          item,
-        })),
-      };
-  return (
-    <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
-            "@context": "https://schema.org",
-            ...data,
-          }).replace(/</g, "\\u003c"),
-        }}
-      />
-      <KinoApp siteName={brand} initialLang={lang} initialId={selected?.id} />
-    </>
-  );
+
+export default function KinoHomePage() {
+  ensureKinoScheduler();
+  const catalog = getHomeCatalog();
+  return <HomeClient catalog={catalog} />;
 }

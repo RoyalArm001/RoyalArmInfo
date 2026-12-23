@@ -625,6 +625,7 @@ html.entry-loader-lock body {
 html[data-skip-entry-loader="1"] .site-entry-loader,
 html:has(.search-root) .site-entry-loader,
 html:has(.kino-root) .site-entry-loader,
+html:has(.armeng-root) .site-entry-loader,
 html:has([data-admin-page]) .site-entry-loader,
 html:has(.resume-sheet) .site-entry-loader {
   display: none !important;

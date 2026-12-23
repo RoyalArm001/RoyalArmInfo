@@ -245,7 +245,7 @@ export default function AdminPage() {
     return (
       <main id="main-content" data-admin-page className={styles.loginPage}>
         <form onSubmit={login} className={styles.loginCard}>
-          <span className={styles.adminLabel}>RoyalArm Admin</span>
+          <span className={styles.adminLabel}>Admin</span>
           <h1>Մուտք ադմին պանել</h1>
           <p>Մուտք գործեք գործատուների հայտերը և մասնագետների դիմումները տեսնելու համար։</p>
           <label>
@@ -274,7 +274,7 @@ export default function AdminPage() {
       <div className={styles.dashboardInner}>
         <header className={styles.dashboardHeader}>
           <div>
-            <span className={styles.adminLabel}>RoyalArm Admin</span>
+            <span className={styles.adminLabel}>Admin</span>
             <h1>Միջնորդ հարթակի կառավարում</h1>
             <p>Գործատուների հայտերն ու մասնագետների դիմումները պահպանվում են առանձին։</p>
           </div>
