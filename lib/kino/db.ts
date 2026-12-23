@@ -14,6 +14,10 @@ type SqliteDb = {
 
 const DB_PATH = process.env.KINO_DB_PATH || path.join(process.cwd(), "data", "kino", "kinoarm.db");
 
+// Cloudflare Workers provides a read-only /bundle, without a durable local SQLite file.
+export const catalogOnly = process.env.KINO_CATALOG_ONLY === "1" ||
+  process.cwd() === "/bundle" || (Boolean(process.env.VERCEL) && !process.env.KINO_DB_PATH);
+
 declare global {
   // eslint-disable-next-line no-var
   var __kinoDb: SqliteDb | undefined;
@@ -534,6 +538,30 @@ const BLENDER_SEED = [
   },
 ];
 
+// Upgrade the original preview database without removing accounts, saved lists, or real views.
+function upgradePreview(db: SqliteDb) {
+  if (db.prepare("SELECT 1 FROM settings WHERE key='verified_catalog_v2'").get()) return;
+  const previewViews: Record<string,number> = {
+    spring:1240, sintel:1890, "tears-of-steel":1560, "cosmos-laundromat":980,
+    charge:1120, "wing-it":870, "sprite-fright":910, "big-buck-bunny":1450,
+  };
+  const fix = db.prepare(`UPDATE movies SET views=MAX(views-?,0), age_rating=NULL, best_quality=NULL,
+    rating=CASE WHEN imdb_id IS NULL AND tmdb_id IS NULL THEN NULL ELSE rating END,
+    imdb_rating=CASE WHEN imdb_id IS NULL THEN NULL ELSE imdb_rating END,
+    trailer_url=NULL WHERE provider_name='blender-open' AND external_id=? AND views>=?
+    AND trailer_url LIKE 'https://www.youtube-nocookie.com/embed/%'`);
+  for (const [id, n] of Object.entries(previewViews)) fix.run(n,id,n);
+  db.exec(`
+    UPDATE video_sources SET label='Blender Studio (YouTube)',quality='Auto' WHERE label='Blender Studio HD (YouTube)';
+    UPDATE movies SET is_published=0,is_playable=0,age_rating=NULL,rating=NULL,best_quality=NULL WHERE provider_name='archive-org';
+    UPDATE video_sources SET status='checking' WHERE provider_id IN (SELECT id FROM providers WHERE slug='archive-org');
+    UPDATE movies SET is_published=0,age_rating=NULL,rating=NULL,best_quality=NULL WHERE provider_name='armenian-wiki' AND is_playable=0;
+    UPDATE series SET is_published=0,age_rating=NULL,imdb_rating=NULL,best_quality=NULL WHERE provider_name='tvmaze' AND is_playable=0;
+    UPDATE providers SET requires_key=1, env_key='KINO_ARCHIVE_IDS',health_status='needs_key' WHERE slug='archive-org';
+    INSERT INTO settings(key,value_json) VALUES ('verified_catalog_v2','true');
+  `);
+}
+
 function seedBase(db: SqliteDb) {
   const insGenre = db.prepare(
     "INSERT OR IGNORE INTO genres (slug, name_hy, name_en, name_ru) VALUES (?, ?, ?, ?)",
@@ -631,6 +659,7 @@ export function getKinoDb(): SqliteDb {
   if (!global.__kinoSeeded) {
     global.__kinoDb.exec("BEGIN IMMEDIATE");
     try {
+      upgradePreview(global.__kinoDb);
       seedBase(global.__kinoDb);
       global.__kinoDb.exec("COMMIT");
       global.__kinoSeeded = true;

@@ -3,7 +3,7 @@ import { getAllSitemapEntries, listGenres } from "../../lib/kino/queries";
 
 export const dynamic = "force-dynamic";
 
-import { getKinoDb } from "../../lib/kino/db";
+import { catalogOnly, getKinoDb } from "../../lib/kino/db";
 import { getKinoContext } from "../../lib/kino/server-context";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -41,7 +41,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.6,
     }));
 
-  const episodes = getKinoDb().prepare(`SELECT s.slug,e.season_number,e.episode_number FROM episodes e
+  const episodes = catalogOnly ? [] : getKinoDb().prepare(`SELECT s.slug,e.season_number,e.episode_number FROM episodes e
     JOIN series s ON s.id=e.series_id WHERE s.is_published=1 AND (e.embed_url IS NOT NULL OR e.video_url IS NOT NULL)`)
     .all().map(row => ({url:ORIGIN+"/series/"+encodeURIComponent(String(row.slug))+"/season/"+row.season_number+"/episode/"+row.episode_number}));
   return [...staticRoutes, ...media, ...genres, ...episodes];

@@ -1,5 +1,6 @@
 import "server-only";
-import { getKinoDb, refreshProviderEnvHealth } from "./db";
+import snapshot from "./open-films.json";
+import { catalogOnly, getKinoDb, refreshProviderEnvHealth } from "./db";
 import type {
   ActorRow,
   CommentRow,
@@ -14,6 +15,7 @@ import type {
   VideoSourceRow,
 } from "./types";
 
+const openFilms = snapshot as (MediaCard & { player: string; external_id:string; director:string|null })[];
 function parseLangs(raw: unknown): string[] {
   try {
     const arr = JSON.parse(String(raw || '["en"]'));
@@ -77,6 +79,11 @@ function rowToCard(r: Record<string, unknown>, mediaType: MediaType): MediaCard 
 }
 
 export function listGenres(): GenreRow[] {
+  if (catalogOnly) {
+    const map = new Map<string,GenreRow>();
+    for (const film of openFilms) for (const g of film.genres) map.set(g.slug,{...g,count:1+(map.get(g.slug)?.count || 0)});
+    return [...map.values()].sort((a,b)=>(b.count||0)-(a.count||0));
+  }
   const db = getKinoDb();
   return db
     .prepare(`
@@ -109,6 +116,17 @@ export function queryMovies(opts: {
   limit?: number;
   offset?: number;
 } = {}): { items: MediaCard[]; total: number } {
+  if (catalogOnly) {
+    const term = opts.q?.toLowerCase().trim();
+    const films = openFilms.filter(m =>
+      (!opts.category || opts.category === "all" || opts.category === m.category) &&
+      (!opts.language || m.languages.includes(opts.language)) &&
+      (!opts.genreSlug || m.genres.some(g=>g.slug === opts.genreSlug)) &&
+      (!term || [m.title_en,m.title_ru,m.title_hy].some(t => t?.toLowerCase().includes(term))));
+    if (opts.sort === "year") films.sort((a,b)=>(b.release_year || 0)-(a.release_year || 0));
+    const offset = Math.max(opts.offset || 0,0);
+    return {items:films.slice(offset,offset+(opts.limit || 24)),total:films.length};
+  }
   const db = getKinoDb();
   const where: string[] = ["m.is_published = 1"];
   const params: unknown[] = [];
@@ -161,6 +179,7 @@ export function querySeries(opts: {
   limit?: number;
   offset?: number;
 } = {}): { items: MediaCard[]; total: number } {
+  if (catalogOnly) return {items:[],total:0};
   const db = getKinoDb();
   const where: string[] = ["s.is_published = 1"];
   const params: unknown[] = [];
@@ -197,15 +216,15 @@ export function querySeries(opts: {
 }
 
 export function getHomeCatalog(): HomeCatalog {
-  const db = getKinoDb();
-  const featuredRows = db
-    .prepare("SELECT * FROM movies WHERE is_published = 1 AND is_playable = 1 ORDER BY is_featured DESC, rating DESC, views DESC LIMIT 6")
+  const db = catalogOnly ? null : getKinoDb();
+  const featuredRows = db?.prepare("SELECT * FROM movies WHERE is_published = 1 AND is_playable = 1 ORDER BY is_featured DESC, rating DESC, views DESC LIMIT 6")
     .all();
-  const hero = attachGenres(featuredRows.map((r) => rowToCard(r, "movie")));
+  const hero = featuredRows ? attachGenres(featuredRows.map((r) => rowToCard(r, "movie"))) :
+    openFilms.filter(m=>m.is_featured).reverse().slice(0,6);
 
   const latest = queryMovies({ playableOnly: true, sort: "latest", limit: 16 }).items;
   const mostViewed = queryMovies({ playableOnly: true, sort: "views", limit: 16 }).items.filter(x => x.views > 0);
-  const top10 = attachGenres(db.prepare(`SELECT m.* FROM daily_views v JOIN movies m ON v.media_id=m.id
+  const top10 = !db ? [] : attachGenres(db.prepare(`SELECT m.* FROM daily_views v JOIN movies m ON v.media_id=m.id
     WHERE v.day=date('now','+4 hours') AND v.media_type='movies' AND m.is_published=1 AND m.is_playable=1
     ORDER BY v.views DESC, m.id LIMIT 10`).all().map(row => rowToCard(row, "movie")));
   const armenianDubbed = queryMovies({ playableOnly: true, language: "hy", sort: "rating", limit: 12 }).items;
@@ -241,6 +260,14 @@ export function getHomeCatalog(): HomeCatalog {
 }
 
 export function getMediaDetail(slug: string, mediaType: MediaType): MediaDetail | null {
+  if (catalogOnly) {
+    const film = openFilms.find(m=>m.slug===slug && m.media_type===mediaType);
+    if (!film) return null;
+    return {...film, trailer_url:null,tmdb_id:null,imdb_id:null,comments:[],actors:[],
+      similar:openFilms.filter(m=>m.id!==film.id && m.genres.some(g=>film.genres.some(f=>f.slug===g.slug))).slice(0,8),
+      sources:[{id:film.id,media_id:film.id,media_type:"movie",label:"Blender Studio",provider_id:null,source_type:"embed",
+        url:film.player,language:"en",quality:"Auto",subtitles_json:"[]",priority:1,status:"active",last_checked_at:null,fail_count:0}]};
+  }
   const db = getKinoDb();
   const table = mediaType === "series" ? "series" : "movies";
   const r = db.prepare(`SELECT * FROM ${table} WHERE slug = ? AND is_published = 1`).get(slug);
@@ -403,6 +430,7 @@ export function getAdminStats() {
 }
 
 export function getAllSitemapEntries(): { slug: string; type: MediaType; updatedAt: string }[] {
+  if (catalogOnly) return openFilms.map(m=>({slug:m.slug,type:m.media_type,updatedAt:m.created_at}));
   const db = getKinoDb();
   const m = db
     .prepare("SELECT slug, updated_at FROM movies WHERE is_published = 1")

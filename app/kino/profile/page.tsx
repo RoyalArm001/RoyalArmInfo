@@ -5,7 +5,7 @@ import { LogOut, Shield, User } from "lucide-react";
 import { useKino } from "../components/KinoProvider";
 
 export default function ProfilePage() {
-  const { basePath, lang, user, setUser, isAdmin, favorites, history, notify } = useKino();
+  const { catalogOnly, basePath, lang, user, setUser, isAdmin, favorites, history, notify } = useKino();
   const [mode, setMode] = useState<"login" | "register">("login");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -51,7 +51,11 @@ export default function ProfilePage() {
         <h1>{lang === "en" ? "Profile" : lang === "ru" ? "Профиль" : "Պրոֆիլ"}</h1>
       </div>
 
-      {user ? (
+      {catalogOnly ? <div className="kn-panel-card">
+        <p>{lang === "hy" ? "Ընտրյալներն ու դիտումների պատմությունը պահվում են այս սարքում։" : "Favorites and watch history are stored on this device."}</p>
+        <a className="kn-pill" href={basePath+"/favorites"}>♥ {favorites.length}</a>
+        <a className="kn-pill" href={basePath+"/history"}>{lang==="hy" ? "Դիտումներ" : "History"} · {history.length}</a>
+      </div> : user ? (
         <div className="kn-panel-card" style={{ maxWidth: 560 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
             <div className="kn-icon-btn" style={{ width: 52, height: 52, background: "var(--kn-red)", borderColor: "var(--kn-red)" }}>

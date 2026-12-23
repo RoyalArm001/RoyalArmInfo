@@ -8,7 +8,7 @@ import KinoPlayer from "./KinoPlayer";
 import MovieShelf from "./MovieShelf";
 
 export default function DetailClient({ detail }: { detail: MediaDetail }) {
-  const { basePath, lang, isFavorite, toggleFavorite, history, recordHistory, user, notify } = useKino();
+  const { catalogOnly, basePath, lang, isFavorite, toggleFavorite, history, recordHistory, user, notify } = useKino();
   const [comments, setComments] = useState<CommentRow[]>(detail.comments);
   const [author, setAuthor] = useState(user?.display_name || "");
   const [commentBody, setCommentBody] = useState("");
@@ -29,7 +29,7 @@ export default function DetailClient({ detail }: { detail: MediaDetail }) {
   }, [history, detail.slug, resume]);
 
   useEffect(() => {
-    void fetch("/api/kino/view", {
+    if (!catalogOnly) void fetch("/api/kino/view", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ media_type: detail.media_type, media_id: detail.id }),
@@ -259,7 +259,7 @@ export default function DetailClient({ detail }: { detail: MediaDetail }) {
           </section>
         )}
 
-        <section className="kn-panel-card">
+        {!catalogOnly && <section className="kn-panel-card">
           <h2 style={{ margin: 0, fontSize: 20 }}>
             {L.comments} ({comments.length})
           </h2>
@@ -316,7 +316,7 @@ export default function DetailClient({ detail }: { detail: MediaDetail }) {
               </div>
             ))}
           </div>
-        </section>
+        </section>}
       </div>
 
       {detail.similar.length > 0 && <MovieShelf title={L.similar} items={detail.similar} />}

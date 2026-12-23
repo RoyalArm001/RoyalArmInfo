@@ -29,7 +29,7 @@ export default function KinoPlayer({
   onProgress?: (sec: number, dur: number) => void;
   initialTimeSec?: number;
 }) {
-  const { lang, notify } = useKino();
+  const { catalogOnly, lang, notify } = useKino();
   const activeSources = useMemo(
     () => sources.filter((s) => s.status === "active"),
     [sources],
@@ -262,7 +262,7 @@ export default function KinoPlayer({
             </>
           )}
 
-          {current.id > 0 && (
+          {!catalogOnly && current.id > 0 && (
             <button
               type="button"
               className="kn-src-btn"

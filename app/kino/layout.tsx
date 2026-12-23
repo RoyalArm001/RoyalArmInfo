@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import type { Metadata } from "next";
+import { catalogOnly } from "../../lib/kino/db";
 import { listGenres } from "../../lib/kino/queries";
 import type { ReactNode } from "react";
 import Script from "next/script";
@@ -22,7 +23,7 @@ const labels: Record<string, [string, string]> = {
 export async function generateMetadata(): Promise<Metadata> {
   const ctx = await getKinoContext();
   const en = ctx.defaultLang === "en";
-  const pathname = (await headers()).get("x-site-path") || "/";
+  const pathname = (await headers()).get("x-site-path")?.replace(/^\/kino(?=\/|$)/, "") || "/";
   const [, section, slug] = pathname.split("/");
   const genre = section === "genre" ? listGenres().find(g => g.slug === slug) : null;
   const label = genre ? (en ? genre.name_en : genre.name_hy) : labels[section]?.[en ? 1 : 0];
@@ -57,7 +58,7 @@ export default async function KinoLayout({ children }: { children: ReactNode }) 
         crossOrigin="anonymous"
       />
       <div className="kino-root">
-        <KinoProvider basePath={ctx.basePath} siteName={ctx.siteName} defaultLang={ctx.defaultLang}>
+        <KinoProvider catalogOnly={catalogOnly} basePath={ctx.basePath} siteName={ctx.siteName} defaultLang={ctx.defaultLang}>
           <KinoShell>{children}</KinoShell>
         </KinoProvider>
       </div>

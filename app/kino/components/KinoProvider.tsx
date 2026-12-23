@@ -26,6 +26,7 @@ type HistoryEntry = SavedEntry & {
 type InstallEvent = Event & { prompt: () => Promise<void> };
 
 interface KinoCtx {
+  catalogOnly:boolean;
   basePath: string;
   siteName: string;
   lang: Lang;
@@ -71,11 +72,13 @@ function toSaved(item: MediaCard | SavedEntry): SavedEntry {
 
 export default function KinoProvider({
   children,
+  catalogOnly,
   basePath,
   siteName,
   defaultLang,
 }: {
   children: ReactNode;
+  catalogOnly:boolean;
   basePath: string;
   siteName: string;
   defaultLang: Lang;
@@ -152,7 +155,7 @@ export default function KinoProvider({
       }
     } catch {}
 
-    fetch("/api/kino/auth/me")
+    if (!catalogOnly) fetch("/api/kino/auth/me")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (!d) return;
@@ -282,6 +285,7 @@ export default function KinoProvider({
   return (
     <Context.Provider
       value={{
+        catalogOnly,
         basePath,
         siteName,
         lang,

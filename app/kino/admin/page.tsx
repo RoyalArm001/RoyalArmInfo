@@ -18,7 +18,7 @@ type Stats = {
 };
 
 export default function KinoAdminPage() {
-  const { notify, basePath } = useKino();
+  const { catalogOnly, notify, basePath } = useKino();
   const [authed, setAuthed] = useState<boolean | null>(null);
   const [password, setPassword] = useState("");
   const [tab, setTab] = useState<"dashboard" | "movies" | "providers" | "import" | "broken" | "logs" | "users">("dashboard");
@@ -76,7 +76,7 @@ export default function KinoAdminPage() {
   }, []);
 
   useEffect(() => {
-    void loadAll();
+    if (!catalogOnly) void loadAll();
   }, [loadAll]);
 
   async function adminLogin(e: React.FormEvent) {
@@ -128,6 +128,7 @@ export default function KinoAdminPage() {
     }
   }
 
+  if (catalogOnly) return <main className="kn-main"><h1>KinoArm</h1><p>Կառավարումը հասանելի է գրելի տվյալների բազայով սերվերում։</p></main>;
   if (authed === false) {
     return (
       <main className="kn-main" style={{ paddingInline: "var(--kn-pad)" }}>
@@ -205,6 +206,30 @@ export default function KinoAdminPage() {
 
       {tab === "movies" && (
         <div style={{ display: "grid", gap: 20 }}>
+          {series.length>0 && <form className="kn-panel-card" onSubmit={async e=>{
+            e.preventDefault();
+            const form = e.currentTarget;
+            const fields = Object.fromEntries(new FormData(form));
+            const res = await fetch("/api/kino/admin/movies",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+              ...fields, season_number:Number(fields.season_number), episode_number:Number(fields.episode_number),
+              [fields.type==="embed"?"embed_url":"video_url"]:fields.player,
+            })});
+            const data = await res.json();
+            if (!res.ok) return notify(data.error);
+            form.reset();
+            notify("Սերիան ավելացվեց");
+            await loadAll();
+          }}>
+            <h2>Ավելացնել կամ թարմացնել սերիա</h2>
+            <select className="kn-select" name="series_id">{series.map(x=><option key={x.id} value={x.id}>{x.title_hy}</option>)}</select>
+            <input className="kn-input" name="season_number" type="number" min="1" placeholder="Եթերաշրջան" required />
+            <input className="kn-input" name="episode_number" type="number" min="1" placeholder="Սերիայի համարը" required />
+            <input className="kn-input" name="title" placeholder="Սերիայի անունը" required />
+            <select className="kn-select" name="language"><option value="hy">Հայերեն</option><option value="en">English</option><option value="ru">Русский</option></select>
+            <select className="kn-select" name="type"><option value="embed">Embed</option><option value="direct">HLS / MP4</option></select>
+            <input className="kn-input" name="player" type="url" placeholder="Նվագարկիչի հասցեն" required />
+            <button className="kn-btn kn-btn-primary">Պահպանել սերիան</button>
+          </form>}
           <form onSubmit={createMovie} className="kn-panel-card">
             <h2 style={{ margin: 0, fontSize: 18 }}>Ավելացնել նոր ֆիլմ</h2>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 10 }}>

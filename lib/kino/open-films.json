@@ -1,0 +1,933 @@
+[
+  {
+    "id": 17,
+    "media_type": "movie",
+    "slug": "elephants-dream-2006",
+    "title_hy": "Փղերի երազը",
+    "title_en": "Elephants Dream",
+    "title_ru": null,
+    "original_title": "Elephants Dream",
+    "description_hy": "Երկու ուղեկից տարբեր կերպ են ընկալում իրենց շրջապատող հսկա մեխանիզմը։",
+    "description_en": "Released in 2006, this is widely known as the first open movie ever. Elephants Dream has put Blender on the radar for many pros.",
+    "poster_url": "https://studio.blender.org/files/public/thumbnail/04/77/0477dfea1d88a94ba1a75f99f433b8f6_m.webp",
+    "backdrop_url": "https://studio.blender.org/files/public/thumbnail/04/77/0477dfea1d88a94ba1a75f99f433b8f6_m.webp",
+    "release_year": 2006,
+    "country": null,
+    "duration_min": null,
+    "age_rating": null,
+    "imdb_rating": null,
+    "tmdb_rating": null,
+    "rating": null,
+    "category": "cartoon",
+    "languages": [
+      "en"
+    ],
+    "best_quality": null,
+    "views": 0,
+    "is_featured": false,
+    "is_playable": true,
+    "genres": [
+      {
+        "id": 3,
+        "slug": "animation",
+        "name_hy": "Անիմացիա",
+        "name_en": "Animation",
+        "name_ru": "Анимация"
+      },
+      {
+        "id": 18,
+        "slug": "short",
+        "name_hy": "Կարճամետրաժ",
+        "name_en": "Short",
+        "name_ru": "Короткометражка"
+      }
+    ],
+    "created_at": "2026-12-23 20:59:13",
+    "provider_name": "blender-open",
+    "director": null,
+    "external_id": "elephants-dream",
+    "player": "https://www.youtube-nocookie.com/embed/TLkA0RELQ1g?rel=0&modestbranding=1"
+  },
+  {
+    "id": 16,
+    "media_type": "movie",
+    "slug": "caminandes-gran-dillama-2013",
+    "title_hy": "Կամինանդես 2",
+    "title_en": "Caminandes: Gran Dillama",
+    "title_ru": null,
+    "original_title": "Caminandes: Gran Dillama",
+    "description_hy": "Կորոյի ու հյութեղ կանաչ բույսի միջև էլեկտրական ցանկապատ է։",
+    "description_en": "\"Gran Dillama\", the second Caminandes episode with Koro the stubborn llama was made in 2013.",
+    "poster_url": "https://studio.blender.org/files/public/thumbnail/80/4b/804beb324d82e98db44d8308d9e6f495_m.webp",
+    "backdrop_url": "https://studio.blender.org/files/public/thumbnail/80/4b/804beb324d82e98db44d8308d9e6f495_m.webp",
+    "release_year": 2013,
+    "country": null,
+    "duration_min": null,
+    "age_rating": null,
+    "imdb_rating": null,
+    "tmdb_rating": null,
+    "rating": null,
+    "category": "cartoon",
+    "languages": [
+      "en"
+    ],
+    "best_quality": null,
+    "views": 0,
+    "is_featured": false,
+    "is_playable": true,
+    "genres": [
+      {
+        "id": 3,
+        "slug": "animation",
+        "name_hy": "Անիմացիա",
+        "name_en": "Animation",
+        "name_ru": "Анимация"
+      },
+      {
+        "id": 18,
+        "slug": "short",
+        "name_hy": "Կարճամետրաժ",
+        "name_en": "Short",
+        "name_ru": "Короткометражка"
+      }
+    ],
+    "created_at": "2026-12-23 20:59:12",
+    "provider_name": "blender-open",
+    "director": null,
+    "external_id": "caminandes-2",
+    "player": "https://www.youtube-nocookie.com/embed/Z4C82eyhwgU?rel=0&modestbranding=1"
+  },
+  {
+    "id": 15,
+    "media_type": "movie",
+    "slug": "glass-half-2015",
+    "title_hy": "Կիսատ բաժակ",
+    "title_en": "Glass Half",
+    "title_ru": null,
+    "original_title": "Glass Half",
+    "description_hy": "Երկու արվեստասեր փորձում են համաձայնության գալ պատկերասրահում։",
+    "description_en": "Exploring cartoon animation and rendering in Blender 2.6x viewport - this 2015 short film looks fantastic even in 4K.",
+    "poster_url": "https://studio.blender.org/files/public/thumbnail/ca/e4/cae4b30a27c3a0fe21d494d20b4fce83_m.webp",
+    "backdrop_url": "https://studio.blender.org/files/public/thumbnail/ca/e4/cae4b30a27c3a0fe21d494d20b4fce83_m.webp",
+    "release_year": 2015,
+    "country": null,
+    "duration_min": null,
+    "age_rating": null,
+    "imdb_rating": null,
+    "tmdb_rating": null,
+    "rating": null,
+    "category": "cartoon",
+    "languages": [
+      "en"
+    ],
+    "best_quality": null,
+    "views": 0,
+    "is_featured": false,
+    "is_playable": true,
+    "genres": [
+      {
+        "id": 3,
+        "slug": "animation",
+        "name_hy": "Անիմացիա",
+        "name_en": "Animation",
+        "name_ru": "Анимация"
+      },
+      {
+        "id": 18,
+        "slug": "short",
+        "name_hy": "Կարճամետրաժ",
+        "name_en": "Short",
+        "name_ru": "Короткометражка"
+      }
+    ],
+    "created_at": "2026-12-23 20:59:12",
+    "provider_name": "blender-open",
+    "director": null,
+    "external_id": "glass-half",
+    "player": "https://www.youtube-nocookie.com/embed/lqiN98z6Dak?rel=0&modestbranding=1"
+  },
+  {
+    "id": 14,
+    "media_type": "movie",
+    "slug": "caminandes-llamigos-2016",
+    "title_hy": "Կամինանդես 3",
+    "title_en": "Caminandes: Llamigos",
+    "title_ru": null,
+    "original_title": "Caminandes: Llamigos",
+    "description_hy": "Կորոն ու փոքրիկ պինգվինը պայքարում են ձմռան վերջին համեղ պատառի համար։",
+    "description_en": "Experience the Patagonian winter, where Koro has to struggle and fight to get one berry. But this time, he is not alone!",
+    "poster_url": "https://studio.blender.org/files/public/thumbnail/6e/84/6e84fd08dda59d66aeb2152cb879f160_m.webp",
+    "backdrop_url": "https://studio.blender.org/files/public/thumbnail/6e/84/6e84fd08dda59d66aeb2152cb879f160_m.webp",
+    "release_year": 2016,
+    "country": null,
+    "duration_min": null,
+    "age_rating": null,
+    "imdb_rating": null,
+    "tmdb_rating": null,
+    "rating": null,
+    "category": "cartoon",
+    "languages": [
+      "en"
+    ],
+    "best_quality": null,
+    "views": 0,
+    "is_featured": false,
+    "is_playable": true,
+    "genres": [
+      {
+        "id": 3,
+        "slug": "animation",
+        "name_hy": "Անիմացիա",
+        "name_en": "Animation",
+        "name_ru": "Анимация"
+      },
+      {
+        "id": 18,
+        "slug": "short",
+        "name_hy": "Կարճամետրաժ",
+        "name_en": "Short",
+        "name_ru": "Короткометражка"
+      }
+    ],
+    "created_at": "2026-12-23 20:59:12",
+    "provider_name": "blender-open",
+    "director": null,
+    "external_id": "caminandes-3",
+    "player": "https://www.youtube-nocookie.com/embed/SkVqJ1SGeL0?rel=0&modestbranding=1"
+  },
+  {
+    "id": 13,
+    "media_type": "movie",
+    "slug": "agent-327-2017",
+    "title_hy": "Գործակալ 327",
+    "title_en": "Agent 327",
+    "title_ru": null,
+    "original_title": "Agent 327",
+    "description_hy": "Գաղտնի գործակալը վարսավիրանոցում հայտնվում է ծուղակի մեջ։",
+    "description_en": "Operation Barbershop is the first animation test for the Agent 327 project, released in 2017.",
+    "poster_url": "https://studio.blender.org/files/public/thumbnail/37/cd/37cdbd9f849e917fcb4c7269cba43343_m.webp",
+    "backdrop_url": "https://studio.blender.org/files/public/thumbnail/37/cd/37cdbd9f849e917fcb4c7269cba43343_m.webp",
+    "release_year": 2017,
+    "country": null,
+    "duration_min": null,
+    "age_rating": null,
+    "imdb_rating": null,
+    "tmdb_rating": null,
+    "rating": null,
+    "category": "cartoon",
+    "languages": [
+      "en"
+    ],
+    "best_quality": null,
+    "views": 0,
+    "is_featured": false,
+    "is_playable": true,
+    "genres": [
+      {
+        "id": 3,
+        "slug": "animation",
+        "name_hy": "Անիմացիա",
+        "name_en": "Animation",
+        "name_ru": "Анимация"
+      },
+      {
+        "id": 18,
+        "slug": "short",
+        "name_hy": "Կարճամետրաժ",
+        "name_en": "Short",
+        "name_ru": "Короткометражка"
+      }
+    ],
+    "created_at": "2026-12-23 20:59:12",
+    "provider_name": "blender-open",
+    "director": null,
+    "external_id": "agent-327",
+    "player": "https://www.youtube-nocookie.com/embed/mN0zPOpADL4?rel=0&modestbranding=1"
+  },
+  {
+    "id": 12,
+    "media_type": "movie",
+    "slug": "the-daily-dweebs-2017",
+    "title_hy": "Փոքրիկ տարօրինակները",
+    "title_en": "The Daily Dweebs",
+    "title_ru": null,
+    "original_title": "The Daily Dweebs",
+    "description_hy": "Մի փոքրիկ շան առօրյան լի է զավեշտալի անակնկալներով։",
+    "description_en": "A fun animation concept featuring an adorable dog going though an emotional rollercoaster.",
+    "poster_url": "https://studio.blender.org/files/public/thumbnail/61/64/6164ee908b8421a93f2914e04d9705ff_m.webp",
+    "backdrop_url": "https://studio.blender.org/files/public/thumbnail/61/64/6164ee908b8421a93f2914e04d9705ff_m.webp",
+    "release_year": 2017,
+    "country": null,
+    "duration_min": null,
+    "age_rating": null,
+    "imdb_rating": null,
+    "tmdb_rating": null,
+    "rating": null,
+    "category": "cartoon",
+    "languages": [
+      "en"
+    ],
+    "best_quality": null,
+    "views": 0,
+    "is_featured": false,
+    "is_playable": true,
+    "genres": [
+      {
+        "id": 3,
+        "slug": "animation",
+        "name_hy": "Անիմացիա",
+        "name_en": "Animation",
+        "name_ru": "Анимация"
+      },
+      {
+        "id": 18,
+        "slug": "short",
+        "name_hy": "Կարճամետրաժ",
+        "name_en": "Short",
+        "name_ru": "Короткометражка"
+      }
+    ],
+    "created_at": "2026-12-23 20:59:12",
+    "provider_name": "blender-open",
+    "director": null,
+    "external_id": "dailydweebs",
+    "player": "https://www.youtube-nocookie.com/embed/RJnKaAtBPhA?rel=0&modestbranding=1"
+  },
+  {
+    "id": 11,
+    "media_type": "movie",
+    "slug": "hero-2018",
+    "title_hy": "Հերոսը",
+    "title_en": "Hero",
+    "title_ru": null,
+    "original_title": "Hero",
+    "description_hy": "Անսովոր հերոսն անսպասելի փորձության է բախվում։",
+    "description_en": "A Blender &#x27;2D&#x27; open movie project, directed by Daniel Martinez Lara.",
+    "poster_url": "https://studio.blender.org/files/public/thumbnail/d7/ee/d7ee634f13f6adacfaaf8e1017148bdc_m.webp",
+    "backdrop_url": "https://studio.blender.org/files/public/thumbnail/d7/ee/d7ee634f13f6adacfaaf8e1017148bdc_m.webp",
+    "release_year": 2018,
+    "country": null,
+    "duration_min": null,
+    "age_rating": null,
+    "imdb_rating": null,
+    "tmdb_rating": null,
+    "rating": null,
+    "category": "cartoon",
+    "languages": [
+      "en"
+    ],
+    "best_quality": null,
+    "views": 0,
+    "is_featured": false,
+    "is_playable": true,
+    "genres": [
+      {
+        "id": 3,
+        "slug": "animation",
+        "name_hy": "Անիմացիա",
+        "name_en": "Animation",
+        "name_ru": "Анимация"
+      },
+      {
+        "id": 18,
+        "slug": "short",
+        "name_hy": "Կարճամետրաժ",
+        "name_en": "Short",
+        "name_ru": "Короткометражка"
+      }
+    ],
+    "created_at": "2026-12-23 20:59:12",
+    "provider_name": "blender-open",
+    "director": null,
+    "external_id": "hero",
+    "player": "https://www.youtube-nocookie.com/embed/pKmSdY56VtY?rel=0&modestbranding=1"
+  },
+  {
+    "id": 10,
+    "media_type": "movie",
+    "slug": "coffee-run-2020",
+    "title_hy": "Սուրճի հետևից",
+    "title_en": "Coffee Run",
+    "title_ru": null,
+    "original_title": "Coffee Run",
+    "description_hy": "Մի բաժակ սուրճը երիտասարդ կնոջը վերադարձնում է անցյալի հուշերին։",
+    "description_en": "Fueled by caffeine, a young woman runs through the bittersweet memories of her past relationship.",
+    "poster_url": "https://studio.blender.org/files/public/thumbnail/7a/43/7a43fa6b0bc44e62f1cbb21473800e07_m.webp",
+    "backdrop_url": "https://studio.blender.org/files/public/thumbnail/7a/43/7a43fa6b0bc44e62f1cbb21473800e07_m.webp",
+    "release_year": 2020,
+    "country": null,
+    "duration_min": null,
+    "age_rating": null,
+    "imdb_rating": null,
+    "tmdb_rating": null,
+    "rating": null,
+    "category": "cartoon",
+    "languages": [
+      "en"
+    ],
+    "best_quality": null,
+    "views": 0,
+    "is_featured": false,
+    "is_playable": true,
+    "genres": [
+      {
+        "id": 3,
+        "slug": "animation",
+        "name_hy": "Անիմացիա",
+        "name_en": "Animation",
+        "name_ru": "Анимация"
+      },
+      {
+        "id": 18,
+        "slug": "short",
+        "name_hy": "Կարճամետրաժ",
+        "name_en": "Short",
+        "name_ru": "Короткометражка"
+      }
+    ],
+    "created_at": "2026-12-23 20:59:11",
+    "provider_name": "blender-open",
+    "director": null,
+    "external_id": "coffee-run",
+    "player": "https://www.youtube-nocookie.com/embed/PVGeM40dABA?rel=0&modestbranding=1"
+  },
+  {
+    "id": 9,
+    "media_type": "movie",
+    "slug": "singularity-2026",
+    "title_hy": "Եզակիություն",
+    "title_en": "Singularity",
+    "title_ru": null,
+    "original_title": "Singularity",
+    "description_hy": "Տիեզերական արկած՝ գեղանկարչական ոճով։",
+    "description_en": "When an ominous cosmic event swallows the icy home of a small space critter, he must find refuge among a group of luminous creatures watched over by a mysterious celestial being.",
+    "poster_url": "https://studio.blender.org/files/public/thumbnail/b0/e4/b0e42f5463a4dba3adf6386d9dd0f048_m.webp",
+    "backdrop_url": "https://studio.blender.org/files/public/thumbnail/b0/e4/b0e42f5463a4dba3adf6386d9dd0f048_m.webp",
+    "release_year": 2026,
+    "country": null,
+    "duration_min": null,
+    "age_rating": null,
+    "imdb_rating": null,
+    "tmdb_rating": null,
+    "rating": null,
+    "category": "cartoon",
+    "languages": [
+      "en"
+    ],
+    "best_quality": null,
+    "views": 0,
+    "is_featured": false,
+    "is_playable": true,
+    "genres": [
+      {
+        "id": 3,
+        "slug": "animation",
+        "name_hy": "Անիմացիա",
+        "name_en": "Animation",
+        "name_ru": "Анимация"
+      },
+      {
+        "id": 18,
+        "slug": "short",
+        "name_hy": "Կարճամետրաժ",
+        "name_en": "Short",
+        "name_ru": "Короткометражка"
+      }
+    ],
+    "created_at": "2026-12-23 20:59:11",
+    "provider_name": "blender-open",
+    "director": null,
+    "external_id": "singularity",
+    "player": "https://www.youtube-nocookie.com/embed/l5OZu-IrXpw?rel=0&modestbranding=1"
+  },
+  {
+    "id": 8,
+    "media_type": "movie",
+    "slug": "big-buck-bunny-2008",
+    "title_hy": "Մեծ նապաստակը",
+    "title_en": "Big Buck Bunny",
+    "title_ru": "Большой кролик Бак",
+    "original_title": "Big Buck Bunny",
+    "description_hy": "Երեք չարաճճի կրծողներ խանգարում են հսկա նապաստակի հանգիստը։ Նա որոշում է դաս տալ նրանց։",
+    "description_en": "Three mischievous rodents disturb a giant rabbit’s peaceful morning. He decides to teach them a lesson.",
+    "poster_url": "/assets/kino/big-buck-bunny.webp",
+    "backdrop_url": "/assets/kino/big-buck-bunny.webp",
+    "release_year": 2008,
+    "country": "Netherlands",
+    "duration_min": 10,
+    "age_rating": null,
+    "imdb_rating": null,
+    "tmdb_rating": null,
+    "rating": null,
+    "category": "cartoon",
+    "languages": [
+      "en"
+    ],
+    "best_quality": null,
+    "views": 0,
+    "is_featured": false,
+    "is_playable": true,
+    "genres": [
+      {
+        "id": 3,
+        "slug": "animation",
+        "name_hy": "Անիմացիա",
+        "name_en": "Animation",
+        "name_ru": "Анимация"
+      },
+      {
+        "id": 5,
+        "slug": "comedy",
+        "name_hy": "Կատակերգություն",
+        "name_en": "Comedy",
+        "name_ru": "Комедия"
+      },
+      {
+        "id": 9,
+        "slug": "family",
+        "name_hy": "Ընտանեկան",
+        "name_en": "Family",
+        "name_ru": "Семейный"
+      },
+      {
+        "id": 18,
+        "slug": "short",
+        "name_hy": "Կարճամետրաժ",
+        "name_en": "Short",
+        "name_ru": "Короткометражка"
+      }
+    ],
+    "created_at": "2026-12-23 20:59:03",
+    "provider_name": "blender-open",
+    "director": "Sacha Goedegebure",
+    "external_id": "big-buck-bunny",
+    "player": "https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ?rel=0&modestbranding=1"
+  },
+  {
+    "id": 7,
+    "media_type": "movie",
+    "slug": "sprite-fright-2021",
+    "title_hy": "Անտառի ոգիները",
+    "title_en": "Sprite Fright",
+    "title_ru": "Лесные духи",
+    "original_title": "Sprite Fright",
+    "description_hy": "Անտառում ճամբարած ընկերները հայտնաբերում են, որ տեղացի փոքրիկ արարածները խիստ են վերաբերվում անկոչ հյուրերին։",
+    "description_en": "A group of campers discover just how seriously the forest’s tiny inhabitants take uninvited guests.",
+    "poster_url": "/assets/kino/sprite-fright.webp",
+    "backdrop_url": "/assets/kino/sprite-fright.webp",
+    "release_year": 2021,
+    "country": "Netherlands",
+    "duration_min": 11,
+    "age_rating": null,
+    "imdb_rating": null,
+    "tmdb_rating": null,
+    "rating": null,
+    "category": "cartoon",
+    "languages": [
+      "en"
+    ],
+    "best_quality": null,
+    "views": 0,
+    "is_featured": false,
+    "is_playable": true,
+    "genres": [
+      {
+        "id": 3,
+        "slug": "animation",
+        "name_hy": "Անիմացիա",
+        "name_en": "Animation",
+        "name_ru": "Анимация"
+      },
+      {
+        "id": 5,
+        "slug": "comedy",
+        "name_hy": "Կատակերգություն",
+        "name_en": "Comedy",
+        "name_ru": "Комедия"
+      },
+      {
+        "id": 12,
+        "slug": "horror",
+        "name_hy": "Սարսափ",
+        "name_en": "Horror",
+        "name_ru": "Ужасы"
+      },
+      {
+        "id": 18,
+        "slug": "short",
+        "name_hy": "Կարճամետրաժ",
+        "name_en": "Short",
+        "name_ru": "Короткометражка"
+      }
+    ],
+    "created_at": "2026-12-23 20:59:03",
+    "provider_name": "blender-open",
+    "director": "Matthew Luhn",
+    "external_id": "sprite-fright",
+    "player": "https://www.youtube-nocookie.com/embed/_cMxraX_5RE?rel=0&modestbranding=1"
+  },
+  {
+    "id": 6,
+    "media_type": "movie",
+    "slug": "wing-it-2023",
+    "title_hy": "Դեպի տիեզերք",
+    "title_en": "Wing It!",
+    "title_ru": "В космос!",
+    "original_title": "Wing It!",
+    "description_hy": "Գյուտարար կատվի հերթական փորձը շան խաղաղ կեսօրը վերածում է տիեզերական արկածի։",
+    "description_en": "An inventor cat’s latest experiment sends a dog’s quiet afternoon spinning into outer space.",
+    "poster_url": "/assets/kino/wing-it.webp",
+    "backdrop_url": "/assets/kino/wing-it.webp",
+    "release_year": 2023,
+    "country": "Netherlands",
+    "duration_min": 4,
+    "age_rating": null,
+    "imdb_rating": null,
+    "tmdb_rating": null,
+    "rating": null,
+    "category": "cartoon",
+    "languages": [
+      "en"
+    ],
+    "best_quality": null,
+    "views": 0,
+    "is_featured": false,
+    "is_playable": true,
+    "genres": [
+      {
+        "id": 3,
+        "slug": "animation",
+        "name_hy": "Անիմացիա",
+        "name_en": "Animation",
+        "name_ru": "Анимация"
+      },
+      {
+        "id": 5,
+        "slug": "comedy",
+        "name_hy": "Կատակերգություն",
+        "name_en": "Comedy",
+        "name_ru": "Комедия"
+      },
+      {
+        "id": 9,
+        "slug": "family",
+        "name_hy": "Ընտանեկան",
+        "name_en": "Family",
+        "name_ru": "Семейный"
+      },
+      {
+        "id": 18,
+        "slug": "short",
+        "name_hy": "Կարճամետրաժ",
+        "name_en": "Short",
+        "name_ru": "Короткометражка"
+      }
+    ],
+    "created_at": "2026-12-23 20:59:03",
+    "provider_name": "blender-open",
+    "director": "Rik Schutte",
+    "external_id": "wing-it",
+    "player": "https://www.youtube-nocookie.com/embed/u9lj-c29dxI?rel=0&modestbranding=1"
+  },
+  {
+    "id": 5,
+    "media_type": "movie",
+    "slug": "charge-2022",
+    "title_hy": "Լիցք",
+    "title_en": "Charge",
+    "title_ru": "Заряд",
+    "original_title": "Charge",
+    "description_hy": "Էներգիա փնտրող ծերունին մտնում է ռոբոտների գործարան, որտեղ նրան սպասում է անսպասելի հակառակորդ։",
+    "description_en": "Desperate for power, an old man enters a robot factory and finds an unexpected opponent.",
+    "poster_url": "/assets/kino/charge.webp",
+    "backdrop_url": "/assets/kino/charge.webp",
+    "release_year": 2022,
+    "country": "Netherlands",
+    "duration_min": 4,
+    "age_rating": null,
+    "imdb_rating": null,
+    "tmdb_rating": null,
+    "rating": null,
+    "category": "anime",
+    "languages": [
+      "en"
+    ],
+    "best_quality": null,
+    "views": 0,
+    "is_featured": false,
+    "is_playable": true,
+    "genres": [
+      {
+        "id": 1,
+        "slug": "action",
+        "name_hy": "Մարտաֆիլմ",
+        "name_en": "Action",
+        "name_ru": "Боевик"
+      },
+      {
+        "id": 3,
+        "slug": "animation",
+        "name_hy": "Անիմացիա",
+        "name_en": "Animation",
+        "name_ru": "Анимация"
+      },
+      {
+        "id": 15,
+        "slug": "sci-fi",
+        "name_hy": "Գիտաֆանտաստիկ",
+        "name_en": "Sci-Fi",
+        "name_ru": "Фантастика"
+      },
+      {
+        "id": 18,
+        "slug": "short",
+        "name_hy": "Կարճամետրաժ",
+        "name_en": "Short",
+        "name_ru": "Короткометражка"
+      }
+    ],
+    "created_at": "2026-12-23 20:59:03",
+    "provider_name": "blender-open",
+    "director": "Hjalti Hjalmarsson",
+    "external_id": "charge",
+    "player": "https://www.youtube-nocookie.com/embed/UXqq0ZvbOnk?rel=0&modestbranding=1"
+  },
+  {
+    "id": 4,
+    "media_type": "movie",
+    "slug": "cosmos-laundromat-2015",
+    "title_hy": "Տիեզերական լվացքատուն",
+    "title_en": "Cosmos Laundromat",
+    "title_ru": "Космическая прачечная",
+    "original_title": "Cosmos Laundromat",
+    "description_hy": "Մի հեռավոր կղզում Ֆրանկ անունով ոչխարին անծանոթն առաջարկում է նոր կյանք։ Ժամանակը հաշվում է նրա վզից կախված ժամացույցը։",
+    "description_en": "On a remote island, a stranger offers Franck the sheep another life. A timer around his neck starts ticking.",
+    "poster_url": "/assets/kino/cosmos-laundromat.webp",
+    "backdrop_url": "/assets/kino/cosmos-laundromat.webp",
+    "release_year": 2015,
+    "country": "Netherlands",
+    "duration_min": 12,
+    "age_rating": null,
+    "imdb_rating": null,
+    "tmdb_rating": null,
+    "rating": null,
+    "category": "cartoon",
+    "languages": [
+      "en"
+    ],
+    "best_quality": null,
+    "views": 0,
+    "is_featured": true,
+    "is_playable": true,
+    "genres": [
+      {
+        "id": 3,
+        "slug": "animation",
+        "name_hy": "Անիմացիա",
+        "name_en": "Animation",
+        "name_ru": "Анимация"
+      },
+      {
+        "id": 8,
+        "slug": "drama",
+        "name_hy": "Դրամա",
+        "name_en": "Drama",
+        "name_ru": "Драма"
+      },
+      {
+        "id": 10,
+        "slug": "fantasy",
+        "name_hy": "Ֆենթեզի",
+        "name_en": "Fantasy",
+        "name_ru": "Фэнтези"
+      },
+      {
+        "id": 18,
+        "slug": "short",
+        "name_hy": "Կարճամետրաժ",
+        "name_en": "Short",
+        "name_ru": "Короткометражка"
+      }
+    ],
+    "created_at": "2026-12-23 20:59:03",
+    "provider_name": "blender-open",
+    "director": "Mathieu Auvray",
+    "external_id": "cosmos-laundromat",
+    "player": "https://www.youtube-nocookie.com/embed/Y-rmzh0PI3c?rel=0&modestbranding=1"
+  },
+  {
+    "id": 3,
+    "media_type": "movie",
+    "slug": "tears-of-steel-2012",
+    "title_hy": "Պողպատե արցունքներ",
+    "title_en": "Tears of Steel",
+    "title_ru": "Слёзы стали",
+    "original_title": "Tears of Steel",
+    "description_hy": "Ամստերդամում մի խումբ գիտնականներ փորձում են վերականգնել անցյալի մի պահ՝ ապագան փոխելու համար։",
+    "description_en": "In Amsterdam, a team of scientists tries to recreate a moment from the past to change the future.",
+    "poster_url": "/assets/kino/tears-of-steel.webp",
+    "backdrop_url": "/assets/kino/tears-of-steel.webp",
+    "release_year": 2012,
+    "country": "Netherlands",
+    "duration_min": 12,
+    "age_rating": null,
+    "imdb_rating": null,
+    "tmdb_rating": null,
+    "rating": null,
+    "category": "movie",
+    "languages": [
+      "en"
+    ],
+    "best_quality": null,
+    "views": 0,
+    "is_featured": true,
+    "is_playable": true,
+    "genres": [
+      {
+        "id": 1,
+        "slug": "action",
+        "name_hy": "Մարտաֆիլմ",
+        "name_en": "Action",
+        "name_ru": "Боевик"
+      },
+      {
+        "id": 15,
+        "slug": "sci-fi",
+        "name_hy": "Գիտաֆանտաստիկ",
+        "name_en": "Sci-Fi",
+        "name_ru": "Фантастика"
+      },
+      {
+        "id": 18,
+        "slug": "short",
+        "name_hy": "Կարճամետրաժ",
+        "name_en": "Short",
+        "name_ru": "Короткометражка"
+      }
+    ],
+    "created_at": "2026-12-23 20:59:03",
+    "provider_name": "blender-open",
+    "director": "Ian Hubert",
+    "external_id": "tears-of-steel",
+    "player": "https://www.youtube-nocookie.com/embed/R6MlUcmOul8?rel=0&modestbranding=1"
+  },
+  {
+    "id": 2,
+    "media_type": "movie",
+    "slug": "sintel-2010",
+    "title_hy": "Սինթել",
+    "title_en": "Sintel",
+    "title_ru": "Синтел",
+    "original_title": "Sintel",
+    "description_hy": "Փոքրիկ վիշապին գտնելու համար Սինթելը հեռանում է ծննդավայրից։ Ճանապարհը նրան տանում է դեպի ձյունածածկ լեռներն ու մի ցավալի գաղտնիք։",
+    "description_en": "Searching for a little dragon, Sintel ventures far from home into snowbound mountains and a painful discovery.",
+    "poster_url": "/assets/kino/sintel.webp",
+    "backdrop_url": "/assets/kino/sintel.webp",
+    "release_year": 2010,
+    "country": "Netherlands",
+    "duration_min": 15,
+    "age_rating": null,
+    "imdb_rating": null,
+    "tmdb_rating": null,
+    "rating": null,
+    "category": "cartoon",
+    "languages": [
+      "en"
+    ],
+    "best_quality": null,
+    "views": 0,
+    "is_featured": true,
+    "is_playable": true,
+    "genres": [
+      {
+        "id": 2,
+        "slug": "adventure",
+        "name_hy": "Արկածային",
+        "name_en": "Adventure",
+        "name_ru": "Приключения"
+      },
+      {
+        "id": 3,
+        "slug": "animation",
+        "name_hy": "Անիմացիա",
+        "name_en": "Animation",
+        "name_ru": "Анимация"
+      },
+      {
+        "id": 10,
+        "slug": "fantasy",
+        "name_hy": "Ֆենթեզի",
+        "name_en": "Fantasy",
+        "name_ru": "Фэнтези"
+      },
+      {
+        "id": 18,
+        "slug": "short",
+        "name_hy": "Կարճամետրաժ",
+        "name_en": "Short",
+        "name_ru": "Короткометражка"
+      }
+    ],
+    "created_at": "2026-12-23 20:59:03",
+    "provider_name": "blender-open",
+    "director": "Colin Levy",
+    "external_id": "sintel",
+    "player": "https://www.youtube-nocookie.com/embed/eRsGyueVLvQ?rel=0&modestbranding=1"
+  },
+  {
+    "id": 1,
+    "media_type": "movie",
+    "slug": "spring-2019",
+    "title_hy": "Գարուն",
+    "title_en": "Spring",
+    "title_ru": "Весна",
+    "original_title": "Spring",
+    "description_hy": "Հովիվ աղջիկն ու իր շունը բարձրանում են մառախլապատ լեռները՝ արթնացնելու գարունը պահող հին ոգիներին։",
+    "description_en": "A shepherd girl and her dog climb into the mist to wake the ancient spirits that hold the key to spring.",
+    "poster_url": "/assets/kino/spring.webp",
+    "backdrop_url": "/assets/kino/spring.webp",
+    "release_year": 2019,
+    "country": "Netherlands",
+    "duration_min": 8,
+    "age_rating": null,
+    "imdb_rating": null,
+    "tmdb_rating": null,
+    "rating": null,
+    "category": "cartoon",
+    "languages": [
+      "en"
+    ],
+    "best_quality": null,
+    "views": 0,
+    "is_featured": true,
+    "is_playable": true,
+    "genres": [
+      {
+        "id": 3,
+        "slug": "animation",
+        "name_hy": "Անիմացիա",
+        "name_en": "Animation",
+        "name_ru": "Анимация"
+      },
+      {
+        "id": 10,
+        "slug": "fantasy",
+        "name_hy": "Ֆենթեզի",
+        "name_en": "Fantasy",
+        "name_ru": "Фэнтези"
+      },
+      {
+        "id": 18,
+        "slug": "short",
+        "name_hy": "Կարճամետրաժ",
+        "name_en": "Short",
+        "name_ru": "Короткометражка"
+      }
+    ],
+    "created_at": "2026-12-23 20:59:03",
+    "provider_name": "blender-open",
+    "director": "Andy Goralczyk",
+    "external_id": "spring",
+    "player": "https://www.youtube-nocookie.com/embed/WhWc3b3KhnY?rel=0&modestbranding=1"
+  }
+]

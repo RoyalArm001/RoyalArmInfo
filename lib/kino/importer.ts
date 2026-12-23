@@ -1,5 +1,5 @@
 import "server-only";
-import { getKinoDb, refreshProviderEnvHealth, slugify } from "./db";
+import { catalogOnly, getKinoDb, refreshProviderEnvHealth, slugify } from "./db";
 import { partnerProvider } from "./providers/partner";
 import { blenderProvider } from "./providers/blender";
 import { verifyPlayer } from "./providers/verify";
@@ -230,6 +230,7 @@ function upsertImportedItem(item: ImportedItem): { id: number; action: "inserted
       INSERT OR IGNORE INTO video_sources
       (media_type, media_id, provider_id, label, source_type, url, language, quality, priority, status, last_checked_at)
       VALUES ('movie', ?, ?, ?, ?, ?, ?, ?, ?, 'active', datetime('now'))
+      ON CONFLICT(media_type,media_id,url) DO UPDATE SET status='active', fail_count=0, last_checked_at=datetime('now')
     `);
     for (const src of item.sources) {
       if (!isSafeMediaUrl(src.url, src.source_type)) continue;
@@ -282,7 +283,7 @@ export async function runHealthCheck(limit = 30): Promise<{ checked: number; bro
   const db = getKinoDb();
   const rows = db
     .prepare(
-      "SELECT id, media_type, media_id, url, source_type, fail_count FROM video_sources ORDER BY COALESCE(last_checked_at, '') ASC LIMIT ?",
+      "SELECT id, media_type, media_id, url, source_type, fail_count FROM video_sources WHERE provider_id IS NULL OR provider_id NOT IN (SELECT id FROM providers WHERE enabled=0 OR (slug='archive-org' AND health_status='needs_key')) ORDER BY COALESCE(last_checked_at, '') ASC LIMIT ?",
     )
     .all(limit);
   let checked = 0;
@@ -467,7 +468,7 @@ export async function importByImdbId(imdbId: string) {
 
 // Non-blocking background scheduler (runs only inside long-lived Node server).
 export function ensureKinoScheduler() {
-  if (global.__kinoSchedulerStarted || process.env.NEXT_PHASE === "phase-production-build") return;
+  if (catalogOnly || global.__kinoSchedulerStarted || process.env.NEXT_PHASE === "phase-production-build") return;
   global.__kinoSchedulerStarted = true;
   const tick = async () => {
     const db = getKinoDb();

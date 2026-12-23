@@ -44,6 +44,14 @@ function rewritePublicPage(request, destination) {
 export function proxy(request) {
   const hostname = getHostname(request);
   const pathname = request.nextUrl.pathname;
+  if (pathname.startsWith("/api/kino/")) {
+    const readOnly = process.env.KINO_CATALOG_ONLY === "1" || process.cwd() === "/bundle" ||
+      (Boolean(process.env.VERCEL) && !process.env.KINO_DB_PATH);
+    if (readOnly && pathname !== "/api/kino/catalog" && !pathname.startsWith("/api/kino/media/")) {
+      return NextResponse.json({error:"Այս գործողությունը պահանջում է գրելի տվյալների բազա։"}, {status:503});
+    }
+    return NextResponse.next();
+  }
 
   // 1. Redirect /it, /shop, and /ai from main portfolio hostnames to their respective subdomains
   if (portfolioHostnames.has(hostname)) {
@@ -170,6 +178,7 @@ export function proxy(request) {
 
 export const config = {
   matcher: [
+    "/api/kino/:path+",
     "/",
     "/it",
     "/it/:path*",

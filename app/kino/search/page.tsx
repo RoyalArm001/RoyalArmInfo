@@ -77,7 +77,7 @@ export default function SearchPage() {
       </div>
 
       {loading ? (
-        <div className="kn-empty">{lang === "en" ? "Searching…" : lang === "ru" ? "Поиск…" : "Որոնվում է…"}</div>
+        <div className="kn-skeleton">{lang === "en" ? "Searching…" : lang === "ru" ? "Поиск…" : "Որոնվում է…"}</div>
       ) : items.length ? (
         <div className="kn-grid">
           {items.map((it) => (
