@@ -129,7 +129,7 @@ async function fetchWikiFilms(query: string, lang: "hy" | "en", armenianCatalog 
     .filter(
       (p: any) =>
         p?.title &&
-        !/\d{4}-\d{4}|թթ\.|կատեգորիա|ցանկ|disambiguation/i.test(p.title) &&
+        !/\d{4}-\d{4}|թթ\.|կատեգորիա|ցանկ|disambiguation|^Հայֆիլմ$|^List of /i.test(p.title) &&
         (armenianCatalog || /ֆիլմ|film|movie|cinema|series/i.test((p.extract || "") + " " + p.title)),
     )
     .slice(0, 12)
@@ -145,15 +145,15 @@ async function fetchWikiFilms(query: string, lang: "hy" | "en", armenianCatalog 
 }
 
 async function fetchPopularFeed(): Promise<KinoItem[]> {
-  const seeds = ["dune", "interstellar", "oppenheimer", "inception", "gladiator"];
-  const [imLists, tvRows, wikiRows] = await Promise.all([
-    Promise.all(seeds.map((s) => fetchImdbSuggest(s).then((arr) => arr.slice(0, 2)))),
+  const seeds = ["dune", "interstellar", "oppenheimer", "inception", "gladiator", "spirited away", "coco", "parasite"];
+  const [imLists, tvRows] = await Promise.all([
+    Promise.all(seeds.map((s) => fetchImdbSuggest(s).then((arr) =>
+      arr.filter((film) => film.kind === "movie" && film.title.toLowerCase() === s).slice(0, 1)
+    ))),
     getJSON<any[]>(endpoint("tvmazePop"), { timeout: 3500 }).catch(() => []),
-    fetchWikiFilms("Interstellar", "en", false).catch(() => []),
   ]);
   const out: KinoItem[] = [];
   for (const grp of imLists) out.push(...grp);
-  for (const w of wikiRows.slice(0, 3)) out.push(w);
   if (Array.isArray(tvRows)) {
     for (const sh of tvRows.slice(0, 8)) {
       if (!sh?.name || ADULT_FILTER.test(sh.name)) continue;

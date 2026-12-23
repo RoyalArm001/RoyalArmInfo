@@ -1,308 +1,754 @@
 "use client";
-
-import { useEffect, useState } from "react";
-import { Clapperboard, Download, ExternalLink, Film, Globe, Languages, Search, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  Bookmark,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Clapperboard,
+  Download,
+  ExternalLink,
+  Globe2,
+  Languages,
+  Play,
+  Search,
+  Share2,
+  X,
+} from "lucide-react";
+import {
+  collection,
+  filmLink,
+  type Language,
+  type Film,
+} from "../../lib/kino/collection";
+import type { KinoTab } from "../../lib/kino/catalog";
 import AppLauncher from "../ai/app-launcher";
 import s from "./kino.module.css";
 
-type Lang = "hy" | "en";
-type Tab = "popular" | "armenian" | "movies" | "series" | "free";
-type KinoItem = {
-  video?: string;
-  id: string;
-  title: string;
-  year?: number | string;
-  kind: "movie" | "series";
-  genre?: string;
-  cast?: string;
-  summary: string;
-  poster?: string;
-  url: string;
-  freeWatch?: boolean;
-};
-
-const COPY = {
+type Section = KinoTab | "saved";
+type InstallEvent = Event & { prompt: () => Promise<void> };
+const storageKey = "kino-saved";
+const labels = {
   hy: {
-    subtitle: "Գտեք ֆիլմեր և սերիալներ հայերեն կամ անգլերեն։",
-    placeholder: "Որոնեք ֆիլմ կամ սերիալ (օր.՝ Interstellar, Գիքոր, Dune)…",
-    search: "Որոնել",
-    loading: "Գտնում ենք ֆիլմեր…",
-    empty: "Արդյունք չգտնվեց։ Փորձեք այլ անվանում։",
-    movie: "Ֆիլմ",
-    series: "Սերիալ",
-    free: "Անվճար",
-    open: "Բացել էջը",
-    translate: "Թարգմանել RoyalArm-ում",
-    install: "Տեղադրել PWA",
-    tabs: [
-      { id: "popular" as Tab, label: "Հանրաճանաչ" },
-      { id: "armenian" as Tab, label: "Հայկական ֆիլմեր" },
-      { id: "movies" as Tab, label: "Ֆիլմեր" },
-      { id: "series" as Tab, label: "Սերիալներ" },
-      { id: "free" as Tab, label: "Անվճար դիտում" },
-    ],
+    popular: "Գլխավոր",
+    movies: "Ֆիլմեր",
+    series: "Սերիալներ",
+    armenian: "Հայկական կինո",
+    free: "Անվճար դիտում",
+    saved: "Իմ ցանկը",
   },
   en: {
-    subtitle: "Find films and series in Armenian or English.",
-    placeholder: "Search movies or series (e.g. Interstellar, Inception, Gikor)…",
-    search: "Search",
-    loading: "Finding movies…",
-    empty: "No movies found. Try another title.",
-    movie: "Movie",
+    popular: "Home",
+    movies: "Movies",
     series: "Series",
-    free: "Watch Free",
-    open: "Open Page",
-    translate: "Translate in RoyalArm",
-    install: "Install PWA",
-    tabs: [
-      { id: "popular" as Tab, label: "Popular" },
-      { id: "armenian" as Tab, label: "Armenian Films" },
-      { id: "movies" as Tab, label: "Movies" },
-      { id: "series" as Tab, label: "Series" },
-      { id: "free" as Tab, label: "Watch Free" },
-    ],
+    armenian: "Armenian cinema",
+    free: "Watch free",
+    saved: "My list",
   },
 };
-
-export default function KinoApp({ siteName }: { siteName: string }) {
-  const [lang, setLang] = useState<Lang>("hy");
-  const [tab, setTab] = useState<Tab>("popular");
-  const [input, setInput] = useState("");
-  const [query, setQuery] = useState("");
-  const [remote, setItems] = useState<KinoItem[]>([]);
-  const shorts: KinoItem[] = [
-    ["WhWc3b3KhnY","Spring","Գարուն","2019"],
-    ["eRsGyueVLvQ","Sintel","Սինթել","2010"],
-    ["aqz-KE-bpKQ","Big Buck Bunny","Մեծ նապաստակը","2008"],
-    ["R6MlUcmOul8","Tears of Steel","Պողպատե արցունքներ","2012"],
-    ["Y-rmzh0PI3c","Cosmos Laundromat","Տիեզերական լվացքատուն","2015"],
-  ].filter(([,en,hy]) => (en+" "+hy).toLowerCase().includes(query.trim().toLowerCase()))
-    .map(([video,en,hy,year]) => ({
-      id: video, video, year, kind: "movie", freeWatch: true,
-      title: lang === "hy" ? hy : en, summary: en + " · Blender Studio",
-      poster: "https://i.ytimg.com/vi/"+video+"/hqdefault.jpg",
-      url: "https://www.youtube.com/watch?v="+video,
-    }));
-  const items = tab === "series" || tab === "armenian" ? remote : [...shorts, ...remote];
-  const [loading, setLoading] = useState(true);
-  const [selected, setSelected] = useState<KinoItem | null>(null);
-  const [installPrompt, setInstallPrompt] = useState<any>(null);
-
-  const t = COPY[lang];
-
+function useFeed(tab: Section, lang: Language, q: string, enabled: boolean) {
+  const [items, set] = useState<Film[]>([]);
+  const [status, report] = useState<"loading" | "done" | "error">("loading");
+  const [attempt, retry] = useState(0);
   useEffect(() => {
-    const onPrompt = (e: Event) => {
-      e.preventDefault();
-      setInstallPrompt(e);
-    };
-    window.addEventListener("beforeinstallprompt", onPrompt);
-    return () => window.removeEventListener("beforeinstallprompt", onPrompt);
-  }, []);
-
-  useEffect(() => {
-    const ctrl = new AbortController();
-    setItems([]);
-    setLoading(true);
-    fetch(`/api/kino?tab=${tab}&lang=${lang}&q=${encodeURIComponent(query)}`, { signal: ctrl.signal })
-      .then((r) => (r.ok ? r.json() : { items: [] }))
-      .then((d) => {
-        if (!ctrl.signal.aborted) {
-          setItems(d.items ?? []);
-          setLoading(false);
+    set([]);
+    if (!enabled) {
+      report("done");
+      return;
+    }
+    const request = new AbortController();
+    report("loading");
+    fetch("/api/kino?" + new URLSearchParams({ tab, lang, q }), {
+      signal: request.signal,
+    })
+      .then((r) => {
+        if (!r.ok) throw Error();
+        return r.json();
+      })
+      .then((data) => {
+        if (!request.signal.aborted) {
+          set(data.items);
+          report("done");
         }
       })
       .catch(() => {
-        if (!ctrl.signal.aborted) setLoading(false);
+        if (!request.signal.aborted) report("error");
       });
-    return () => ctrl.abort();
-  }, [tab, lang, query]);
+    return () => request.abort();
+  }, [tab, lang, q, enabled, attempt]);
+  return { items, status, retry: () => retry((n) => n + 1) };
+}
 
+function Poster({ film }: { film: Film }) {
+  const [broken, fail] = useState(false);
+  return film.poster && !broken ? (
+    <img src={film.poster} loading="lazy" alt="" onError={() => fail(true)} />
+  ) : (
+    <span className={s.missing}>
+      <Clapperboard />
+      {film.title}
+    </span>
+  );
+}
+function Shelf({
+  title,
+  films,
+  wide = false,
+  open,
+  save,
+  saved,
+  lang,
+  grid = false,
+}: {
+  title: string;
+  films: Film[];
+  wide?: boolean;
+  open: (film: Film) => void;
+  save: (film: Film) => void;
+  saved: Film[];
+  lang: Language;
+  grid?: boolean;
+}) {
+  const row = useRef<HTMLDivElement>(null);
+  const hy = lang === "hy";
+  if (!films.length) return null;
   return (
-    <main id="main-content" lang={lang} className={s.page}>
-      <header className={s.topbar}>
-        <div className={s.row}>
-          <a href="/" className={s.brand}>
-            {siteName.includes("Film") ? <Film size={24} style={{ color: "#fb7185" }} /> : <Clapperboard size={24} style={{ color: "#fb7185" }} />}
-            <span>
-              {siteName.includes("Film") ? (
-                <>
-                  RoyalArm <b>Film</b>
-                </>
-              ) : (
-                <>
-                  Kino<b>Arm</b>
-                </>
-              )}
-            </span>
-          </a>
-          <a href="https://ai.royalarm.uk/" className={s.pill}>
-            {lang === "hy" ? "Որոնում" : "Search"}
-          </a>
-          <a href="https://ai.royalarm.uk/translate" className={s.pill}>
-            {lang === "hy" ? "Թարգմանիչ" : "Translator"}
-          </a>
-          <a href="https://shop.royalarm.uk/" className={s.pill}>
-            {lang === "hy" ? "Ծրագրեր" : "Software"}
-          </a>
-          <a href="https://www.royalarm.uk/" className={s.pill}>
-            {lang === "hy" ? "Հեղինակ" : "Author"}
-          </a>
-        </div>
+    <section className={s.section}>
+      <div className={s.heading}>
+        <h2>{title}</h2>
+        {!grid && (
+          <div className={s.arrows}>
+            {[-1, 1].map((dir) => (
+              <button
+                key={dir}
+                aria-label={
+                  (dir < 0
+                    ? hy
+                      ? "Նախորդ"
+                      : "Previous"
+                    : hy
+                      ? "Հաջորդ"
+                      : "Next") +
+                  " · " +
+                  title
+                }
+                onClick={() =>
+                  row.current?.scrollBy({
+                    left: dir * row.current.clientWidth * 0.82,
+                  })
+                }
+              >
+                {dir < 0 ? <ChevronLeft /> : <ChevronRight />}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <div
+        ref={row}
+        className={[s.row, wide ? s.wide : "", grid ? s.grid : ""].join(" ")}
+      >
+        {films.map((f) => {
+          const marked = saved.some((m) => m.id === f.id);
+          return (
+            <article className={s.card} key={f.id}>
+              <button className={s.tile} onClick={() => open(f)}>
+                <span className={s.poster}>
+                  <Poster film={f} />
+                  {f.video && (
+                    <>
+                      <span className={s.play}>
+                        <Play size={14} fill="currentColor" />
+                      </span>
+                      <span className={s.duration}>
+                        {f.minutes} {hy ? "ր" : "min"}
+                      </span>
+                    </>
+                  )}
+                </span>
+                <strong>{f.title}</strong>
+                <small>
+                  {[
+                    f.year,
+                    f.genre ||
+                      (f.kind === "movie"
+                        ? hy
+                          ? "Ֆիլմ"
+                          : "Movie"
+                        : hy
+                          ? "Սերիալ"
+                          : "Series"),
+                  ]
+                    .filter(Boolean)
+                    .join("  ·  ")}
+                </small>
+              </button>
+              <button
+                className={s.mark}
+                onClick={() => save(f)}
+                aria-pressed={marked}
+                aria-label={labels[lang].saved + " · " + f.title}
+              >
+                <Bookmark size={17} fill={marked ? "currentColor" : "none"} />
+              </button>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
 
-        <div className={s.row}>
-          {installPrompt && (
-            <button
-              type="button"
-              className={s.pill}
-              onClick={async () => {
-                await installPrompt.prompt();
-                setInstallPrompt(null);
-              }}
-            >
-              <Download size={14} /> {t.install}
-            </button>
-          )}
-          <button
-            type="button"
-            className={s.pill}
-            onClick={() => setLang((l) => (l === "hy" ? "en" : "hy"))}
-            aria-label="Language"
+export default function KinoApp({
+  siteName,
+  initialLang,
+  initialId,
+}: {
+  siteName: string;
+  initialLang: Language;
+  initialId?: string;
+}) {
+  const [lang, setLang] = useState(initialLang);
+  const hy = lang === "hy",
+    t = labels[lang];
+  const films = collection(lang);
+  const [slide, setSlide] = useState(0);
+  const [tab, setTab] = useState<Section>("popular");
+  const [input, type] = useState(""),
+    [query, search] = useState("");
+  const [saved, setSaved] = useState<Film[]>([]);
+  const [recent, setRecent] = useState<Film[]>([]);
+  const [installed, setInstalled] = useState(false);
+  const [notice, tell] = useState("");
+  const [selected, select] = useState<Film | undefined>(
+    films.find((f) => f.id === initialId),
+  );
+  const [install, setInstall] = useState<InstallEvent | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const home = tab === "popular" && !query;
+  const feed = useFeed(tab, lang, query, tab !== "saved");
+  const local = useFeed("armenian", lang, "", home);
+  const feature = films[slide];
+  const featured = films.slice(0, 4);
+  const marked = saved.some((f) => f.id === feature.id);
+  const other = collection(hy ? "en" : "hy");
+  const shortList = films.filter((f, i) =>
+    [f.title, other[i].title, f.genre]
+      .join(" ")
+      .toLowerCase()
+      .includes(query.toLowerCase()),
+  );
+  const library = saved
+    .map((f) => films.find((m) => m.id === f.id) || f)
+    .filter((f) => f.title.toLowerCase().includes(query.toLowerCase()));
+  const visible = tab === "saved" ? library : feed.items;
+  const shorts =
+    tab === "popular" || tab === "free" || tab === "movies" ? shortList : [];
+  useEffect(() => {
+    try {
+      function read(key: string): Film[] {
+        const list = JSON.parse(localStorage.getItem(key) || "[]");
+        return Array.isArray(list)
+          ? list
+              .filter(
+                (f) =>
+                  f?.id &&
+                  typeof f.title === "string" &&
+                  /^https:\/\//.test(f.url),
+              )
+              .map(
+                (f) => films.find((m) => m.video && m.video === f.video) || f,
+              )
+          : [];
+      }
+      setSaved(read(storageKey));
+      setRecent(read("kino-recent"));
+    } catch {}
+    const params = new URLSearchParams(location.search);
+    const section = params.get("tab");
+    if (section && Object.hasOwn(labels.hy, section))
+      setTab(section as Section);
+    const term = params.get("q")?.slice(0, 120) || "";
+    type(term);
+    search(term);
+    setInstalled(window.matchMedia("(display-mode: standalone)").matches);
+    const finish = () => {
+      setInstall(null);
+      setInstalled(true);
+    };
+    window.addEventListener("appinstalled", finish);
+    const prompt = (e: Event) => {
+      e.preventDefault();
+      setInstall(e as InstallEvent);
+    };
+    window.addEventListener("beforeinstallprompt", prompt);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", prompt);
+      window.removeEventListener("appinstalled", finish);
+    };
+  }, []);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => tell(""), 2600);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  useEffect(() => {
+    const el = dialog.current;
+    if (!selected || !el) return;
+    el.showModal();
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      el.close();
+      document.body.style.overflow = overflow;
+    };
+  }, [selected]);
+  function sync(section: Section, term: string, next = lang) {
+    const params = new URLSearchParams();
+    if (next === "en") params.set("lang", next);
+    if (section !== "popular") params.set("tab", section);
+    if (term) params.set("q", term);
+    window.history.replaceState(
+      null,
+      "",
+      location.pathname + (params.size ? "?" + params : ""),
+    );
+  }
+  function change(section: Section) {
+    sync(section, "");
+    setTab(section);
+    type("");
+    search("");
+    window.scrollTo(0, 0);
+  }
+  function language() {
+    const next = hy ? "en" : "hy";
+    setLang(next);
+    sync(tab, query, next);
+  }
+  function save(f: Film) {
+    const next = saved.some((m) => m.id === f.id)
+      ? saved.filter((m) => m.id !== f.id)
+      : [f, ...saved];
+    setSaved(next);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(next));
+    } catch {
+      tell(
+        hy
+          ? "Ցանկը հասանելի է միայն այս էջում"
+          : "List available only until you leave",
+      );
+    }
+  }
+  async function share(f: Film) {
+    const url = f.video
+      ? location.origin + location.pathname + filmLink(lang, f.id)
+      : f.url;
+    try {
+      if (navigator.share) await navigator.share({ title: f.title, url });
+      else {
+        await navigator.clipboard.writeText(url);
+        tell(hy ? "Հղումը պատճենվեց" : "Link copied");
+      }
+    } catch (error) {
+      if ((error as Error).name !== "AbortError")
+        window.prompt(hy ? "Պատճենեք հղումը" : "Copy link", url);
+    }
+  }
+  function close() {
+    select(undefined);
+    if (initialId) sync(tab, query);
+  }
+  function open(f: Film) {
+    select(f);
+    const next = [f, ...recent.filter((m) => m.id !== f.id)].slice(0, 8);
+    setRecent(next);
+    try {
+      localStorage.setItem("kino-recent", JSON.stringify(next));
+    } catch {}
+  }
+  const props = { lang, saved, open, save };
+  const shareButton = (f: Film) => (
+    <button
+      className={s.round}
+      onClick={() => share(f)}
+      aria-label={hy ? "Կիսվել" : "Share"}
+    >
+      <Share2 size={18} />
+    </button>
+  );
+  const toast = notice && (
+    <span role="status" className={s.toast}>
+      {notice}
+    </span>
+  );
+  return (
+    <main className={s.page} id="main-content" lang={lang}>
+      <header className={s.header}>
+        <button
+          className={s.brand}
+          onClick={() => change("popular")}
+          aria-label={siteName}
+        >
+          <svg
+            viewBox="0 0 36 36"
+            width="35"
+            height="35"
+            fill="currentColor"
+            aria-hidden="true"
           >
-            <Globe size={14} /> {lang === "hy" ? "Հայ → EN" : "EN → Հայ"}
+            <path d="M3 5a3 3 0 0 1 4.5-2.6L32 16a2.3 2.3 0 0 1 0 4L7.5 33.6A3 3 0 0 1 3 31V22l7-4-7-4Z" />
+            <path d="M14 12v12l10-6Z" fill="#0b0c10" />
+          </svg>
+          {siteName === "KinoArm" ? (
+            <>
+              Kino<b>Arm</b>
+            </>
+          ) : (
+            <>
+              RoyalArm<b>Film</b>
+            </>
+          )}
+        </button>
+        <nav>
+          {(["popular", "movies", "series", "armenian", "free"] as const).map(
+            (id) => (
+              <button
+                key={id}
+                aria-pressed={tab === id}
+                onClick={() => change(id)}
+              >
+                {t[id]}
+              </button>
+            ),
+          )}
+        </nav>
+        <div className={s.tools}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              search(input.trim());
+              sync(tab, input.trim());
+              window.scrollTo(0, 0);
+            }}
+          >
+            <button aria-label={hy ? "Որոնել" : "Search"}>
+              <Search size={18} />
+            </button>
+            <input
+              aria-label={hy ? "Ֆիլմի անվանում" : "Title"}
+              spellCheck={false}
+              placeholder={hy ? "Որոնել…" : "Search…"}
+              maxLength={120}
+              value={input}
+              onChange={(e) => {
+                type(e.target.value);
+                if (!e.target.value) {
+                  search("");
+                  sync(tab, "");
+                }
+              }}
+            />
+            {input && (
+              <button
+                type="button"
+                aria-label={hy ? "Մաքրել" : "Clear"}
+                onClick={() => {
+                  type("");
+                  search("");
+                  sync(tab, "");
+                }}
+              >
+                <X size={16} />
+              </button>
+            )}
+          </form>
+          <button
+            className={s.library}
+            aria-pressed={tab === "saved"}
+            title={t.saved}
+            aria-label={t.saved}
+            onClick={() => change("saved")}
+          >
+            <Bookmark size={21} />
+            {saved.length > 0 && <sup>{saved.length}</sup>}
           </button>
-          <AppLauncher buttonClass={s.pill} />
+          <button
+            className={s.lang}
+            onClick={language}
+            aria-label={hy ? "English" : "Հայերեն"}
+          >
+            <Globe2 size={17} />
+            {hy ? "EN" : "ՀՅ"}
+          </button>
+          <AppLauncher buttonClass={s.launcher} {...{ lang, iconOnly: true }} />
         </div>
       </header>
-
-      <section className={s.hero}>
-        <div>
-          <h1>{siteName}</h1>
-          <p>{t.subtitle}</p>
+      {home ? (
+        <section className={s.hero}>
+          <img
+            key={feature.id}
+            className={s.scene}
+            src={feature.poster}
+            alt=""
+            fetchPriority="high"
+          />
+          <div className={s.intro} key={slide}>
+            <div className={s.kicker}>
+              {hy ? "Խմբագրի ընտրությունը" : "Editor's pick"}
+            </div>
+            <h1 data-long={feature.title.length > 10}>{feature.title}</h1>
+            <div className={s.meta}>
+              {feature.year}
+              <i />
+              {feature.genre}
+              <i />
+              {feature.minutes} {hy ? "րոպե" : "min"}
+              <span>HD</span>
+            </div>
+            <p>{feature.summary}</p>
+            <div className={s.actions}>
+              <button className={s.primary} onClick={() => open(feature)}>
+                <Play fill="currentColor" size={18} />
+                {hy ? "Դիտել հիմա" : "Watch now"}
+              </button>
+              <button
+                className={s.secondary}
+                aria-pressed={marked}
+                onClick={() => save(feature)}
+              >
+                {marked ? <Check size={19} /> : <Bookmark size={18} />}{" "}
+                {t.saved}
+              </button>
+              {shareButton(feature)}
+            </div>
+          </div>
+          <div className={s.picker}>
+            {featured.map((f, i) => (
+              <button
+                key={f.id}
+                aria-label={f.title}
+                aria-pressed={i === slide}
+                onClick={() => setSlide(i)}
+              >
+                <img src={f.poster} alt="" />
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : (
+        <div className={s.category}>
+          <button onClick={() => change("popular")}>
+            <ArrowLeft size={16} /> {t.popular}
+          </button>
+          <h1>{query ? "«" + query + "»" : t[tab]}</h1>
+          {tab === "saved" && (
+            <p>{hy ? "Պահված է այս դիտարկիչում" : "Saved in this browser"}</p>
+          )}
         </div>
-
-        <form
-          className={s.searchBar}
-          onSubmit={(e) => {
-            e.preventDefault();
-            setQuery(input.trim());
+      )}
+      <div className={s.content}>
+        {home ? (
+          <>
+            <Shelf
+              {...props}
+              wide
+              title={hy ? "Դիտեք անվճար" : "Watch for free"}
+              films={films.filter((f) => f.id !== feature.id)}
+            />
+            <Shelf
+              {...props}
+              title={t.movies}
+              films={visible.filter((f) => f.kind === "movie")}
+            />
+            <Shelf {...props} title={t.armenian} films={local.items} />
+            <Shelf
+              {...props}
+              title={t.series}
+              films={visible.filter((f) => f.kind === "series")}
+            />
+            <Shelf
+              {...props}
+              title={hy ? "Վերջերս բացված" : "Recently opened"}
+              films={recent.map((f) => films.find((m) => m.id === f.id) || f)}
+            />
+          </>
+        ) : (
+          <>
+            <Shelf
+              {...props}
+              grid
+              wide
+              title={hy ? "Դիտել այստեղ" : "Watch here"}
+              films={shorts}
+            />
+            <Shelf
+              {...props}
+              grid
+              title={
+                tab === "saved"
+                  ? hy
+                    ? "Պահված ֆիլմեր"
+                    : "Saved titles"
+                  : hy
+                    ? "Կատալոգ"
+                    : "Catalogue"
+              }
+              films={visible}
+            />
+          </>
+        )}
+        {tab !== "saved" && feed.status === "loading" ? (
+          <div role="status" className={s.loading}>
+            {hy ? "Բեռնում ենք ֆիլմերը…" : "Loading titles…"}
+          </div>
+        ) : feed.status === "error" && tab !== "saved" ? (
+          <button className={s.secondary} onClick={feed.retry}>
+            {hy ? "Կրկին փորձել" : "Retry"}
+          </button>
+        ) : (
+          !visible.length &&
+          !shorts.length && (
+            <div role="status" className={s.empty}>
+              <Clapperboard size={38} />
+              {tab === "saved" && !query
+                ? hy
+                  ? "Սեղմեք էջանիշը՝ ֆիլմն այստեղ պահելու համար։"
+                  : "Bookmark a film to find it here."
+                : hy
+                  ? "Արդյունք չկա։ Փորձեք այլ անվանում։"
+                  : "No matches. Try another title."}
+            </div>
+          )
+        )}
+      </div>
+      {selected && (
+        <dialog
+          ref={dialog}
+          className={s.dialog}
+          aria-label={selected.title}
+          onCancel={close}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) close();
           }}
         >
-          <Search size={19} style={{ color: "#9bb0c9", flexShrink: 0 }} />
-          <input
-            className={s.searchInput}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder={t.placeholder}
-            aria-label={t.search}
-          />
-          {input && (
-            <button
-              type="button"
-              className={s.pill}
-              onClick={() => {
-                setInput("");
-                setQuery("");
-              }}
-              aria-label="Clear"
-            >
-              <X size={15} />
-            </button>
-          )}
-          <button className={s.goBtn} type="submit">
-            {t.search}
-          </button>
-        </form>
-
-        <div className={s.tabs}>
-          {t.tabs.map((tb) => (
-            <button
-              key={tb.id}
-              type="button"
-              className={s.tab}
-              aria-pressed={tab === tb.id}
-              onClick={() => setTab(tb.id)}
-            >
-              {tb.label}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <div className={s.status} role="status">
-        {loading ? t.loading : items.length === 0 ? t.empty : `${items.length} ${lang === "hy" ? "ֆիլմ / սերիալ" : "titles"}`}
-      </div>
-
-      <section className={s.grid}>
-        {items.map((item) => (
-          <button key={item.id} type="button" className={s.card} onClick={() => setSelected(item)}>
-            <div className={s.posterWrap}>
-              {item.poster ? (
-                <img src={item.poster} alt={item.title} loading="lazy" />
-              ) : (
-                <Clapperboard size={44} style={{ color: "#475569" }} />
-              )}
-              <span className={s.badge}>{item.kind === "movie" ? t.movie : t.series}</span>
-              {item.freeWatch && <span className={`${s.badge} ${s.freeBadge}`}>{t.free}</span>}
+          <div>
+            <div className={s.dialogTop}>
+              <strong>{siteName}</strong>
+              <button aria-label={hy ? "Փակել" : "Close"} onClick={close}>
+                <X />
+              </button>
             </div>
-            <div className={s.cardBody}>
-              <h2 className={s.cardTitle}>{item.title}</h2>
-              <div className={s.cardMeta}>
-                {[item.year, item.genre, item.cast].filter(Boolean).join(" · ")}
-              </div>
-              {item.summary && <p className={s.cardSum}>{item.summary}</p>}
-            </div>
-          </button>
-        ))}
-      </section>
-
-      {selected && (
-        <div className={s.modalBg} onClick={() => setSelected(null)}>
-          <div className={s.modal} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-            {selected.poster ? (
-              <img src={selected.poster} alt={selected.title} className={s.modalPoster} />
-            ) : (
-              <div className={s.modalPoster} style={{ display: "grid", placeItems: "center" }}>
-                <Clapperboard size={48} />
-              </div>
+            {selected.video && (
+              <iframe
+                allowFullScreen
+                allow="autoplay; fullscreen; picture-in-picture"
+                src={
+                  "https://www.youtube-nocookie.com/embed/" +
+                  selected.video +
+                  "?autoplay=1"
+                }
+                title={selected.title}
+              />
             )}
-            <div className={s.modalBody}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start", gap: "10px" }}>
-                <h2 style={{ margin: 0, fontSize: "22px" }}>{selected.title}</h2>
-                <button type="button" className={s.pill} onClick={() => setSelected(null)} aria-label="Close">
-                  <X size={16} />
-                </button>
-              </div>
-              <div className={s.cardMeta}>
-                {[selected.kind === "movie" ? t.movie : t.series, selected.year, selected.genre, selected.cast]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </div>
-              <p style={{ margin: "6px 0", fontSize: "14px", color: "#dbe6f5" }}>
-                {selected.video && <iframe title={selected.title} allowFullScreen style={{width:"100%", aspectRatio:"16/9", border:0}} src={"https://www.youtube-nocookie.com/embed/"+selected.video} />}
-                {selected.summary || (lang === "hy" ? "Մանրամասները հասանելի են աղբյուրի էջում։" : "Details available on the source page.")}
-              </p>
-              <div className={s.row} style={{ marginTop: "8px" }}>
-                <a href={selected.url} target="_blank" rel="noopener noreferrer" className={s.goBtn} style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                  {t.open} <ExternalLink size={14} />
-                </a>
-                {selected.summary && (
+            <div className={s.details}>
+              {!selected.video && selected.poster && (
+                <img src={selected.poster} alt="" />
+              )}
+              <div>
+                <h2>{selected.title}</h2>
+                <small>
+                  {[selected.year, selected.genre, selected.cast]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </small>
+                <p>{selected.summary}</p>
+                <div className={s.actions}>
                   <a
-                    href={`https://ai.royalarm.uk/translate?q=${encodeURIComponent(selected.summary)}&tl=${lang === "hy" ? "en" : "hy"}`}
+                    className={s.primary}
+                    href={selected.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={s.pill}
                   >
-                    <Languages size={14} /> {t.translate}
+                    {selected.video ? "YouTube" : hy ? "Աղբյուր" : "Source"}
+                    <ExternalLink size={16} />
+                  </a>
+                  <button
+                    aria-label={t.saved}
+                    className={s.round}
+                    aria-pressed={saved.some((f) => f.id === selected.id)}
+                    onClick={() => save(selected)}
+                  >
+                    <Bookmark size={18} />
+                  </button>
+                  {shareButton(selected)}
+                  {selected.summary && (
+                    <a
+                      className={s.round}
+                      aria-label={hy ? "Թարգմանել" : "Translate"}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      href={
+                        "https://ai.royalarm.uk/translate?tl=" +
+                        (hy ? "en" : "hy") +
+                        "&q=" +
+                        encodeURIComponent(selected.summary)
+                      }
+                    >
+                      <Languages size={18} />
+                    </a>
+                  )}
+                </div>
+                {selected.video && (
+                  <a
+                    className={s.credit}
+                    href={
+                      "https://studio.blender.org/films/" + selected.id + "/"
+                    }
+                  >
+                    © Blender Foundation · Blender Studio ↗
                   </a>
                 )}
               </div>
             </div>
+            {toast}
           </div>
-        </div>
+        </dialog>
       )}
-
-      <footer className={s.footer}>
-        {siteName} · kinoarm.royalarm.uk &amp; film.royalarm.uk · RoyalArm Network
+      {!selected && toast}
+      <footer>
+        <a href="https://royalarm.uk/">RoyalArm</a>
+        <a href="https://ai.royalarm.uk/">{hy ? "Որոնում" : "Search"}</a>
+        <a href="https://ai.royalarm.uk/translate">
+          {hy ? "Թարգմանիչ" : "Translate"}
+        </a>
+        <a href="https://shop.royalarm.uk/">{hy ? "Ծրագրեր" : "Software"}</a>
+        {!installed && (
+          <button
+            onClick={() => {
+              if (install) {
+                install.prompt();
+                setInstall(null);
+              } else
+                tell(
+                  hy
+                    ? "Դիտարկիչի մենյուից ընտրեք «Ավելացնել հիմնական էկրանին»"
+                    : "Select Add to Home Screen in your browser menu",
+                );
+            }}
+          >
+            <Download size={16} />
+            {hy ? "Տեղադրել" : "Install"}
+          </button>
+        )}
+        <span>
+          <a href="https://studio.blender.org/films/">© Blender Foundation</a> ·{" "}
+          <a href="https://creativecommons.org/licenses/by/4.0/">CC BY</a> ·{" "}
+          <a href="https://www.tvmaze.com/">TVmaze</a> ·{" "}
+          <a href="https://hy.wikipedia.org/">Wikipedia</a>
+        </span>
       </footer>
     </main>
   );
