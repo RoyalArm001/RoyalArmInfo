@@ -28,6 +28,12 @@ export async function generateMetadata({ params }) {
   return {
     title: pageTitle,
     description: pageDescription,
+    applicationName: "Software Catalog",
+    appleWebApp: {
+      capable: true,
+      title: "Software Catalog",
+      statusBarStyle: "black-translucent",
+    },
     keywords: product.seoKeywords || [product.title, product.developer, "software", "installation"],
     alternates: {
       canonical: `https://shop.royalarm.uk/${product.slug}`,

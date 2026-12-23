@@ -62,7 +62,7 @@ self.addEventListener("fetch", (event) => {
 
 self.addEventListener("push", (event) => {
   let data = {
-    title: "RoyalArm IT",
+    title: "IT Support",
     body: "You have a new update.",
     url: "https://it.royalarm.uk/",
   };
@@ -72,7 +72,7 @@ self.addEventListener("push", (event) => {
   } catch (_) {}
 
   event.waitUntil(
-    self.registration.showNotification(data.title || "RoyalArm IT", {
+    self.registration.showNotification(data.title || "IT Support", {
       body: data.body || "You have a new update.",
       icon: "/assets/royalarm-logo-192.png",
       data: { url: data.url || "https://it.royalarm.uk/" },
@@ -87,7 +87,7 @@ self.addEventListener("message", (event) => {
   }
   if (data.type === "SHOW_NOTIFICATION") {
     event.waitUntil(
-      self.registration.showNotification(data.title || "HayLingo — RoyalArm", {
+      self.registration.showNotification(data.title || "HayLingo", {
         body: data.body || "Այսօր ունես նոր առաջադրանք։",
         icon: "/assets/armeng/icon-192.svg",
         badge: "/assets/armeng/icon-192.svg",

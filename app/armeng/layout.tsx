@@ -24,9 +24,9 @@ export const metadata: Metadata = {
   description:
     "Սովորեք անգլերեն հայերեն բացատրություններով ու տառադարձմամբ։ Դասեր, բառապաշար, ինտերակտիվ վարժություններ, մասնագիտական անգլերեն, ձայնային պարապմունք և ուսումնական օգնական։",
   applicationName: "HayLingo",
-  authors: [{ name: "RoyalArm", url: "https://www.royalarm.uk" }],
-  creator: "RoyalArm",
-  publisher: "RoyalArm",
+  authors: [{ name: "HayLingo", url: SITE_URL }],
+  creator: "HayLingo",
+  publisher: "HayLingo",
   category: "education",
   keywords: [
     "անգլերենի ուսուցում",
