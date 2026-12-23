@@ -1,47 +1,10 @@
-import { redirect } from "next/navigation";
-import { Chat } from "../../royalarm-ai/components/chat";
-import { getDefaultModelId, getModelSummaries } from "../../royalarm-ai/lib/models";
-import { getActivePlan } from "../../royalarm-ai/lib/plans";
-import { canUseTemplate, getTemplateSummary } from "../../royalarm-ai/lib/templates";
-
+import Search from "./search";
 export const metadata = {
-  title: "RoyalArm AI — Սիփանի Ինժեներական Աշխատասեղան",
-  description: "Private local-first engineering AI workspace by Sipan Danielyan (RoyalArm).",
+  title: { absolute: "RoyalArm Search | Որոնում" },
+  description: "Որոնեք ընտրված պաշտոնական և գիտական աղբյուրներում։",
   robots: { index: false, follow: false },
 };
-
-export const viewport = {
-  width: "device-width",
-  initialScale: 1,
-  themeColor: "#060a10",
-};
-
-export default async function AiPage({
-  searchParams,
-}: {
-  searchParams?: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const query = searchParams ? await searchParams : {};
-  const templateSlug = typeof query.template === "string" ? query.template : undefined;
-  const modelParam = typeof query.model === "string" ? query.model : undefined;
-  const template = templateSlug ? getTemplateSummary(templateSlug) : undefined;
-
-  if (templateSlug && (!template || !canUseTemplate(template))) {
-    redirect(template ? `/ai/templates/${encodeURIComponent(template.slug)}` : "/ai/templates");
-  }
-
-  const models = getModelSummaries();
-  const initialModelId =
-    modelParam && models.some((m) => m.id === modelParam && m.selectable) ? modelParam : undefined;
-
-  return (
-    <Chat
-      initialAuthenticated={true}
-      models={models}
-      defaultModelId={getDefaultModelId()}
-      activePlan={getActivePlan()}
-      initialTemplate={template}
-      initialModelId={initialModelId}
-    />
-  );
+export const viewport = { themeColor: "#f7f8f4" };
+export default function Page() {
+  return <Search />;
 }

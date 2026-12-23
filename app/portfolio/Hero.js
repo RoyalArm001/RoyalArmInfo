@@ -15,7 +15,7 @@ const BRIEF_COPY = {
       { tag: "02 // ROLE", text: "IT Infrastructure Specialist at Mota-Engil Armenia" },
       { tag: "03 // NETWORKS", text: "Enterprise Routing, VLAN, VPN, Firewall & Fiber Systems" },
       { tag: "04 // SERVERS", text: "Proxmox VE, TrueNAS, Nextcloud, Linux/Windows & Zabbix" },
-      { tag: "05 // SECURITY", text: "Hikvision CCTV Architecture & RoyalArm AI / IT Platforms" },
+      { tag: "05 // SECURITY", text: "Hikvision CCTV Architecture & RoyalArm Search / IT Platforms" },
     ],
   },
   hy: {
@@ -28,7 +28,7 @@ const BRIEF_COPY = {
       { tag: "02 // ՊԱՇՏՈՆ", text: "Mota-Engil Armenia-ի ՏՏ ենթակառուցվածքների մասնագետ" },
       { tag: "03 // ՑԱՆՑԵՐ", text: "Կորպորատիվ ցանցեր, VLAN, VPN, Firewall և օպտիկական գծեր" },
       { tag: "04 // ՍԵՐՎԵՐՆԵՐ", text: "Proxmox VE, TrueNAS, Nextcloud, Linux/Windows և Zabbix" },
-      { tag: "05 // ԱՆՎՏԱՆԳՈՒԹՅՈՒՆ", text: "Hikvision տեսահսկում և RoyalArm AI / IT հարթակներ" },
+      { tag: "05 // ԱՆՎՏԱՆԳՈՒԹՅՈՒՆ", text: "Hikvision տեսահսկում և RoyalArm Search / IT հարթակներ" },
     ],
   },
   ru: {
@@ -41,7 +41,7 @@ const BRIEF_COPY = {
       { tag: "02 // ДОЛЖНОСТЬ", text: "Специалист ИТ-инфраструктуры в Mota-Engil Armenia" },
       { tag: "03 // СЕТИ", text: "Корпоративные сети, VLAN, VPN, межсетевые экраны и оптика" },
       { tag: "04 // СЕРВЕРЫ", text: "Proxmox VE, TrueNAS, Nextcloud, Linux/Windows и Zabbix" },
-      { tag: "05 // БЕЗОПАСНОСТЬ", text: "Системы Hikvision CCTV и платформы RoyalArm AI / IT" },
+      { tag: "05 // БЕЗОПАСНОСТЬ", text: "Системы Hikvision CCTV и платформы RoyalArm Search / IT" },
     ],
   },
 };
@@ -140,7 +140,7 @@ export default function Hero() {
             View My Work <span aria-hidden="true">↗</span>
           </a>
           <a href="#resume">View CV</a>
-          <a href="https://ai.royalarm.uk/">RoyalArm AI</a>
+          <a href="https://ai.royalarm.uk/">RoyalArm Search</a>
         </div>
       </div>
 

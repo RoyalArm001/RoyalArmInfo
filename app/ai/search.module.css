@@ -1,0 +1,181 @@
+.page {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(ellipse at top left, #d7f2e8, transparent 48%),
+    radial-gradient(ellipse at bottom right, #ffe9cb, transparent 46%), #f7f8f4;
+  color: #193536;
+  font:
+    16px/1.6 "Manrope",
+    "Segoe UI",
+    sans-serif;
+  --accent: #076857;
+}
+.page header,
+.page header span,
+.page form,
+.page button,
+.chips {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.page header {
+  justify-content: space-between;
+  padding: 26px 5%;
+  font-size: 14px;
+}
+.page a,
+.page button {
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 600;
+}
+.page button {
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.page a:hover {
+  text-decoration: underline;
+}
+.page section {
+  width: min(720px, 92%);
+  margin: 24px auto;
+  position: relative;
+}
+.page .home {
+  margin: auto;
+  text-align: center;
+  padding: 55px 0 15vh;
+}
+.page .brand {
+  font:
+    bold clamp(26px, 7vw, 58px) Manrope,
+    sans-serif;
+  letter-spacing: -0.055em;
+  color: #163337;
+  margin: 0 auto 32px;
+  gap: 0.22em;
+}
+.brand b {
+  color: var(--accent);
+}
+.brand svg {
+  width: 1em;
+  height: 1em;
+  color: #dc6a32;
+}
+.results .brand {
+  font-size: 27px;
+  margin: 0 0 18px;
+}
+.page form {
+  background: white;
+  border: 1px solid #cedcd5;
+  border-radius: 36px;
+  padding: 9px 10px 9px 22px;
+  box-shadow: 0 10px 32px #173d3412;
+  position: relative;
+  color: #638580;
+}
+.page form:focus-within {
+  border-color: #248976;
+  box-shadow: 0 0 0 4px #24897617;
+}
+.page input {
+  min-width: 0;
+  flex: 1;
+  background: white;
+  color: #193536;
+  border: 0;
+  outline: none;
+  font: inherit;
+  font-size: 17px;
+  padding: 0;
+}
+.page .go {
+  background: var(--accent);
+  color: white;
+  border-radius: 50%;
+  padding: 10px;
+}
+.menu {
+  position: absolute;
+  top: 110%;
+  left: 0;
+  width: 100%;
+  background: white;
+  padding: 10px;
+  box-shadow: 0 12px 38px #16333722;
+  border-radius: 22px;
+  z-index: 5;
+}
+.menu button {
+  padding: 11px;
+  width: 100%;
+  border-radius: 12px;
+  text-align: left;
+}
+.menu button:hover,
+.menu .selected {
+  background: #e4f4ef;
+}
+.chips {
+  flex-wrap: wrap;
+  margin: 25px 0;
+}
+.home .chips {
+  justify-content: center;
+}
+.chips button {
+  padding: 8px 15px;
+  border-radius: 24px;
+  border: 1px solid #c5d9d0;
+  font-size: 14px;
+}
+.chips button:hover,
+.chips button[aria-pressed="true"] {
+  background: var(--accent);
+  color: white;
+}
+.page p,
+.page footer,
+.page small {
+  font-size: 13px;
+  color: #516965;
+}
+.page footer {
+  margin-top: auto;
+  padding: 24px;
+  text-align: center;
+}
+.page article {
+  padding: 20px 0;
+  border-bottom: 1px solid #ccdbd5;
+  overflow-wrap: anywhere;
+  color: #425758;
+}
+.page article a {
+  display: block;
+  font-size: 20px;
+  margin: 4px 0;
+}
+@media (max-width: 540px) {
+  .page header,
+  .chips button {
+    font-size: 12px;
+  }
+  .page form {
+    padding-left: 14px;
+    gap: 6px;
+  }
+  .chips {
+    gap: 6px;
+  }
+  .page input {
+    font-size: 16px;
+  }
+}
