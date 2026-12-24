@@ -1,8 +1,8 @@
-import Profile from "../portfolio/OfficialProfile";
-import { profileMetadata } from "../portfolio/seo";
+import RestoredHome from "../portfolio/RestoredHome";
+import { portfolioMetadata } from "../portfolio/portfolio-seo";
 
-export const metadata = profileMetadata("hy");
+export const metadata = portfolioMetadata("hy");
 
-export default function HomePage() {
-  return <Profile lang="hy" />;
+export default function HyHomePage() {
+  return <RestoredHome lang="hy" />;
 }
