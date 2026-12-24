@@ -1,4 +1,4 @@
-const CACHE = "royalarm-pwa-v2";
+const CACHE = "royalarm-pwa-v3";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

@@ -1,5 +1,59 @@
 import { NextResponse } from "next/server";
 import { robotsText } from "./lib/crawl";
+import openFilms from "./lib/kino/open-films.json";
+
+const KINO_STATIC_KEYS = new Set(openFilms.map((f) => `${f.media_type}:${f.slug}`));
+
+function isKinoReadOnly() {
+  return (
+    process.env.KINO_CATALOG_ONLY === "1" ||
+    process.cwd() === "/bundle" ||
+    (Boolean(process.env.VERCEL) && !process.env.KINO_DB_PATH)
+  );
+}
+
+function createKinoNotFoundResponse(isFilm) {
+  const lang = isFilm ? "en" : "hy";
+  const title = isFilm ? "Page not found (404)" : "Էջը չի գտնվել (404)";
+  const message = isFilm
+    ? "This movie or series was not found or is not available."
+    : "Այս ֆիլմը կամ սերիալը հեռացված է կամ հասցեն սխալ է։";
+  const cta = isFilm ? "Back to Home" : "Վերադառնալ գլխավոր էջ";
+  const html = `<!doctype html>
+<html lang="${lang}">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>${title} | KinoArm</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #09090d; color: #f5f5f7; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; padding: 24px; box-sizing: border-box; }
+  main { max-width: 460px; width: 100%; background: #14141b; border: 1px solid rgba(255,255,255,.1); border-radius: 20px; padding: 36px 28px; text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,.45); }
+  .code { margin: 0 0 8px; color: #e50914; font-weight: 800; letter-spacing: .16em; font-size: 13px; }
+  h1 { margin: 0 0 12px; font-size: 24px; line-height: 1.25; }
+  p { margin: 0 0 24px; color: #a1a1aa; line-height: 1.6; font-size: 15px; }
+  a { display: inline-block; background: #e50914; color: #fff; text-decoration: none; font-weight: 600; padding: 11px 22px; border-radius: 10px; font-size: 15px; }
+  a:hover { background: #f40612; }
+</style>
+</head>
+<body>
+  <main>
+    <p class="code">404</p>
+    <h1>${title}</h1>
+    <p>${message}</p>
+    <a href="/">${cta}</a>
+  </main>
+</body>
+</html>`;
+  return new Response(html, {
+    status: 404,
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "public, max-age=300",
+      "x-robots-tag": "noindex",
+    },
+  });
+}
 
 const itHostname = "it.royalarm.uk";
 const shopHostname = "shop.royalarm.uk";
@@ -45,9 +99,7 @@ export function proxy(request) {
   const hostname = getHostname(request);
   const pathname = request.nextUrl.pathname;
   if (pathname.startsWith("/api/kino/")) {
-    const readOnly = process.env.KINO_CATALOG_ONLY === "1" || process.cwd() === "/bundle" ||
-      (Boolean(process.env.VERCEL) && !process.env.KINO_DB_PATH);
-    if (readOnly && pathname !== "/api/kino/catalog" && !pathname.startsWith("/api/kino/media/")) {
+    if (isKinoReadOnly() && pathname !== "/api/kino/catalog" && !pathname.startsWith("/api/kino/media/")) {
       return NextResponse.json({error:"Այս գործողությունը պահանջում է գրելի տվյալների բազա։"}, {status:503});
     }
     return NextResponse.next();
@@ -143,8 +195,22 @@ export function proxy(request) {
 
   // 5. Handle kinoarm.royalarm.uk & film.royalarm.uk (same pages, two domains)
   if (hostname === kinoHostname || hostname === filmHostname || hostname.startsWith("kinoarm.") || hostname.startsWith("film.")) {
+    const isFilm = hostname.startsWith("film.");
     if (pathname === "/robots.txt") {
-      return createSubdomainRobotsResponse(hostname.startsWith("film.") ? filmHostname : kinoHostname);
+      return createSubdomainRobotsResponse(isFilm ? filmHostname : kinoHostname);
+    }
+
+    const detailMatch = pathname.match(/^\/(movie|series)\/([^/]+)(?:\/.*)?$/);
+    if (detailMatch && isKinoReadOnly()) {
+      let decodedSlug = "";
+      try {
+        decodedSlug = decodeURIComponent(detailMatch[2]);
+      } catch {
+        return createKinoNotFoundResponse(isFilm);
+      }
+      if (!KINO_STATIC_KEYS.has(`${detailMatch[1]}:${decodedSlug}`)) {
+        return createKinoNotFoundResponse(isFilm);
+      }
     }
 
     const destination = request.nextUrl.clone();

@@ -1,4 +1,5 @@
 import { ImageResponse } from 'next/og';
+import { APP_VERSION } from '../../features/armeng/lib/pwa';
 
 export const alt = 'HayLingo — Interactive English Learning Web App';
 export const size = {
@@ -94,7 +95,7 @@ export default function OpenGraphImage() {
                 HayLingo
               </div>
               <div style={{ display: 'flex', fontSize: 16, color: '#a5b4fc', fontWeight: 600 }}>
-                armeng.royalarm.uk • v1.1.2 PWA
+                {`armeng.royalarm.uk • ${APP_VERSION} PWA`}
               </div>
             </div>
           </div>

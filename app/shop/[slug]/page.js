@@ -6,6 +6,8 @@ import SoftwareImage from "../SoftwareImage";
 import LocalizedText from "../LocalizedText";
 import "../shop.css";
 
+export const dynamicParams = false;
+
 export async function generateStaticParams() {
   return PRODUCTS.map((product) => ({
     slug: product.slug,
@@ -28,12 +30,6 @@ export async function generateMetadata({ params }) {
   return {
     title: pageTitle,
     description: pageDescription,
-    applicationName: "Software Catalog",
-    appleWebApp: {
-      capable: true,
-      title: "Software Catalog",
-      statusBarStyle: "black-translucent",
-    },
     keywords: product.seoKeywords || [product.title, product.developer, "software", "installation"],
     alternates: {
       canonical: `https://shop.royalarm.uk/${product.slug}`,

@@ -56,7 +56,8 @@ const cases = [
   ["it.royalarm.uk", "/sitemap.xml", 200],
   ["shop.royalarm.uk", "/sitemap.xml", 200],
   ["www.royalarm.uk", "/shop?category=security", 308, "https://shop.royalarm.uk/?category=security"],
-  ["shop.royalarm.uk", "/shop/google-chrome?source=tunnel", 308, "https://shop.royalarm.uk/google-chrome?source=tunnel"],
+  // Internal /shop/* re-entry is passed through by proxy.js (reverse-proxy loop guard).
+  ["shop.royalarm.uk", "/shop/google-chrome?source=tunnel", 200],
   ["www.royalarm.uk", "/it/specialists?source=tunnel", 308, "https://it.royalarm.uk/specialists?source=tunnel"],
   ["www.royalarm.uk", "/ai?q=test", 308, "https://ai.royalarm.uk/?q=test"],
   ["www.royalarm.uk", "/kino", 308, "https://kinoarm.royalarm.uk/"],

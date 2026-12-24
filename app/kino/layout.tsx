@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import { catalogOnly } from "../../lib/kino/db";
 import { listGenres } from "../../lib/kino/queries";
 import type { ReactNode } from "react";
-import Script from "next/script";
 import { getKinoContext } from "../../lib/kino/server-context";
 import KinoProvider from "./components/KinoProvider";
 import KinoShell from "./components/KinoShell";
@@ -51,9 +50,8 @@ export default async function KinoLayout({ children }: { children: ReactNode }) 
   const ctx = await getKinoContext();
   return (
     <>
-      <Script
+      <script
         async
-        strategy="afterInteractive"
         src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5790357752285157"
         crossOrigin="anonymous"
       />

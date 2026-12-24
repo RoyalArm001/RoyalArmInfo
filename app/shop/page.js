@@ -9,11 +9,6 @@ const images = [origin + "assets/icon-shop-512.png"];
 export const metadata = {
   metadataBase: new URL(origin),
   applicationName: "Software Catalog",
-  appleWebApp: {
-    capable: true,
-    title: "Software Catalog",
-    statusBarStyle: "black-translucent",
-  },
   title,
   description,
   alternates: { canonical: origin },
