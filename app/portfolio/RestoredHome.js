@@ -1,115 +1,68 @@
-import { ArrowUpRight, BadgeCheck, Briefcase, ExternalLink, FileText, Globe, Network, Radar, Server } from "lucide-react";
-import portfolioHtml from "../../index.html";
+import {
+  Activity,
+  ArrowUp,
+  ArrowUpRight,
+  BadgeCheck,
+  Briefcase,
+  Cctv,
+  Code2,
+  ExternalLink,
+  FileText,
+  GraduationCap,
+  Headphones,
+  Mail,
+  MapPin,
+  Network,
+  Phone,
+  Radar,
+  Server,
+  ShieldCheck,
+  Terminal,
+} from "lucide-react";
 import MatrixRain from "./MatrixRain";
-import SkillDepth from "./SkillDepth";
 import Hero from "./Hero";
-import PortfolioInteractions from "./PortfolioInteractions";
 import PortfolioNavigation from "./PortfolioNavigation";
-import { badges, copy, paths, platforms, roles, software } from "./profile";
+import PortfolioInteractions from "./PortfolioInteractions";
+import {
+  CREDLY_URL,
+  EDUCATION,
+  EXPERIENCE,
+  PAGE_COPY,
+  SERVICES,
+  SKILL_GROUPS,
+  SOFTWARE_TOOLS,
+} from "./engineer-data";
 import { portfolioStructuredData } from "./portfolio-seo";
 import "./portfolio.css";
-import "./skills-depth.css";
 
-const SOFTWARE_ICONS = [Server, Network, Radar];
+const SW_ICONS = { ditaknet: Activity, patch: Network, explorer: Radar };
+const SKILL_ICONS = { net: ShieldCheck, srv: Server, mon: Cctv, dev: Code2 };
+const SVC_ICONS = { net: Network, srv: Server, mon: Activity, cctv: Cctv, sup: Headphones, tool: Terminal };
 
-const SECTION_COPY = {
-  en: {
-    swKicker: "BUILT SOFTWARE & ENGINEERING TOOLS",
-    swTitle: "Software I’ve Built",
-    swSub: "Production monitoring, rack-mapping, and network diagnostic software built for real IT infrastructure workflows.",
-    swOpen: "Open tool",
-    ecoTitle: "Live Web Platforms & Ecosystem",
-    expKicker: "VERIFIED CAREER & CERTIFICATIONS",
-    expTitle: "Experience & Certifications",
-    expSub: "Hands-on engineering roles across enterprise networks, servers, CCTV, robotics education, and cybersecurity.",
-    certLabel: "Fortinet NSE 1, 2, 3 Certified in Cybersecurity",
-    certCta: "Verify badges on Credly",
-    cvEn: "English CV",
-    cvHy: "Armenian CV",
-  },
-  hy: {
-    swKicker: "ՄՇԱԿԱԾ ԾՐԱԳՐԵՐ ԵՎ ԳՈՐԾԻՔՆԵՐ",
-    swTitle: "Իմ մշակած ծրագրերը",
-    swSub: "Իրական ՏՏ ենթակառուցվածքների մոնիթորինգի, rack քարտեզագրման և ցանցային ախտորոշման գործիքներ։",
-    swOpen: "Բացել գործիքը",
-    ecoTitle: "Գործող վեբ հարթակներ",
-    expKicker: "ՓՈՐՁ ԵՎ ՎԿԱՅԱԿԱՆՆԵՐ",
-    expTitle: "Աշխատանքային փորձ և վկայականներ",
-    expSub: "Գործնական փորձ կորպորատիվ ցանցերի, սերվերների, տեսահսկման, ռոբոտաշինության և կիբեռանվտանգության ոլորտներում։",
-    certLabel: "Fortinet NSE 1, 2, 3 Certified in Cybersecurity",
-    certCta: "Ստուգել Credly-ում",
-    cvEn: "Անգլերեն CV",
-    cvHy: "Հայերեն CV",
-  },
-  ru: {
-    swKicker: "РАЗРАБОТАННЫЕ ПРОГРАММЫ И ИНСТРУМЕНТЫ",
-    swTitle: "Мои программы",
-    swSub: "Рабочие инструменты для мониторинга инфраструктуры, трассировки патч-панелей и диагностики сетей.",
-    swOpen: "Открыть",
-    ecoTitle: "Действующие веб-платформы",
-    expKicker: "ОПЫТ И СЕРТИФИКАТЫ",
-    expTitle: "Опыт работы и сертификаты",
-    expSub: "Практический опыт в корпоративных сетях, серверах, видеонаблюдении, робототехнике и кибербезопасности.",
-    certLabel: "Fortinet NSE 1, 2, 3 Certified in Cybersecurity",
-    certCta: "Проверить на Credly",
-    cvEn: "Резюме (EN)",
-    cvHy: "Резюме (HY)",
-  },
-};
-
-function getPortfolioMarkup(source) {
-  const body = source.match(/<body[^>]*>([\s\S]*?)<\/body>/i)?.[1] ?? "";
-
-  return body
-    .replace(/<script[\s\S]*?<\/script>/gi, "")
-    .replace(
-      /<!-- Add a real (?:LinkedIn|GitHub) URL before making this item visible\. -->\s*<li class="hidden">[\s\S]*?<\/li>/gi,
-      ""
-    )
-    .replace(
-      /<!-- Add a real (?:LinkedIn|GitHub) URL before making this link visible\. -->\s*<a[^>]*class="group hidden"[^>]*>[\s\S]*?<\/a>/gi,
-      ""
-    )
-    .replace(/<!-- Contact Section -->[\s\S]*?<\/section>/i, "")
-    .replace(/RoyalArm IT mobile web app/g, "IT Support mobile web app")
-    .replace(/Open the separate RoyalArm IT app/g, "Open the separate IT Support app")
-    .replace(/<p class="text-sm text-gray-400 mb-4">Front-End Developer<\/p>/, '<p class="text-sm text-gray-400 mb-4">IT Technician &amp; Network Engineer</p>')
-    .replace(
-      /(\s)(src|href)="(?![a-z][a-z0-9+.-]*:|#|\/)([^"]+)"/gi,
-      '$1$2="/$3"'
-    );
-}
-
-export default function RestoredHome({ lang = "en" }) {
-  const safeLang = lang === "hy" || lang === "ru" ? lang : "en";
-  const langIndex = Object.keys(paths).indexOf(safeLang);
-  const t = copy[safeLang];
-  const sc = SECTION_COPY[safeLang];
-  const markup = getPortfolioMarkup(portfolioHtml);
-  const [, content] = markup.split(/<!-- Hero Section -->[\s\S]*?<!-- About Me Section -->/);
-  const [beforeResume, fromResume] = content.split(/<!-- Projects Section -->/);
+export default function RestoredHome({ lang = "hy" }) {
+  const safeLang = PAGE_COPY[lang] ? lang : "hy";
+  const t = PAGE_COPY[safeLang];
   const structuredData = portfolioStructuredData(safeLang);
 
   return (
-    <main id="main-content" className="portfolio-page" lang={safeLang}>
+    <main id="main-content" className="portfolio-page official-engineer" lang={safeLang} data-no-translate="">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}
       />
       <MatrixRain />
-      <PortfolioNavigation />
-      <Hero />
+      <PortfolioNavigation lang={safeLang} />
+      <Hero lang={safeLang} />
 
-      {/* Built Software & Engineering Ecosystem (SSR, native design tokens) */}
       <section id="software" className="official-section" aria-labelledby="software-heading">
         <div className="official-inner">
-          <p className="official-kicker">{sc.swKicker}</p>
-          <h2 id="software-heading" className="official-title">{sc.swTitle}</h2>
-          <p className="official-sub">{sc.swSub}</p>
+          <p className="official-kicker">{t.softwareKicker}</p>
+          <h2 id="software-heading" className="official-title">{t.softwareTitle}</h2>
+          <p className="official-sub">{t.softwareSub}</p>
 
           <div className="official-software-grid">
-            {software.map((app, i) => {
-              const Icon = SOFTWARE_ICONS[i] || Server;
+            {SOFTWARE_TOOLS.map((app) => {
+              const Icon = SW_ICONS[app.key] || Server;
               return (
                 <a
                   key={app.url}
@@ -122,31 +75,13 @@ export default function RestoredHome({ lang = "en" }) {
                     <span className="official-sw-icon" aria-hidden="true">
                       <Icon size={20} strokeWidth={1.8} />
                     </span>
-                    <ArrowUpRight size={18} className="official-sw-arrow" aria-hidden="true" />
+                    <span className="official-sw-tag">{app.tag}</span>
                   </div>
                   <h3>{app.title}</h3>
-                  <p>{app[safeLang] || app.en}</p>
+                  <p>{app[safeLang]}</p>
                   <span className="official-sw-cta">
-                    {sc.swOpen} <ExternalLink size={12} aria-hidden="true" />
+                    {t.softwareOpen} <ExternalLink size={12} aria-hidden="true" />
                   </span>
-                </a>
-              );
-            })}
-          </div>
-
-          <h3 className="official-eco-title">
-            <Globe size={16} aria-hidden="true" /> {sc.ecoTitle}
-          </h3>
-          <div className="official-platforms-grid">
-            {platforms.map(([name, host, ...labels]) => {
-              const href = "https://" + (name === "KinoArm" && safeLang === "en" ? "film.royalarm.uk/" : host);
-              return (
-                <a key={host} href={href} className="official-platform-link">
-                  <div>
-                    <strong>{name}</strong>
-                    <span>{labels[langIndex] || labels[0]}</span>
-                  </div>
-                  <ArrowUpRight size={15} aria-hidden="true" />
                 </a>
               );
             })}
@@ -154,54 +89,160 @@ export default function RestoredHome({ lang = "en" }) {
         </div>
       </section>
 
-      <div className="portfolio-markup" dangerouslySetInnerHTML={{ __html: beforeResume }} />
+      <section id="skills" className="official-section" aria-labelledby="skills-heading">
+        <div className="official-inner">
+          <p className="official-kicker">{t.skillsKicker}</p>
+          <h2 id="skills-heading" className="official-title">{t.skillsTitle}</h2>
+          <p className="official-sub">{t.skillsSub}</p>
 
-      {/* Verified Work Experience Timeline & Fortinet Certifications */}
+          <div className="official-skills-grid">
+            {SKILL_GROUPS.map((group) => {
+              const Icon = SKILL_ICONS[group.key] || Server;
+              const info = group[safeLang];
+              return (
+                <article key={group.key} className="official-skill-card">
+                  <div className="official-skill-head">
+                    <span className="official-sw-icon" aria-hidden="true">
+                      <Icon size={20} strokeWidth={1.8} />
+                    </span>
+                    <h3>{info.title}</h3>
+                  </div>
+                  <p>{info.desc}</p>
+                  <ul className="official-chips">
+                    {group.items.map((chip) => (
+                      <li key={chip}>{chip}</li>
+                    ))}
+                  </ul>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
       <section id="experience" className="official-section" aria-labelledby="experience-heading">
         <div className="official-inner">
-          <p className="official-kicker">{sc.expKicker}</p>
-          <h2 id="experience-heading" className="official-title">{sc.expTitle}</h2>
-          <p className="official-sub">{sc.expSub}</p>
+          <p className="official-kicker">{t.expKicker}</p>
+          <h2 id="experience-heading" className="official-title">{t.expTitle}</h2>
 
           <div className="official-exp-list">
-            {roles.map(([company, start, end, ...positions]) => (
-              <div key={company} className="official-exp-row">
+            {EXPERIENCE.map((item) => (
+              <div key={item.company} className="official-exp-row">
                 <span className="official-exp-date">
                   <Briefcase size={14} aria-hidden="true" />
-                  {start} – {end || t.present}
+                  {item.period[safeLang]}
                 </span>
-                <strong className="official-exp-company">{company}</strong>
-                <span className="official-exp-role">{positions[langIndex] || positions[0]}</span>
+                <strong className="official-exp-company">{item.company}</strong>
+                <span className="official-exp-role">{item.role[safeLang]}</span>
+              </div>
+            ))}
+          </div>
+
+          <div className="official-edu-grid">
+            {EDUCATION.map((edu) => (
+              <div key={edu.title} className="official-edu-item">
+                <GraduationCap size={18} aria-hidden="true" />
+                <div>
+                  <strong>{edu.title}</strong>
+                  <span>{edu[safeLang]}</span>
+                </div>
               </div>
             ))}
           </div>
 
           <div className="official-exp-footer">
             <a
-              href={badges}
+              href={CREDLY_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="official-cert-badge"
             >
               <BadgeCheck size={20} aria-hidden="true" />
-              <span>{sc.certLabel}</span>
-              <strong>{sc.certCta} ↗</strong>
+              <span>{t.certText}</span>
+              <strong>{t.certCta} ↗</strong>
             </a>
             <div className="official-cv-links">
-              <a href="/cv/en" hrefLang="en" className="official-cv-btn">
-                <FileText size={15} aria-hidden="true" /> {sc.cvEn}
-              </a>
               <a href="/cv/hy" hrefLang="hy" className="official-cv-btn">
-                <FileText size={15} aria-hidden="true" /> {sc.cvHy}
+                <FileText size={15} aria-hidden="true" /> {t.cvHy}
+              </a>
+              <a href="/cv/en" hrefLang="en" className="official-cv-btn">
+                <FileText size={15} aria-hidden="true" /> {t.cvEn}
               </a>
             </div>
           </div>
         </div>
       </section>
 
-      <div className="portfolio-markup" dangerouslySetInnerHTML={{ __html: `<!-- Projects Section -->${fromResume}` }} />
+      <section id="services" className="official-section" aria-labelledby="services-heading">
+        <div className="official-inner">
+          <p className="official-kicker">{t.servicesKicker}</p>
+          <h2 id="services-heading" className="official-title">{t.servicesTitle}</h2>
+          <p className="official-sub">{t.servicesSub}</p>
 
-      <SkillDepth />
+          <div className="official-services-grid">
+            {SERVICES.map((svc) => {
+              const Icon = SVC_ICONS[svc.key] || Server;
+              const info = svc[safeLang];
+              return (
+                <article key={svc.key} className="official-svc-card">
+                  <span className="official-sw-icon" aria-hidden="true">
+                    <Icon size={19} strokeWidth={1.8} />
+                  </span>
+                  <h3>{info.title}</h3>
+                  <p>{info.desc}</p>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      <section id="contact" className="official-section" aria-labelledby="contact-heading">
+        <div className="official-inner">
+          <p className="official-kicker">{t.contactKicker}</p>
+          <h2 id="contact-heading" className="official-title">{t.contactTitle}</h2>
+          <p className="official-sub">{t.contactSub}</p>
+
+          <div className="official-contact-card">
+            <div className="official-contact-items">
+              <a href="mailto:royalarm001@gmail.com">
+                <Mail size={18} aria-hidden="true" />
+                <span>royalarm001@gmail.com</span>
+              </a>
+              <a href="tel:+37491733633">
+                <Phone size={18} aria-hidden="true" />
+                <span>+374 91 733633</span>
+              </a>
+              <span className="official-contact-loc">
+                <MapPin size={18} aria-hidden="true" />
+                <span>{t.city}</span>
+              </span>
+            </div>
+
+            <div className="official-contact-actions">
+              <a href="/service-request" className="official-primary-btn">
+                {t.contactBtn} <ArrowUpRight size={16} aria-hidden="true" />
+              </a>
+              <a href="https://it.royalarm.uk/" className="official-cv-btn">
+                {t.contactPlatform}
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer className="official-footer">
+        <div className="official-inner official-footer-row">
+          <div>
+            <strong>{t.name}</strong>
+            <span>{t.footerRole}</span>
+          </div>
+          <a href="#home" className="official-top-link">
+            {t.top} <ArrowUp size={15} aria-hidden="true" />
+          </a>
+        </div>
+      </footer>
+
       <PortfolioInteractions />
     </main>
   );

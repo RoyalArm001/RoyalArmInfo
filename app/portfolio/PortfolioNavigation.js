@@ -1,45 +1,54 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import HeaderControls from "../HeaderControls";
+import ThemeToggle from "../ThemeToggle";
+import { PAGE_COPY, ROUTE_PATHS } from "./engineer-data";
 
-const links = [
-  ["home", "Home"], ["about", "About"], ["skills", "Skills"],
-  ["resume", "Resume"], ["projects", "Projects"], ["services", "Services"],
+const LANG_OPTIONS = [
+  ["hy", "ՀՅ"],
+  ["en", "EN"],
+  ["ru", "RU"],
 ];
 
-function NavigationLinks({ activeSection }) {
+function NavigationLinks({ links, activeSection }) {
   return (
     <>
       {links.map(([section, label]) => (
-        <a key={section} href={`#${section}`} data-nav-section={section}
+        <a
+          key={section}
+          href={`#${section}`}
+          data-nav-section={section}
           className={`site-nav-link${section === activeSection ? " is-active" : ""}`}
-          aria-current={section === activeSection ? "location" : undefined}>{label}</a>
+          aria-current={section === activeSection ? "location" : undefined}
+        >
+          {label}
+        </a>
       ))}
-      <a href="https://ai.royalarm.uk/" className="site-nav-link">Search</a>
-      <a href="https://ai.royalarm.uk/translate" className="site-nav-link">Translator</a>
-      <a href="https://shop.royalarm.uk/" className="site-nav-link">Shop</a>
-      <a href="https://kinoarm.royalarm.uk/" className="site-nav-link">KinoArm</a>
-      <a href="https://armeng.royalarm.uk/" className="site-nav-link">Learn English</a>
-      <a href="https://it.royalarm.uk/" className="site-nav-link">IT App</a>
     </>
   );
 }
 
-export default function PortfolioNavigation() {
+export default function PortfolioNavigation({ lang = "hy" }) {
+  const copy = PAGE_COPY[lang] || PAGE_COPY.hy;
+  const cvHref = lang === "hy" ? "/cv/hy" : "/cv/en";
   const [open, setOpen] = useState(false);
   const [activeSection, setActiveSection] = useState("home");
   const navRef = useRef(null);
   const menuButtonRef = useRef(null);
 
   useEffect(() => {
-    const sections = links.map(([id]) => document.getElementById(id)).filter(Boolean);
-    const desktop = window.matchMedia("(min-width: 1440px)");
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  useEffect(() => {
+    const sections = copy.nav.map(([id]) => document.getElementById(id)).filter(Boolean);
+    const desktop = window.matchMedia("(min-width: 1180px)");
     let frame = 0;
 
     function updateActiveSection() {
       frame = 0;
-      const offset = navRef.current.querySelector(".portfolio-nav-row").offsetHeight + 40;
+      const row = navRef.current?.querySelector(".portfolio-nav-row");
+      const offset = (row?.offsetHeight || 72) + 48;
       let current = "home";
       sections.forEach((section) => {
         if (section.getBoundingClientRect().top <= offset) current = section.id;
@@ -63,7 +72,7 @@ export default function PortfolioNavigation() {
       window.removeEventListener("resize", scheduleUpdate);
       desktop.removeEventListener("change", closeOnDesktop);
     };
-  }, []);
+  }, [copy.nav]);
 
   useEffect(() => {
     if (!open) return;
@@ -84,20 +93,58 @@ export default function PortfolioNavigation() {
   }, [open]);
 
   return (
-    <nav ref={navRef} className="portfolio-navigation" data-portfolio-navigation aria-label="Main navigation">
+    <nav
+      ref={navRef}
+      className="portfolio-navigation"
+      data-portfolio-navigation
+      aria-label={copy.navAria}
+    >
       <div className="portfolio-nav-container">
         <div className="portfolio-nav-row">
           <a href="#home" className="portfolio-nav-brand" onClick={() => setOpen(false)}>
-            <span className="portfolio-nav-name">Sipan Danielyan</span>
+            <span className="portfolio-nav-name">{copy.name}</span>
           </a>
-          <div className="portfolio-nav-links"><NavigationLinks activeSection={activeSection} /></div>
+
+          <div className="portfolio-nav-links">
+            <NavigationLinks links={copy.nav} activeSection={activeSection} />
+          </div>
+
           <div className="portfolio-nav-end">
-            <div className="portfolio-nav-actions">
-              <a href="/service-request" className="portfolio-nav-request">Request Service</a>
-              <a href="#resume" className="portfolio-nav-cv">View CV</a>
+            <div className="official-lang-switch" role="group" aria-label="Language">
+              {LANG_OPTIONS.map(([code, label]) => (
+                <a
+                  key={code}
+                  href={ROUTE_PATHS[code]}
+                  hrefLang={code}
+                  aria-current={lang === code ? "page" : undefined}
+                  className={lang === code ? "is-active" : ""}
+                >
+                  {label}
+                </a>
+              ))}
             </div>
-            <HeaderControls />
-            <button ref={menuButtonRef} id="mobile-menu-toggle" type="button" className="portfolio-menu-button" aria-label="Toggle navigation menu" aria-expanded={open} aria-controls="mobile-navigation" onClick={() => setOpen((value) => !value)}>
+
+            <div className="portfolio-nav-actions">
+              <a href="/service-request" className="portfolio-nav-request">
+                {copy.ctaRequest}
+              </a>
+              <a href={cvHref} className="portfolio-nav-cv">
+                {copy.ctaCv}
+              </a>
+            </div>
+
+            <ThemeToggle variant="icon" />
+
+            <button
+              ref={menuButtonRef}
+              id="mobile-menu-toggle"
+              type="button"
+              className="portfolio-menu-button"
+              aria-label={copy.menuAria}
+              aria-expanded={open}
+              aria-controls="mobile-navigation"
+              onClick={() => setOpen((v) => !v)}
+            >
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
                 <path strokeLinecap="round" d={open ? "M6 18L18 6M6 6l12 12" : "M4 8h16M4 16h16"} />
               </svg>
@@ -105,11 +152,25 @@ export default function PortfolioNavigation() {
           </div>
         </div>
       </div>
-      <div id="mobile-navigation" hidden={!open} className="mobile-navigation portfolio-mobile-navigation" onClick={(event) => { if (event.target.closest("a")) setOpen(false); }}>
-        <div className="portfolio-mobile-links"><NavigationLinks activeSection={activeSection} /></div>
+
+      <div
+        id="mobile-navigation"
+        hidden={!open}
+        className="mobile-navigation portfolio-mobile-navigation"
+        onClick={(event) => {
+          if (event.target.closest("a")) setOpen(false);
+        }}
+      >
+        <div className="portfolio-mobile-links">
+          <NavigationLinks links={copy.nav} activeSection={activeSection} />
+        </div>
         <div className="portfolio-mobile-actions">
-          <a href="/service-request" className="portfolio-nav-request">Request Service</a>
-          <a href="#resume" className="portfolio-nav-cv">View CV</a>
+          <a href="/service-request" className="portfolio-nav-request">
+            {copy.ctaRequest}
+          </a>
+          <a href={cvHref} className="portfolio-nav-cv">
+            {copy.ctaCv}
+          </a>
         </div>
       </div>
     </nav>

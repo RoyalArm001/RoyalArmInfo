@@ -1,8 +1,8 @@
 import RestoredHome from "./portfolio/RestoredHome";
 import { portfolioMetadata } from "./portfolio/portfolio-seo";
 
-export const metadata = portfolioMetadata("en");
+export const metadata = portfolioMetadata("hy");
 
 export default function HomePage() {
-  return <RestoredHome lang="en" />;
+  return <RestoredHome lang="hy" />;
 }
