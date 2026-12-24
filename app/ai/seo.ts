@@ -51,10 +51,13 @@ export function searchMetadata(page: Page, language?: Lang): Metadata {
   const title = titles[page][language ?? "default"];
   const description = descriptions[language ?? "default"][page];
   const images = [origin + "/assets/icon-search-512.png"];
-  const applicationName = page === "translate" ? "Translator" : "Search";
+  const applicationName = page === "translate"
+    ? { hy: "Թարգմանիչ", ru: "Переводчик", en: "Translator" }[lang]
+    : { hy: "Որոնում", ru: "Поиск", en: "Search" }[lang];
   return {
     metadataBase: new URL(origin),
     applicationName,
+    manifest: "/manifest.webmanifest?app=search" + (language ? "&lang=" + language : ""),
     title: { absolute: title },
     description,
     alternates: { canonical: url, languages },

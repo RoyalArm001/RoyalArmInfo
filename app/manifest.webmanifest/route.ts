@@ -24,23 +24,27 @@ function makeIcons(base: string) {
   ];
 }
 
+function searchProfile(language: string | null, prefix: string): SiteProfile {
+  const lang = language === "en" || language === "ru" ? language : "hy";
+  const [name, translator, description] = {
+    hy: ["Որոնում", "Թարգմանիչ", "Որոնեք համացանցում, թարգմանեք տեքստեր և ստուգեք եղանակը։"],
+    en: ["Search", "Translator", "Search the web, translate text and check local weather."],
+    ru: ["Поиск", "Переводчик", "Ищите в интернете, переводите тексты и узнавайте погоду."],
+  }[lang];
+  return {
+    name, short_name: name, description, lang,
+    theme_color: "#14385c",
+    background_color: "#061020",
+    categories: ["utilities", "productivity"],
+    icons: makeIcons("icon-search"),
+    shortcuts: [
+      { name, url: prefix + "/" + lang },
+      { name: translator, url: prefix + "/" + lang + "/translate" },
+    ],
+  };
+}
+
 function profileForHost(host: string): SiteProfile {
-  if (host.startsWith("ai.")) {
-    return {
-      name: "Search",
-      short_name: "Search",
-      description: "Եղանակային դիզայնով համաշխարհային վստահելի որոնում, թարգմանիչ և ծրագրերի որոնում։",
-      theme_color: "#14385c",
-      background_color: "#061020",
-      lang: "hy",
-      categories: ["utilities", "productivity"],
-      icons: makeIcons("icon-search"),
-      shortcuts: [
-        { name: "Որոնում", short_name: "Որոնում", url: "/" },
-        { name: "Թարգմանիչ", short_name: "Թարգմանել", url: "/translate" },
-      ],
-    };
-  }
   if (host.startsWith("kinoarm.")) {
     return {
       name: "KinoArm",
@@ -138,14 +142,20 @@ function profileForHost(host: string): SiteProfile {
 export async function GET(req: NextRequest) {
   const rawHost = req.headers.get("x-forwarded-host")?.split(",")[0] || req.headers.get("host") || "www.royalarm.uk";
   const host = rawHost.trim().toLowerCase().split(":")[0];
-  const profile = profileForHost(host);
+  const params = req.nextUrl.searchParams;
+  const localSearch = ["localhost", "127.0.0.1"].includes(host) && params.get("app") === "search";
+  const search = host.startsWith("ai.") || localSearch;
+  const prefix = localSearch ? "/ai" : "";
+  const profile = search ? searchProfile(params.get("lang"), prefix) : profileForHost(host);
+  // Every language belongs to one app. Never include a personal query in its launch URL.
+  const start = search && params.has("lang") ? prefix + "/" + profile.lang : prefix || "/";
 
   return Response.json(
     {
-      id: "/",
+      id: prefix || "/",
       ...profile,
-      start_url: "/",
-      scope: "/",
+      start_url: start,
+      scope: prefix || "/",
       display: "standalone",
       display_override: ["window-controls-overlay", "standalone"],
       orientation: "any",

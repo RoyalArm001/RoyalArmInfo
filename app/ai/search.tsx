@@ -40,6 +40,7 @@ import {
   Wind,
   X,
 } from "lucide-react";
+import { InstallEventCapture, MobileInstallGuide, mobileText, useSearchInstall } from "./mobile-install";
 import AppLauncher from "./app-launcher";
 import { autocorrect } from "./fixes";
 import {
@@ -165,7 +166,9 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
   const [browserTab, setBrowserTab] = useState<BrowserId>("chrome");
   const [promptDismissed, setPromptDismissed] = useState(true);
   const [copiedKey, setCopiedKey] = useState("");
-  const [installPrompt, setInstallPrompt] = useState<any>(null);
+  const setup = useSearchInstall();
+  const phone = mobileText[lang];
+  const installLabel = setup.canPrompt ? phone.install : phone.add;
   const [publicOrigin, setPublicOrigin] = useState("https://ai.royalarm.uk");
   const [localRoutes, setLocalRoutes] = useState(false);
   const langPrefix = localRoutes ? "/ai" : "";
@@ -268,14 +271,8 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
     applyFromUrl();
     window.addEventListener("popstate", applyFromUrl);
 
-    const onInstallPrompt = (e: Event) => {
-      e.preventDefault();
-      setInstallPrompt(e);
-    };
-    window.addEventListener("beforeinstallprompt", onInstallPrompt);
     return () => {
       window.removeEventListener("popstate", applyFromUrl);
-      window.removeEventListener("beforeinstallprompt", onInstallPrompt);
       if (blurTimer.current) window.clearTimeout(blurTimer.current);
     };
   }, []);
@@ -426,10 +423,13 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
     } catch {}
   }
 
-  async function installPwa() {
-    if (!installPrompt) return;
-    await installPrompt.prompt();
-    setInstallPrompt(null);
+  function openSetup() {
+    if (setup.platform) {
+      void setup.install();
+    } else {
+      setSetupStep(0);
+      setSetupOpen(true);
+    }
   }
 
   function handleInputChange(nextVal: string) {
@@ -571,6 +571,7 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
       data-day={String(activeDay)}
       data-dark={String(isDark)}
     >
+      <InstallEventCapture />
       <Sky scene={activeScene} day={activeDay} />
 
       <header className={s.topbar}>
@@ -735,17 +736,18 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
             )}
           </div>
 
-          <button
-            type="button"
-            className={s.pill}
-            onClick={() => {
-              setSetupStep(0);
-              setSetupOpen(true);
-            }}
-          >
-            <BrowserBadgeIcon size={15} />
-            <span className={s.hideSm}>{t.makeDefault}</span>
-          </button>
+          {!(setup.platform && setup.installed) && (
+            <button
+              type="button"
+              className={s.pill}
+              aria-label={setup.platform ? installLabel : t.makeDefault}
+              disabled={setup.pending}
+              onClick={openSetup}
+            >
+              {setup.platform ? <Download size={17} /> : <BrowserBadgeIcon size={15} />}
+              <span className={s.hideSm}>{setup.platform ? installLabel : t.makeDefault}</span>
+            </button>
+          )}
 
           <div ref={langRef} className={s.langWrap}>
             <button
@@ -844,7 +846,22 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
               <span>{t.hint.rightBadge}</span>
             </div>
 
-            {!promptDismissed && (
+            {setup.platform && !promptDismissed && !setup.installed && !setup.declined && (
+              <div className={s.mobilePromo}>
+                <img src="/assets/icon-search-192.png" alt="" width={44} height={44} />
+                <div className={s.promptText}>
+                  <span className={s.promptTitle}>{phone.title}</span>
+                  <span className={s.promptSub} aria-live="polite">{setup.pending ? phone.confirm : phone.sub}</span>
+                </div>
+                <button type="button" className={s.iconBtn} aria-label={t.prompt.close} onClick={dismissPrompt}>
+                  <X size={17} />
+                </button>
+                <button type="button" className={s.primaryBtn} onClick={openSetup} disabled={setup.pending}>
+                  <Download size={16} /> {installLabel}
+                </button>
+              </div>
+            )}
+            {!setup.platform && !promptDismissed && (
               <div className={s.promptBanner}>
                 <div className={s.promptInfo}>
                   <BrowserBadgeIcon size={24} />
@@ -1011,7 +1028,9 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
         )}
       </section>
 
-      {setupOpen &&
+      {setup.platform && setup.guide && !setup.installed && <MobileInstallGuide lang={lang} setup={setup} />}
+
+      {!setup.platform && setupOpen &&
         (() => {
           const totalSteps = browserTab === "safari" ? 2 : 3;
           const step = Math.min(setupStep, totalSteps - 1);
@@ -1092,8 +1111,8 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
                       <span className={s.stepBadge}>{t.wizard.stepOf(1, totalSteps)}</span>
                       <h3>{t.wizard.step1Title}</h3>
                       <p>{t.wizard.step1Text}</p>
-                      {installPrompt ? (
-                        <button type="button" className={s.primaryBtn} onClick={installPwa}>
+                      {setup.canPrompt ? (
+                        <button type="button" className={s.primaryBtn} onClick={setup.install}>
                           <Download size={16} /> {t.wizard.installBtn}
                         </button>
                       ) : browserTab === "safari" ? (
