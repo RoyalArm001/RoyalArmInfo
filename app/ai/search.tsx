@@ -159,6 +159,7 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
   const [sceneOverride, setSceneOverride] = useState<Scene | null>(null);
   const [dayOverride, setDayOverride] = useState<boolean | null>(null);
   const [wxOpen, setWxOpen] = useState(false);
+  const [isWindows, setIsWindows] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
   const [setupStep, setSetupStep] = useState(0);
   const [browserTab, setBrowserTab] = useState<BrowserId>("chrome");
@@ -246,6 +247,7 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
       setPublicOrigin(window.location.origin);
     }
     setBrowserTab(detectBrowser());
+    setIsWindows(/Windows NT/i.test(navigator.userAgent));
     try {
       setPromptDismissed(localStorage.getItem("ra-default-search-dismissed") === "1");
     } catch {
@@ -1014,6 +1016,8 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
           const totalSteps = browserTab === "safari" ? 2 : 3;
           const step = Math.min(setupStep, totalSteps - 1);
           const isLast = step === totalSteps - 1;
+          const showWindows = isWindows && browserTab !== "safari" && step < 2;
+          const installerUrl = "/api/search/windows?lang=" + lang;
           const settingsStartup =
             browserTab === "edge"
               ? "edge://settings/startHomeNTP"
@@ -1029,9 +1033,9 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
 
           return (
             <div className={s.modalBackdrop} onClick={() => setSetupOpen(false)}>
-              <div className={s.modal} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+              <div className={s.modal} role="dialog" aria-modal="true" aria-labelledby="setup-title" onClick={(e) => e.stopPropagation()}>
                 <div className={s.modalHeader}>
-                  <h2>
+                  <h2 id="setup-title">
                     <BrowserBadgeIcon size={20} /> {t.wizard.title}
                   </h2>
                   <button
@@ -1061,6 +1065,27 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
                   ))}
                 </div>
 
+                {showWindows && (
+                  <section className={s.windowsSetup} aria-labelledby="windows-setup-title">
+                    <h3 id="windows-setup-title">
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                        <path d="M0 0h7.3v7.3H0zM8.7 0H16v7.3H8.7zM0 8.7h7.3V16H0zm8.7 0H16V16H8.7z" />
+                      </svg>
+                      {t.wizard.windows.title}
+                    </h3>
+                    <p>{t.wizard.windows.hint}</p>
+                    <div className={s.windowsActions}>
+                      <a className={s.primaryBtn} href={installerUrl} download="Search-Setup.cmd">
+                        <Download size={16} /> {t.wizard.windows.download}
+                      </a>
+                      <a href={installerUrl + "&preview=1"} target="_blank" rel="noopener noreferrer">
+                        <Code2 size={15} /> {t.wizard.windows.preview}
+                      </a>
+                    </div>
+                    <p>{t.wizard.windows.note}</p>
+                  </section>
+                )}
+
                 <div className={s.wizardBody}>
                   {step === 0 && (
                     <div className={s.modalBox}>
@@ -1087,6 +1112,7 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
                     <div className={s.modalBox}>
                       <span className={s.stepBadge}>{t.wizard.stepOf(2, totalSteps)}</span>
                       <h3>{browserTab === "safari" ? t.wizard.step2SafariTitle : t.wizard.step2Title}</h3>
+                      {showWindows && <strong className={s.manualLabel}>{t.wizard.windows.manual}</strong>}
                       {browserTab === "safari" ? (
                         <ol>
                           <li>{t.wizard.step2SafariLi1}</li>
