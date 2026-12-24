@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { KINO_COLLECTIONS } from "../../lib/kino/collections";
 import { getAllSitemapEntries, listGenres } from "../../lib/kino/queries";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +14,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/movies",
     "/series",
     "/cartoons",
+    "/collections",
     "/anime",
     "/armenian",
     "/genres",
@@ -24,6 +26,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     url: `${ORIGIN}${p || "/"}`,
     changeFrequency: "daily" as const,
     priority: p === "" ? 1 : 0.8,
+  }));
+
+  const collections = KINO_COLLECTIONS.map((c) => ({
+    url: `${ORIGIN}/collections/${encodeURIComponent(c.slug)}`,
+    changeFrequency: "weekly" as const,
+    priority: 0.7,
   }));
 
   const media = getAllSitemapEntries().map((e) => ({
@@ -44,5 +52,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const episodes = catalogOnly ? [] : getKinoDb().prepare(`SELECT s.slug,e.season_number,e.episode_number FROM episodes e
     JOIN series s ON s.id=e.series_id WHERE s.is_published=1 AND (e.embed_url IS NOT NULL OR e.video_url IS NOT NULL)`)
     .all().map(row => ({url:ORIGIN+"/series/"+encodeURIComponent(String(row.slug))+"/season/"+row.season_number+"/episode/"+row.episode_number}));
-  return [...staticRoutes, ...media, ...genres, ...episodes];
+  return [...staticRoutes, ...collections, ...media, ...genres, ...episodes];
 }

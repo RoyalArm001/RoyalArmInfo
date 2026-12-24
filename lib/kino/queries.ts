@@ -109,6 +109,7 @@ export function listGenres(): GenreRow[] {
 export function queryMovies(opts: {
   category?: string;
   genreSlug?: string;
+  ageRating?: string;
   q?: string;
   sort?: "latest" | "rating" | "views" | "year";
   playableOnly?: boolean;
@@ -122,6 +123,7 @@ export function queryMovies(opts: {
       (!opts.category || opts.category === "all" || opts.category === m.category) &&
       (!opts.language || m.languages.includes(opts.language)) &&
       (!opts.genreSlug || m.genres.some(g=>g.slug === opts.genreSlug)) &&
+      (!opts.ageRating || m.age_rating === opts.ageRating) &&
       (!term || [m.title_en,m.title_ru,m.title_hy].some(t => t?.toLowerCase().includes(term))));
     if (opts.sort === "year") films.sort((a,b)=>(b.release_year || 0)-(a.release_year || 0));
     const offset = Math.max(opts.offset || 0,0);
@@ -136,6 +138,10 @@ export function queryMovies(opts: {
     params.push(opts.category);
   }
   if (opts.playableOnly) where.push("m.is_playable = 1");
+  if (opts.ageRating) {
+    where.push("m.age_rating = ?");
+    params.push(opts.ageRating);
+  }
   if (opts.language) {
     where.push("m.languages_json LIKE ?");
     params.push(`%"${opts.language}"%`);

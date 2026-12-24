@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ECOSYSTEM_KEYWORDS, ECOSYSTEM_OWNER, ECOSYSTEM_SITES } from "../../lib/ecosystem";
 import { adClient } from "../../lib/kino/ads";
 import { BASE_URL, HREFLANG_MAP, PORTRAIT, PROFILE, ROUTE_PATHS, SERVICES, UI_COPY } from "./data";
 import type { Lang } from "./types";
@@ -22,23 +23,23 @@ export function portfolioMetadata(lang: Lang = "en"): Metadata {
     applicationName: PROFILE.fullName,
     title: t.seoTitle,
     description: t.seoDesc,
-    keywords: [
-      "Sipan Danielyan",
-      "Սիփան Դանիելյան",
-      "Сипан Даниелян",
-      "IT Infrastructure",
-      "Network Specialist",
-      "Web Developer",
-      "Armenia",
-      "MikroTik",
-      "UniFi",
-      "OpenWrt",
-      "Proxmox",
-      "TrueNAS",
-      "Tailscale",
-      "Cloudflare",
-      "TypeScript",
-    ],
+    keywords: Array.from(
+      new Set([
+        ...ECOSYSTEM_KEYWORDS,
+        "IT Infrastructure",
+        "Network Specialist",
+        "Web Developer",
+        "Armenia",
+        "MikroTik",
+        "UniFi",
+        "OpenWrt",
+        "Proxmox",
+        "TrueNAS",
+        "Tailscale",
+        "Cloudflare",
+        "TypeScript",
+      ]),
+    ),
     authors: [{ name: PROFILE.fullName, url: BASE_URL }],
     creator: PROFILE.fullName,
     publisher: PROFILE.fullName,
@@ -98,9 +99,17 @@ export function portfolioStructuredData(lang: Lang = "en") {
         "@type": "WebSite",
         "@id": siteId,
         url: BASE_URL + "/",
-        name: PROFILE.fullName,
+        name: `${PROFILE.fullName} — ${ECOSYSTEM_OWNER.brand}`,
+        alternateName: ECOSYSTEM_OWNER.alternateNames,
         inLanguage: ["en", "hy", "ru"],
         publisher: { "@id": personId },
+        hasPart: ECOSYSTEM_SITES.filter((s) => s.key !== "portfolio").map((s) => ({
+          "@type": "WebSite",
+          name: s.name,
+          url: s.url,
+          description: s.description,
+          inLanguage: s.languages,
+        })),
       },
       {
         "@type": "ProfilePage",
@@ -126,7 +135,10 @@ export function portfolioStructuredData(lang: Lang = "en") {
         description: t.seoDesc,
         jobTitle: ["IT Infrastructure & Network Specialist", "Web Developer"],
         knowsLanguage: ["hy", "en", "ru"],
-        sameAs: [PROFILE.github],
+        sameAs: [
+          PROFILE.github,
+          ...ECOSYSTEM_SITES.filter((s) => s.key !== "portfolio").map((s) => s.url),
+        ],
         email: `mailto:${PROFILE.email}`,
         address: {
           "@type": "PostalAddress",

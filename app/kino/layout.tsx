@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import type { Metadata } from "next";
 import { adClient } from "../../lib/kino/ads";
+import { KINO_COLLECTIONS } from "../../lib/kino/collections";
 import { catalogOnly } from "../../lib/kino/db";
 import { listGenres } from "../../lib/kino/queries";
 import type { ReactNode } from "react";
@@ -13,6 +14,7 @@ export const dynamic = "force-dynamic";
 
 const labels: Record<string, [string, string]> = {
   movies: ["Բոլոր ֆիլմերը","Movies"], series: ["Սերիալներ","Series"], cartoons: ["Մուլտֆիլմեր","Cartoons"],
+  collections: ["Ալբոմներ և հավաքածուներ","Albums & Collections"],
   anime: ["Անիմե","Anime"], armenian: ["Հայկական ֆիլմեր","Armenian cinema"], genres: ["Ժանրեր","Genres"],
   trending: ["Ամենադիտված ֆիլմերը","Most viewed"], latest: ["Նոր ավելացված ֆիլմեր","Latest movies"],
   top: ["Բարձր վարկանիշով ֆիլմեր","Top rated"], search: ["Ֆիլմերի որոնում","Search movies"],
@@ -26,7 +28,12 @@ export async function generateMetadata(): Promise<Metadata> {
   const pathname = (await headers()).get("x-site-path")?.replace(/^\/kino(?=\/|$)/, "") || "/";
   const [, section, slug] = pathname.split("/");
   const genre = section === "genre" ? listGenres().find(g => g.slug === slug) : null;
-  const label = genre ? (en ? genre.name_en : genre.name_hy) : labels[section]?.[en ? 1 : 0];
+  const collection = section === "collections" ? KINO_COLLECTIONS.find(c => c.slug === slug) : null;
+  const label = genre
+    ? (en ? genre.name_en : genre.name_hy)
+    : collection
+      ? (en ? collection.title.en : collection.title.hy)
+      : labels[section]?.[en ? 1 : 0];
   const title = label ? label + " | KinoArm" : "KinoArm";
   const description = en ? `Explore ${label || "the catalog"} on KinoArm. Browse films by genre and watch available titles online.` :
     `${label || "Կինոդարան"} · Բացահայտեք KinoArm-ի ֆիլմերն ու սերիալները, ընտրեք ժանրը և դիտեք առցանց։`;

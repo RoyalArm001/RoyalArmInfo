@@ -1,5 +1,6 @@
 "use client";
 
+import { AGE_RATINGS, KINO_COLLECTIONS } from "../../../lib/kino/collections";
 import { pickGenreName, type HomeCatalog, type MediaCard } from "../../../lib/kino/types";
 import HeroSlider from "./HeroSlider";
 import { useKino } from "./KinoProvider";
@@ -20,6 +21,8 @@ export default function HomeClient({ catalog }: { catalog: HomeCatalog }) {
           russian: "Russian Audio",
           series: "TV Series",
           cartoons: "Cartoons & Animation",
+          dramas: "Dramas",
+          albums: "Albums & Collections",
           anime: "Anime",
           topRated: "Top Rated",
           recommended: "Recommended For You",
@@ -35,6 +38,8 @@ export default function HomeClient({ catalog }: { catalog: HomeCatalog }) {
             russian: "На русском",
             series: "Сериалы",
             cartoons: "Мультфильмы",
+            dramas: "Драмы",
+            albums: "Альбомы и подборки",
             anime: "Аниме",
             topRated: "Высокий рейтинг",
             recommended: "Рекомендуем",
@@ -49,6 +54,8 @@ export default function HomeClient({ catalog }: { catalog: HomeCatalog }) {
             russian: "Ռուսերեն ֆիլմեր",
             series: "Սերիալներ",
             cartoons: "Մուլտֆիլմեր",
+            dramas: "Դրամաներ",
+            albums: "Ալբոմներ և հավաքածուներ",
             anime: "Անիմե",
             topRated: "Բարձր վարկանիշ ունեցող",
             recommended: "Առաջարկվող ֆիլմեր",
@@ -88,12 +95,52 @@ export default function HomeClient({ catalog }: { catalog: HomeCatalog }) {
       <HeroSlider items={catalog.hero} />
       <main className="kn-main" id="main-content">
         <div className="kn-genre-pills" role="navigation" aria-label="Genres">
-          {catalog.genres.slice(0, 14).map((g) => (
+          <a href={`${basePath}/cartoons`} className="kn-pill">{L.cartoons}</a>
+          <a href={`${basePath}/genre/drama`} className="kn-pill">{L.dramas}</a>
+          <a href={`${basePath}/collections`} className="kn-pill">{L.albums}</a>
+          {AGE_RATINGS.slice(0, 4).map((r) => (
+            <a key={r} href={`${basePath}/search?age=${encodeURIComponent(r)}`} className="kn-pill">
+              {r}
+            </a>
+          ))}
+          {catalog.genres.slice(0, 10).map((g) => (
             <a key={g.slug} href={`${basePath}/genre/${g.slug}`} className="kn-pill">
               {pickGenreName(g, lang)}
             </a>
           ))}
         </div>
+
+        <section style={{ margin: "18px 0 28px" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+            <h2 style={{ fontSize: 20, margin: 0 }}>{L.albums}</h2>
+            <a href={`${basePath}/collections`} className="kn-pill">{lang === "en" ? "View all" : lang === "ru" ? "Все" : "Բոլորը"} →</a>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 12 }}>
+            {KINO_COLLECTIONS.map((col) => (
+              <a
+                key={col.slug}
+                href={`${basePath}/collections/${col.slug}`}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 6,
+                  padding: "14px 16px",
+                  borderRadius: 14,
+                  border: "1px solid rgba(255,255,255,0.1)",
+                  background: `linear-gradient(135deg, ${col.accent}24, rgba(20,20,27,0.92))`,
+                  color: "#fff",
+                  textDecoration: "none",
+                }}
+              >
+                <span style={{ fontSize: 10.5, fontWeight: 800, color: col.accent, letterSpacing: "0.08em" }}>
+                  {col.badge}
+                </span>
+                <strong style={{ fontSize: 15, lineHeight: 1.3 }}>{col.title[lang]}</strong>
+                <span style={{ fontSize: 12, color: "rgba(255,255,255,0.72)" }}>{col.subtitle[lang]}</span>
+              </a>
+            ))}
+          </div>
+        </section>
 
         {continueItems.length > 0 && <MovieShelf title={L.cont} items={continueItems} moreHref="/history" />}
         <MovieShelf title={L.latest} items={catalog.latest} moreHref="/latest" />

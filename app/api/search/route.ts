@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { PRODUCTS } from "../../../lib/shopData";
-import { autocorrect } from "../../ai/fixes";
+import { autocorrect, isKnownTerm, suggestFuzzyCorrection } from "../../ai/fixes";
 import { cached, endpoint, getJSON } from "./sources";
 import { MIN_TRUST, hostOf, normalize, trustOf } from "./trust";
 
@@ -102,7 +102,7 @@ async function spellcheck(q: string, lang: string) {
   if (!code || q.length < 3) return null;
   return cached("sp:" + lang + q, 864e5, async () => {
     const data = await getJSON<any>(endpoint("spell"), {
-      timeout: 1800,
+      timeout: 1200,
       init: {
         method: "POST",
         body: new URLSearchParams({ text: q, language: code }),
@@ -124,7 +124,7 @@ async function wikiSuggestion(q: string, lang: string) {
     endpoint("wiki", { l: lang }) +
       "action=query&list=search&srlimit=1&srinfo=suggestion&srprop=&srsearch=" +
       enc(q),
-    { timeout: 1800 },
+    { timeout: 1100 },
   ).catch(() => null);
   return (d?.query?.searchinfo?.suggestion as string | undefined) ?? null;
 }
@@ -139,7 +139,7 @@ function wikiPages(q: string, lang: string, limit = 6) {
       "&prop=extracts%7Cpageimages%7Cpageprops%7Cdescription%7Clanglinks%7Cinfo%7Cextlinks" +
       "&exintro=1&explaintext=1&exsentences=3&exlimit=max&piprop=thumbnail&pithumbsize=480" +
       "&ppprop=wikibase_item%7Cdisambiguation&lllang=en&lllimit=max&inprop=url&ellimit=max&elprotocol=https",
-    { timeout: 4500 },
+    { timeout: 2200 },
   ).then((d) =>
     ((d?.query?.pages ?? []) as any[])
       .filter((p) => !p.pageprops || !("disambiguation" in p.pageprops))
@@ -160,20 +160,33 @@ function stripTitle(t: string) {
 }
 
 // ---------------------------------------------------------------- suggest --
+const PRODUCT_WORDS = Array.from(
+  new Set(
+    (PRODUCTS as any[])
+      .flatMap((p) => String(p.title || p.name || "").split(/\s+/))
+      .filter((w) => w.length >= 4 && /^[\p{L}]+$/u.test(w)),
+  ),
+);
+
 async function suggest(q: string, lang: string) {
   return cached("sg:" + q, 36e5, async () => {
     const fix = autocorrect(q);
-    const base = fix.length >= 2 ? fix : q;
+    const fuzzy = suggestFuzzyCorrection(fix, PRODUCT_WORDS);
+    const base = (fuzzy ?? fix).length >= 2 ? fuzzy ?? fix : q;
     const results = await Promise.allSettled([
-      getJSON<any>(endpoint("ac1", { l: lang }) + enc(base), { timeout: 1500 }).then((d) => d[1]),
+      getJSON<any>(endpoint("ac1", { l: lang }) + enc(base), { timeout: 1000 }).then((d) => d[1]),
       getJSON<any>(
         endpoint("wiki", { l: lang }) + "action=opensearch&limit=6&redirects=resolve&search=" + enc(base),
-        { timeout: 1500 },
+        { timeout: 1000 },
       ).then((d) => d[1]),
-      getJSON<any>(endpoint("ac2") + enc(base), { timeout: 1500 }).then((d) => d[1]),
+      getJSON<any>(endpoint("ac2") + enc(base), { timeout: 1000 }).then((d) => d[1]),
     ]);
     const seen = new Set<string>([q.toLowerCase()]);
     const list: string[] = [];
+    if (fuzzy && fuzzy.toLowerCase() !== q.toLowerCase()) {
+      seen.add(fuzzy.toLowerCase());
+      list.push(fuzzy);
+    }
     const ql = base.toLowerCase();
     for (const p of PRODUCTS as any[]) {
       if (list.length >= 3) break;
@@ -192,7 +205,7 @@ async function suggest(q: string, lang: string) {
           list.push(v);
         }
       }
-    let corrected: string | null = fix !== q ? fix : null;
+    let corrected: string | null = fuzzy ?? (fix !== q ? fix : null);
     if (!corrected && !list.length && q.length >= 4) corrected = await wikiSuggestion(q, lang);
     const completion = list.find((v) => v.toLowerCase().startsWith(base.toLowerCase()) && v.length > base.length) ?? null;
     return { list: list.slice(0, 8), fix: corrected, completion };
@@ -203,29 +216,41 @@ async function suggest(q: string, lang: string) {
 async function search(original: string, raw: boolean) {
   const started = Date.now();
   const lang = detectLang(original);
-  let term = raw ? original : autocorrect(original);
+  const localFix = raw ? original : autocorrect(original);
+  const localFuzzy = raw ? null : suggestFuzzyCorrection(localFix, PRODUCT_WORDS);
+  let term = localFuzzy ?? localFix;
 
-  // 1. Correction pass (spelling service + encyclopedia "did you mean").
-  let pagesP = wikiPages(term, lang);
-  if (!raw) {
-    const [spelled, pagesRes] = await Promise.all([
-      spellcheck(term, lang),
-      pagesP.then(
-        (v) => ({ ok: true, v }),
-        () => ({ ok: false, v: [] as any[] }),
-      ),
-    ]);
+  // 1. Run primary encyclopedia + local correction + instant/global jobs in parallel for speed.
+  const latinGuess = /^[\p{Script=Latin}\p{N}\s\p{P}]+$/u.test(term);
+  const pagesP = wikiPages(term, lang).catch(() => [] as any[]);
+  // Skip remote spellcheck when every word is already known (brands, names, tech terms)
+  // or when local fuzzy correction already fixed the query (prevents e.g. MikroTik -> Mitotic).
+  const words = term.match(/\p{L}{3,}/gu) ?? [];
+  const allKnown =
+    words.length > 0 && words.every((w) => isKnownTerm(w, PRODUCT_WORDS));
+  const spellP =
+    raw || allKnown || Boolean(localFuzzy) || localFix !== original
+      ? Promise.resolve(null)
+      : spellcheck(term, lang);
+  const earlyInstantP = getJSON<any>(endpoint("ia") + enc(term), { timeout: 1800 }).catch(() => null);
+  const earlySci1P = getJSON<any>(endpoint("sci1") + enc(term), { timeout: 2200 }).catch(() => null);
+  const earlyCodeP = latinGuess
+    ? getJSON<any>(endpoint("code") + enc(term), { timeout: 1800 }).catch(() => null)
+    : Promise.resolve(null);
+
+  const [spelled, initialPages] = await Promise.all([spellP, pagesP]);
+  let pages = initialPages;
+  if (!raw && !allKnown && !localFuzzy) {
     let next = spelled;
-    if (!next && pagesRes.ok && !pagesRes.v.length && term.length >= 4) next = await wikiSuggestion(term, lang);
+    if (!next && !pages.length && term.length >= 4) {
+      next = await wikiSuggestion(term, lang);
+    }
     if (next && next.toLowerCase() !== term.toLowerCase()) {
       term = next;
-      pagesP = wikiPages(term, lang);
-    } else pagesP = Promise.resolve(pagesRes.v);
+      pages = await wikiPages(term, lang).catch(() => pages);
+    }
   }
   const corrected = term !== original ? term : null;
-
-  // 2. Cross-language bridge: global sources are queried in English.
-  const pages = await pagesP.catch(() => [] as any[]);
   let translated = term;
   const q0 = term.toLowerCase();
   const bridge =
@@ -357,7 +382,7 @@ async function search(original: string, raw: boolean) {
 
   if (panel && top?.pageprops?.wikibase_item)
     job(
-      getJSON<any>(endpoint("wd") + top.pageprops.wikibase_item, { timeout: 3000 }).then((d) => {
+      getJSON<any>(endpoint("wd") + top.pageprops.wikibase_item, { timeout: 1400 }).then((d) => {
         const site = d.entities?.[top.pageprops.wikibase_item]?.claims?.P856?.[0]?.mainsnak?.datavalue?.value;
         if (site && panel) {
           panel.website = site;
@@ -383,9 +408,11 @@ async function search(original: string, raw: boolean) {
       "wiki-en",
     );
 
-  // Instant answers: abstract, official site, dictionary definition.
+  // Instant answers: reuse parallel early fetch when query matches.
+  const instantP = translated === term && !corrected ? earlyInstantP : getJSON<any>(endpoint("ia") + enc(translated), { timeout: 1800 });
   job(
-    getJSON<any>(endpoint("ia") + enc(translated), { timeout: 3200 }).then((d) => {
+    instantP.then((d) => {
+      if (!d) return;
       if (d.AbstractURL && d.AbstractText)
         add({ title: d.Heading || translated, url: d.AbstractURL, snippet: clean(d.AbstractText), kind: "ref" }, 1, { loose: true });
       for (const r of (d.Results ?? []).slice(0, 2))
@@ -451,10 +478,11 @@ async function search(original: string, raw: boolean) {
       "hub",
     );
 
-  // Science: open scholarly graph + biomedical literature.
+  // Science: open scholarly graph + biomedical literature (tight timeouts for speed).
+  const sci1P = translated === term && !corrected ? earlySci1P : getJSON<any>(endpoint("sci1") + enc(translated), { timeout: 2200 });
   job(
-    getJSON<any>(endpoint("sci1") + enc(translated)).then((d) =>
-      (d.results ?? []).forEach((r: any, i: number) => {
+    sci1P.then((d) =>
+      (d?.results ?? []).forEach((r: any, i: number) => {
         const landing = r.primary_location?.landing_page_url;
         const url = r.doi || (landing && trustOf(landing) >= MIN_TRUST ? landing : null);
         if (!url || !r.display_name) return;
@@ -476,7 +504,7 @@ async function search(original: string, raw: boolean) {
       getJSON<any>(
         endpoint("sci2") +
           enc('TITLE_ABS:"' + translated.replaceAll('"', " ") + '" AND SRC:MED AND NOT PUB_TYPE:"Retracted Publication"'),
-        { timeout: 4800 },
+        { timeout: 2200 },
       ).then((d) =>
         (d.resultList?.result ?? [])
           .filter((r: any) => /^\d+$/.test(r.id))
@@ -498,7 +526,7 @@ async function search(original: string, raw: boolean) {
   if (newsTerms.length && latin)
     job(
       cached("nw:" + newsTerms.join(" "), 6e5, () =>
-        getJSON<any>(endpoint("news") + enc(newsTerms.length > 1 ? '"' + newsTerms.join(" ") + '"' : newsTerms[0]), { timeout: 4800 }),
+        getJSON<any>(endpoint("news") + enc(newsTerms.length > 1 ? '"' + newsTerms.join(" ") + '"' : newsTerms[0]), { timeout: 2000 }),
       ).then((d) => {
         let n = 0;
         for (const a of d.articles ?? []) {
@@ -512,10 +540,11 @@ async function search(original: string, raw: boolean) {
     );
 
   // Programming answers (accepted only).
-  if (latin)
+  if (latin) {
+    const codeP = translated === term && !corrected && latinGuess ? earlyCodeP : getJSON<any>(endpoint("code") + enc(translated), { timeout: 1800 });
     job(
-      getJSON<any>(endpoint("code") + enc(translated)).then((d) =>
-        (d.items ?? [])
+      codeP.then((d) =>
+        (d?.items ?? [])
           .filter((r: any) => r.score > 0)
           .forEach((r: any, i: number) =>
             add({
@@ -528,10 +557,11 @@ async function search(original: string, raw: boolean) {
       ),
       "code",
     );
+  }
 
   // Images: free media library + space agency archive.
   job(
-    getJSON<any>(endpoint("commons") + enc(translated)).then((d) =>
+    getJSON<any>(endpoint("commons") + enc(translated), { timeout: 2200 }).then((d) =>
       ((d.query?.pages ?? []) as any[])
         .sort((a, b) => (a.index ?? 99) - (b.index ?? 99))
         .forEach((p) => {
@@ -543,7 +573,7 @@ async function search(original: string, raw: boolean) {
     "img-a",
   );
   job(
-    getJSON<any>(endpoint("space") + enc(translated)).then((d) =>
+    getJSON<any>(endpoint("space") + enc(translated), { timeout: 2000 }).then((d) =>
       (d.collection?.items ?? []).forEach((item: any) => {
         const m = item.data?.[0];
         if (!m?.nasa_id || !item.links?.[0]?.href) return;
@@ -555,10 +585,30 @@ async function search(original: string, raw: boolean) {
     "img-b",
   );
 
-  const settled = await Promise.allSettled(jobs);
-  const failed = settled.filter((r) => r.status === "rejected").length;
-  if (process.env.NODE_ENV !== "production")
-    settled.forEach((r, i) => r.status === "rejected" && console.warn("[search] failed:", names[i], String(r.reason)));
+  // Add direct ecosystem cards when searching for Sipan Danielyan / RoyalArm / translator.
+  if (/(sipan|danielyan|սիփան|դանիելյան|сипан|даниелян|royalarm|haylingo|kinoarm)/i.test(term)) {
+    const ecoCards: Omit<Hit, "host" | "trust" | "engines">[] = [
+      { title: "Sipan Danielyan — Official Portfolio (royalarm.uk)", url: "https://www.royalarm.uk/", snippet: "IT Infrastructure & Network Specialist | Web Developer in Armenia.", kind: "web", official: true },
+      { title: "Search — Trusted Global Search (ai.royalarm.uk)", url: "https://ai.royalarm.uk/", snippet: "Fast multilingual search across verified sources, science, news, and software.", kind: "web", official: true },
+      { title: "Translator — Armenian, English & Russian", url: "https://ai.royalarm.uk/translate", snippet: "Translate text between Armenian, English, and Russian with voice playback.", kind: "web", official: true },
+      { title: "Software Catalog (shop.royalarm.uk)", url: "https://shop.royalarm.uk/", snippet: "Curated software catalog with official links and guides.", kind: "software", official: true },
+      { title: "KinoArm — Movies, Cartoons & Albums", url: "https://kinoarm.royalarm.uk/", snippet: "Browse cartoons, dramas, anime, age filters, and themed albums.", kind: "web", official: true },
+      { title: "HayLingo — English Learning (armeng.royalarm.uk)", url: "https://armeng.royalarm.uk/", snippet: "Interactive Armenian-to-English learning platform.", kind: "web", official: true },
+      { title: "IT Support & Specialists (it.royalarm.uk)", url: "https://it.royalarm.uk/", snippet: "Remote and on-site IT support and service requests.", kind: "web", official: true },
+    ];
+    ecoCards.forEach((c, i) => add(c, i, { trust: 99, loose: true, boost: 45 }));
+  }
+
+  // Soft overall deadline so slow upstreams never stall the search UI.
+  let timedOut = false;
+  const deadline = new Promise<"timeout">((resolve) => setTimeout(() => resolve("timeout"), 2800));
+  const settledOrTimeout = await Promise.race([Promise.allSettled(jobs), deadline]);
+  const failed =
+    settledOrTimeout === "timeout"
+      ? ((timedOut = true), 1)
+      : settledOrTimeout.filter((r) => r.status === "rejected").length;
+  if (process.env.NODE_ENV !== "production" && Array.isArray(settledOrTimeout))
+    settledOrTimeout.forEach((r, i) => r.status === "rejected" && console.warn("[search] failed:", names[i], String(r.reason)));
   const list = [...hits.values()].sort((a, b) => b.score! - a.score!).slice(0, 48);
   return {
     q: original,
@@ -569,7 +619,7 @@ async function search(original: string, raw: boolean) {
     hits: list.map(({ score, ...h }) => h),
     images: images.slice(0, 18),
     panel,
-    partial: failed > 0,
+    partial: failed > 0 || timedOut,
     checked: jobs.length + 1,
     took: Date.now() - started,
   };

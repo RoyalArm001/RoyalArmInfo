@@ -983,6 +983,8 @@
   display: flex;
   align-items: center;
   gap: 16px;
+  max-width: 1220px;
+  margin: 0 auto;
   padding: 4px 0 14px;
 }
 
@@ -1006,6 +1008,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  max-width: 1220px;
+  margin: 0 auto;
   overflow-x: auto;
   scrollbar-width: none;
   padding: 4px 0 12px;
@@ -1046,7 +1050,8 @@
 }
 
 .metaBanner {
-  margin: 12px 0 6px;
+  max-width: 1220px;
+  margin: 12px auto 6px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1072,20 +1077,23 @@
 
 .resultsGrid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 330px;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
   gap: 24px;
   align-items: start;
-  margin-top: 10px;
+  width: 100%;
+  max-width: 1220px;
+  margin: 12px auto 0;
   padding-bottom: 36px;
 }
 
 .resultsGridFull {
-  grid-template-columns: minmax(0, 780px);
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .hitList {
   display: grid;
   gap: 10px;
+  min-width: 0;
 }
 
 .card {
@@ -1172,7 +1180,8 @@
 
 .panel {
   position: sticky;
-  top: 18px;
+  top: 72px;
+  min-width: 0;
   padding: 18px;
   border-radius: 20px;
   border: 1px solid var(--border);
@@ -1181,11 +1190,13 @@
   box-shadow: var(--shadow);
   display: grid;
   gap: 12px;
+  overflow-wrap: anywhere;
 }
 
 .panelImg {
   width: 100%;
-  max-height: 200px;
+  aspect-ratio: 16 / 10;
+  max-height: 210px;
   object-fit: cover;
   border-radius: 13px;
   background: var(--surface-soft);
@@ -1562,11 +1573,15 @@
 
 @media (max-width: 920px) {
   .resultsGrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
   }
   .panel {
     position: static;
     order: -1;
+  }
+  .panelImg {
+    max-height: 180px;
   }
 }
 

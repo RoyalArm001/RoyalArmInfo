@@ -12,6 +12,7 @@ export async function GET(req: NextRequest) {
   const q = (p.get("q") || "").trim();
   const tab = (p.get("tab") || "popular").trim();
   const genre = (p.get("genre") || "").trim() || undefined;
+  const ageRating = (p.get("age") || "").trim() || undefined;
   const rawSort = p.get("sort");
   const sort = rawSort === "rating" || rawSort === "views" || rawSort === "year" ? rawSort : "latest";
   const lang: Lang = p.get("lang") === "en" ? "en" : p.get("lang") === "ru" ? "ru" : "hy";
@@ -23,8 +24,8 @@ export async function GET(req: NextRequest) {
     let cards;
     let total;
     if (tab === "all") {
-      const movies = queryMovies({q,genreSlug:genre,sort,limit,offset});
-      const series = querySeries({q,genreSlug:genre,sort,limit,offset});
+      const movies = queryMovies({q,genreSlug:genre,ageRating,sort,limit,offset});
+      const series = ageRating ? { items: [], total: 0 } : querySeries({q,genreSlug:genre,sort,limit,offset});
       cards = [...movies.items,...series.items];
       total = movies.total + series.total;
     } else if (tab === "series") {
@@ -32,23 +33,23 @@ export async function GET(req: NextRequest) {
       cards = res.items;
       total = res.total;
     } else if (tab === "armenian") {
-      const res = queryMovies({ category: "armenian", q, genreSlug: genre, sort, limit, offset });
+      const res = queryMovies({ category: "armenian", q, genreSlug: genre, ageRating, sort, limit, offset });
       cards = res.items;
       total = res.total;
     } else if (tab === "cartoons") {
-      const res = queryMovies({ category: "cartoon", q, genreSlug: genre, sort, limit, offset });
+      const res = queryMovies({ category: "cartoon", q, genreSlug: genre, ageRating, sort, limit, offset });
       cards = res.items;
       total = res.total;
     } else if (tab === "anime") {
-      const res = queryMovies({ category: "anime", q, genreSlug: genre, sort, limit, offset });
+      const res = queryMovies({ category: "anime", q, genreSlug: genre, ageRating, sort, limit, offset });
       cards = res.items;
       total = res.total;
     } else if (tab === "free") {
-      const res = queryMovies({ playableOnly: true, q, genreSlug: genre, sort, limit, offset });
+      const res = queryMovies({ playableOnly: true, q, genreSlug: genre, ageRating, sort, limit, offset });
       cards = res.items;
       total = res.total;
     } else {
-      const res = queryMovies({ q, genreSlug: genre, sort, playableOnly, limit, offset });
+      const res = queryMovies({ q, genreSlug: genre, ageRating, sort, playableOnly, limit, offset });
       cards = res.items;
       total = res.total;
     }

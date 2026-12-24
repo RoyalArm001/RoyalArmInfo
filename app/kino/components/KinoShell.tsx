@@ -47,6 +47,8 @@ export default function KinoShell({ children }: { children: ReactNode }) {
           movies: "Movies",
           series: "Series",
           cartoons: "Cartoons",
+          dramas: "Dramas",
+          albums: "Albums",
           anime: "Anime",
           armenian: "Armenian",
           genres: "Genres",
@@ -63,6 +65,8 @@ export default function KinoShell({ children }: { children: ReactNode }) {
             movies: "Фильмы",
             series: "Сериалы",
             cartoons: "Мультфильмы",
+            dramas: "Драмы",
+            albums: "Альбомы",
             anime: "Аниме",
             armenian: "Армянские",
             genres: "Жанры",
@@ -78,6 +82,8 @@ export default function KinoShell({ children }: { children: ReactNode }) {
             movies: "Ֆիլմեր",
             series: "Սերիալներ",
             cartoons: "Մուլտֆիլմեր",
+            dramas: "Դրամաներ",
+            albums: "Ալբոմներ",
             anime: "Անիմե",
             armenian: "Հայկական",
             genres: "Ժանրեր",
@@ -122,6 +128,12 @@ export default function KinoShell({ children }: { children: ReactNode }) {
           </a>
           <a href={p("/cartoons")} className={active("/cartoons") ? "is-active" : ""}>
             {L.cartoons}
+          </a>
+          <a href={p("/genre/drama")} className={active("/genre/drama") ? "is-active" : ""}>
+            {L.dramas}
+          </a>
+          <a href={p("/collections")} className={active("/collections") ? "is-active" : ""}>
+            {L.albums}
           </a>
           <a href={p("/anime")} className={active("/anime") ? "is-active" : ""}>
             {L.anime}

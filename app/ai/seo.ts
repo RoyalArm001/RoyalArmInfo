@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ECOSYSTEM_KEYWORDS, ECOSYSTEM_OWNER } from "../../lib/ecosystem";
 import { LANG_META, SUPPORTED_LANGS, type Lang } from "./i18n";
 
 const origin = "https://ai.royalarm.uk";
@@ -60,6 +61,26 @@ export function searchMetadata(page: Page, language?: Lang): Metadata {
     manifest: "/manifest.webmanifest?app=search" + (language ? "&lang=" + language : ""),
     title: { absolute: title },
     description,
+    keywords: [
+      ...ECOSYSTEM_KEYWORDS,
+      ...(page === "translate"
+        ? [
+            "Armenian translator",
+            "հայերեն թարգմանիչ",
+            "армянский переводчик",
+            "English to Armenian",
+            "Russian to Armenian",
+          ]
+        : [
+            "trusted search",
+            "multilingual search",
+            "հուսալի որոնում",
+            "поиск программ",
+          ]),
+    ],
+    authors: [{ name: ECOSYSTEM_OWNER.name, url: ECOSYSTEM_OWNER.url }],
+    creator: ECOSYSTEM_OWNER.name,
+    publisher: ECOSYSTEM_OWNER.brand,
     alternates: { canonical: url, languages },
     icons: {
       icon: [192, 512].map(n => ({ url: "/assets/icon-search-" + n + ".png", sizes: n + "x" + n, type: "image/png" })),

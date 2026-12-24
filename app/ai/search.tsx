@@ -42,7 +42,7 @@ import {
 } from "lucide-react";
 import { InstallEventCapture, MobileInstallGuide, mobileText, useSearchInstall } from "./mobile-install";
 import AppLauncher from "./app-launcher";
-import { autocorrect } from "./fixes";
+import { autocorrect, suggestFuzzyCorrection } from "./fixes";
 import {
   detectBrowserLang,
   LANG_META,
@@ -186,7 +186,10 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
   softwareModeRef.current = softwareMode;
 
   const q = value.trim();
-  const clientFix = useMemo(() => autocorrect(q), [q]);
+  const clientFix = useMemo(() => {
+    const direct = autocorrect(q);
+    return suggestFuzzyCorrection(direct) ?? direct;
+  }, [q]);
 
   const activeScene = sceneOverride ?? weather?.scene ?? "partly";
   const activeDay = dayOverride ?? weather?.day ?? true;
@@ -213,9 +216,10 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
   function runSearch(text: string, raw = false, pushHistory = true, defaultFilter: "" | Kind = "") {
     const cleaned = text.replace(/\s+/g, " ").trim();
     if (!cleaned) return;
-    const next = raw ? cleaned : autocorrect(cleaned);
+    const direct = raw ? cleaned : autocorrect(cleaned);
+    const next = raw ? cleaned : suggestFuzzyCorrection(direct) ?? direct;
     setOriginal(cleaned);
-    setCorrectedFrom(next !== cleaned ? cleaned : "");
+    setCorrectedFrom(next.toLowerCase() !== cleaned.toLowerCase() ? cleaned : "");
     setValue(next);
     setRawMode(raw);
     setMenuOpen(false);
@@ -352,7 +356,7 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
         setOptions(unique);
         setCompletion(data.completion || null);
       } catch {}
-    }, 120);
+    }, 90);
     return () => {
       window.clearTimeout(timer);
       ctrl.abort();
@@ -1037,6 +1041,7 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
           const isLast = step === totalSteps - 1;
           const showWindows = isWindows && browserTab !== "safari" && step < 2;
           const installerUrl = "/api/search/windows?lang=" + lang;
+          const extensionUrl = "/api/search/extension?lang=" + lang;
           const settingsStartup =
             browserTab === "edge"
               ? "edge://settings/startHomeNTP"
@@ -1092,10 +1097,20 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
                       </svg>
                       {t.wizard.windows.title}
                     </h3>
-                    <p>{t.wizard.windows.hint}</p>
+                    <p>
+                      {lang === "en"
+                        ? "For opening Search automatically in every New Tab (Chrome / Edge / Brave), download the Extension ZIP, unzip it, open chrome://extensions, turn on Developer mode, and click Load unpacked."
+                        : lang === "ru"
+                          ? "Чтобы поиск открывался в каждой новой вкладке (Chrome / Edge / Brave), скачайте ZIP-расширение, распакуйте, откройте chrome://extensions, включите режим разработчика и нажмите «Загрузить распакованное»."
+                          : "Որպեսզի նոր ներդիր (New Tab) բացելիս միանգամից բացվի Ձեր որոնումը (Chrome / Edge / Brave), ներբեռնեք Extension ZIP-ը, բացեք արխիվը, մտեք chrome://extensions, միացրեք Developer mode-ը և սեղմեք Load unpacked։"}
+                    </p>
                     <div className={s.windowsActions}>
-                      <a className={s.primaryBtn} href={installerUrl} download="Search-Setup.cmd">
-                        <Download size={16} /> {t.wizard.windows.download}
+                      <a className={s.primaryBtn} href={extensionUrl} download="Search-NewTab-Extension.zip">
+                        <Download size={16} />{" "}
+                        {lang === "en" ? "New Tab Extension (.zip)" : lang === "ru" ? "Расширение New Tab (.zip)" : "New Tab Extension (.zip)"}
+                      </a>
+                      <a href={installerUrl} download="Search-Setup.cmd">
+                        <Download size={15} /> {t.wizard.windows.download}
                       </a>
                       <a href={installerUrl + "&preview=1"} target="_blank" rel="noopener noreferrer">
                         <Code2 size={15} /> {t.wizard.windows.preview}

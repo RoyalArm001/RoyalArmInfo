@@ -14,7 +14,10 @@
   position: absolute;
   top: calc(100% + 10px);
   right: 0;
-  width: min(332px, calc(100vw - 24px));
+  width: min(344px, calc(100vw - 24px));
+  max-height: min(640px, calc(100dvh - 82px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 14px;
   border-radius: 22px;
   border: 1px solid rgba(165, 212, 255, 0.2);
@@ -26,6 +29,16 @@
   display: grid;
   gap: 10px;
   animation: popIn 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.divider {
+  height: 1px;
+  background: rgba(165, 212, 255, 0.14);
+  margin: 2px 4px;
+}
+
+.panelLight .divider {
+  background: rgba(18, 52, 86, 0.1);
 }
 
 .panelLight {

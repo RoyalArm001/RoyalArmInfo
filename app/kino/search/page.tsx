@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Search as SearchIcon } from "lucide-react";
+import { AGE_RATINGS } from "../../../lib/kino/collections";
 import type { MediaCard } from "../../../lib/kino/types";
 import { useKino } from "../components/KinoProvider";
 import MovieCard from "../components/MovieCard";
@@ -10,16 +11,26 @@ export default function SearchPage() {
   const { lang } = useKino();
   const [q, setQ] = useState("");
   const [tab, setTab] = useState<"all" | "series" | "armenian" | "cartoons" | "anime">("all");
+  const [age, setAge] = useState("");
   const [items, setItems] = useState<MediaCard[]>([]);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.get("age")) setAge(sp.get("age") || "");
+    if (sp.get("q")) setQ(sp.get("q") || "");
+  }, []);
 
   useEffect(() => {
     const ctrl = new AbortController();
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
+        const params = new URLSearchParams({ q: q.trim(), tab, limit: "40" });
+        if (age) params.set("age", age);
         const res = await fetch(
-          `/api/kino?${new URLSearchParams({ q: q.trim(), tab, limit: "40" })}`,
+          `/api/kino?${params}`,
           { signal: ctrl.signal },
         );
         const data = await res.json();
@@ -28,12 +39,12 @@ export default function SearchPage() {
       } finally {
         if (!ctrl.signal.aborted) setLoading(false);
       }
-    }, 180);
+    }, 150);
     return () => {
       clearTimeout(timer);
       ctrl.abort();
     };
-  }, [q, tab]);
+  }, [q, tab, age]);
 
   return (
     <main className="kn-main" id="main-content">
@@ -72,6 +83,26 @@ export default function SearchPage() {
             onClick={() => setTab(id as typeof tab)}
           >
             {label}
+          </button>
+        ))}
+      </div>
+
+      <div className="kn-genre-pills" role="group" aria-label="Age rating filter">
+        <button
+          type="button"
+          className={`kn-pill ${age === "" ? "is-active" : ""}`}
+          onClick={() => setAge("")}
+        >
+          {lang === "en" ? "All ages" : lang === "ru" ? "Все возрасты" : "Բոլոր տարիքները"}
+        </button>
+        {AGE_RATINGS.map((rating) => (
+          <button
+            key={rating}
+            type="button"
+            className={`kn-pill ${age === rating ? "is-active" : ""}`}
+            onClick={() => setAge((prev) => (prev === rating ? "" : rating))}
+          >
+            {rating}
           </button>
         ))}
       </div>

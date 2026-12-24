@@ -51,6 +51,7 @@ export default function MovieCard({ item, rank }: { item: MediaCard; rank?: numb
       <span className="kn-card-sub">
         {[
           item.release_year,
+          item.age_rating,
           item.media_type === "series"
             ? lang === "en"
               ? "Series"

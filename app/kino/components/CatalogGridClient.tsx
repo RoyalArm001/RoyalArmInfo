@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Clapperboard } from "lucide-react";
+import { AGE_RATINGS } from "../../../lib/kino/collections";
 import { pickGenreName, type GenreRow, type MediaCard } from "../../../lib/kino/types";
 import { useKino } from "./KinoProvider";
 import MovieCard from "./MovieCard";
@@ -23,6 +24,7 @@ export default function CatalogGridClient({
 }) {
   const { basePath, lang } = useKino();
   const [sort, setSort] = useState<"default" | "rating" | "year" | "views">("default");
+  const [age, setAge] = useState<string>("");
 
   const [more,setMore] = useState<MediaCard[]>([]);
   const [loading,setLoading] = useState(false);
@@ -49,7 +51,9 @@ export default function CatalogGridClient({
     observer.observe(trigger.current);
     return () => observer.disconnect();
   },[offset,loading,failed]);
-  const sorted = [...items,...more].sort((a, b) => {
+  const sorted = [...items,...more]
+    .filter((a) => !age || a.age_rating === age)
+    .sort((a, b) => {
     if (sort === "rating") return (b.rating || 0) - (a.rating || 0);
     if (sort === "year") return (b.release_year || 0) - (a.release_year || 0);
     if (sort === "views") return (b.views || 0) - (a.views || 0);
@@ -77,6 +81,26 @@ export default function CatalogGridClient({
             <option value="views">{lang === "en" ? "Most Viewed" : lang === "ru" ? "По просмотрам" : "Ամենադիտված"}</option>
           </select>
         </div>
+      </div>
+
+      <div className="kn-genre-pills" role="group" aria-label="Age rating filter">
+        <button
+          type="button"
+          className={`kn-pill ${age === "" ? "is-active" : ""}`}
+          onClick={() => setAge("")}
+        >
+          {lang === "en" ? "All ages" : lang === "ru" ? "Все возрасты" : "Բոլոր տարիքները"}
+        </button>
+        {AGE_RATINGS.map((rating) => (
+          <button
+            key={rating}
+            type="button"
+            className={`kn-pill ${age === rating ? "is-active" : ""}`}
+            onClick={() => setAge((prev) => (prev === rating ? "" : rating))}
+          >
+            {rating}
+          </button>
+        ))}
       </div>
 
       {genres && genres.length > 0 && (
