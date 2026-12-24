@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { robotsText } from "./lib/crawl";
+import { publisher } from "./lib/kino/ads";
 import openFilms from "./lib/kino/open-films.json";
 
 const KINO_STATIC_KEYS = new Set(openFilms.map((f) => `${f.media_type}:${f.slug}`));
@@ -98,6 +99,13 @@ function rewritePublicPage(request, destination) {
 export function proxy(request) {
   const hostname = getHostname(request);
   const pathname = request.nextUrl.pathname;
+  // AdSense checks the apex domain even when only its cinema subdomains serve ads.
+  if (pathname === "/ads.txt" && ["royalarm.uk", "www.royalarm.uk", kinoHostname, filmHostname].includes(hostname)) {
+    return new Response(`google.com, ${publisher}, DIRECT, f08c47fec0942fa0\n`, {
+      headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=3600" },
+    });
+  }
+
   if (pathname.startsWith("/api/kino/")) {
     if (isKinoReadOnly() && pathname !== "/api/kino/catalog" && !pathname.startsWith("/api/kino/media/")) {
       return NextResponse.json({error:"Այս գործողությունը պահանջում է գրելի տվյալների բազա։"}, {status:503});

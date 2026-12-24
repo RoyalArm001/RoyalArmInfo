@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import type { Metadata } from "next";
+import { adClient } from "../../lib/kino/ads";
 import { catalogOnly } from "../../lib/kino/db";
 import { listGenres } from "../../lib/kino/queries";
 import type { ReactNode } from "react";
@@ -33,6 +34,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const images = [ctx.origin + "/assets/kino/spring.webp"];
   return {
     metadataBase: new URL(ctx.origin), title: {absolute: title}, description, applicationName: "KinoArm",
+    other: { "google-adsense-account": adClient },
     icons: {icon: "/assets/icon-kino-192.png", apple: "/assets/icon-kino-192.png"},
     appleWebApp: {capable:true,title:"KinoArm"}, manifest: "/manifest.webmanifest",
     alternates: {canonical:url, languages:{hy:"https://kinoarm.royalarm.uk"+pathname,en:"https://film.royalarm.uk"+pathname}},
@@ -49,17 +51,10 @@ export const viewport = {
 export default async function KinoLayout({ children }: { children: ReactNode }) {
   const ctx = await getKinoContext();
   return (
-    <>
-      <script
-        async
-        src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5790357752285157"
-        crossOrigin="anonymous"
-      />
-      <div className="kino-root">
-        <KinoProvider catalogOnly={catalogOnly} basePath={ctx.basePath} siteName={ctx.siteName} defaultLang={ctx.defaultLang}>
-          <KinoShell>{children}</KinoShell>
-        </KinoProvider>
-      </div>
-    </>
+    <div className="kino-root">
+      <KinoProvider catalogOnly={catalogOnly} basePath={ctx.basePath} siteName={ctx.siteName} defaultLang={ctx.defaultLang}>
+        <KinoShell>{children}</KinoShell>
+      </KinoProvider>
+    </div>
   );
 }

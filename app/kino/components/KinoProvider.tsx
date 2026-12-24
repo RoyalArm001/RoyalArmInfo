@@ -105,6 +105,8 @@ export default function KinoProvider({
     setLangState(next);
     try {
       localStorage.setItem(LANG_KEY, next);
+      // Auto ads inject elements outside React. Start a clean document when leaving supported languages.
+      if (next === "hy" && document.querySelector("script[data-kino-ads]")) window.location.reload();
     } catch {}
   }, []);
 

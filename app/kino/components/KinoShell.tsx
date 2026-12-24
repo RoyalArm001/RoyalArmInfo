@@ -4,6 +4,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import {
   ArrowUp,
+  ArrowUpRight,
+  AppWindow,
   Download,
   Film,
   Globe2,
@@ -12,12 +14,18 @@ import {
   Search,
   User,
 } from "lucide-react";
+import { adClient } from "../../../lib/kino/ads";
 import AppLauncher from "../../ai/app-launcher";
 import { useKino } from "./KinoProvider";
 
 export default function KinoShell({ children }: { children: ReactNode }) {
   const { basePath, siteName, lang, setLang, installPrompt, promptInstall } = useKino();
   const pathname = usePathname() || "";
+  // Wait for KinoProvider to restore the visitor's language before requesting ads.
+  const [ready, setReady] = useState(false);
+  useEffect(() => { setReady(true); }, []);
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+  const publicPage = !/^\/(?:kino\/)?(?:admin|profile|favorites|history)(?:\/|$)/.test(pathname);
   const [scrolled, setScrolled] = useState(false);
   const [showTop, setShowTop] = useState(false);
 
@@ -142,6 +150,18 @@ export default function KinoShell({ children }: { children: ReactNode }) {
       </header>
 
       {children}
+
+      {publicPage && lang === "hy" && (
+        <aside className="kn-promo" aria-label="Գովազդ">
+          <AppWindow size={29} aria-hidden />
+          <div><small>Գովազդ</small><strong>Ծրագրեր և տեղադրման ուղեցույցներ</strong></div>
+          <a href="https://shop.royalarm.uk/">Բացել կատալոգը <ArrowUpRight size={17} aria-hidden /></a>
+        </aside>
+      )}
+      {publicPage && ready && lang !== "hy" && (
+        <script async data-kino-ads="" crossOrigin="anonymous"
+          src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adClient}`} />
+      )}
 
       <footer className="kn-footer">
         <a href="https://www.royalarm.uk/">{lang === "hy" ? "Գլխավոր կայք" : "Main website"}</a>

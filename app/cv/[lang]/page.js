@@ -37,7 +37,7 @@ export default async function Resume({ params }) {
     <main id="main-content" className="resume-sheet" lang={lang}>
       <PageTranslation fixedLanguage={lang} />
       <nav className="resume-tools" aria-label={hy ? "CV-ի գործիքներ" : "CV tools"}>
-        <a href="/#resume">{hy ? "← Պորտֆոլիո" : "← Portfolio"}</a>
+        <a href={hy ? "/hy#resume" : "/#resume"}>{hy ? "← Պորտֆոլիո" : "← Portfolio"}</a>
         <a href={hy ? "/cv/en" : "/cv/hy"} lang={hy ? "en" : "hy"}>{hy ? "English" : "Հայերեն"}</a>
         <PrintButton>{hy ? "Արտահանել PDF" : "Export PDF"}</PrintButton>
       </nav>

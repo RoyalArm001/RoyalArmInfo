@@ -131,6 +131,7 @@ export default function SiteEntryLoader() {
       );
 
     if (
+      document.querySelector("[data-profile-page]") ||
       isSearchCrawler ||
       document.documentElement.dataset.skipEntryLoader === "1" ||
       isExcludedRoute(hostname, pathname) ||
