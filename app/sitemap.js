@@ -1,4 +1,4 @@
-import { BASE_URL, HREFLANG_MAP, PORTRAIT, ROUTE_PATHS } from "./portfolio/engineer-data";
+import { BASE_URL, HREFLANG_MAP, PORTRAIT, ROUTE_PATHS } from "./portfolio/data";
 
 export default function sitemap() {
   const cvLanguages = { hy: BASE_URL + "/cv/hy", en: BASE_URL + "/cv/en" };
@@ -6,7 +6,7 @@ export default function sitemap() {
     ...Object.entries(ROUTE_PATHS).map(([lang, path]) => ({
       url: BASE_URL + path,
       changeFrequency: "weekly",
-      priority: lang === "hy" ? 1 : 0.9,
+      priority: lang === "en" ? 1 : 0.9,
       images: [BASE_URL + PORTRAIT],
       alternates: { languages: HREFLANG_MAP },
     })),

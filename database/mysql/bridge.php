@@ -24,7 +24,9 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $configPaths = [
     dirname(__DIR__) . '/royalarm-db-config.php',
+    dirname(__DIR__, 2) . '/royalarm-db-config.php',
     dirname(__DIR__) . '/config.php',
+    dirname(__DIR__, 2) . '/config.php',
     __DIR__ . '/config.php',
 ];
 $config = null;

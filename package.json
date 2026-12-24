@@ -5,13 +5,15 @@
   "scripts": {
     "dev": "next dev --webpack",
     "build": "next build --webpack",
-    "start": "next start"
+    "start": "next start",
+    "export:cpanel": "node scripts/export-cpanel.mjs"
   },
   "engines": {
     "node": ">=22.13.0"
   },
   "dependencies": {
     "@upstash/redis": "^1.35.6",
+    "@xyflow/react": "^13.1.0",
     "framer-motion": "^15.0.3",
     "hls.js": "^1.7.5",
     "lucide-react": "^1.55.0",

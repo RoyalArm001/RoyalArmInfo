@@ -19,3 +19,5 @@ data/kino/
 database/mysql/config.php
 database/mysql/royalarm-db-config.php
 *.sql.local
+out-cpanel/
+.cpanel-build/

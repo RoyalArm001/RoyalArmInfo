@@ -1,8 +1,8 @@
-import RestoredHome from "../portfolio/RestoredHome";
-import { portfolioMetadata } from "../portfolio/portfolio-seo";
+import Portfolio from "../portfolio/Portfolio";
+import { portfolioMetadata, portfolioStructuredData } from "../portfolio/seo";
 
 export const metadata = portfolioMetadata("ru");
 
 export default function RuHomePage() {
-  return <RestoredHome lang="ru" />;
+  return <Portfolio initialLang="ru" structuredData={portfolioStructuredData("ru")} />;
 }
