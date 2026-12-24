@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { isAdmin } from "../../../lib/admin-auth";
+import { callMainDb, isMainDbConfigured } from "../../../lib/main-db";
 import { getRedis } from "../../../lib/redis";
 
 const required = [
@@ -64,16 +65,27 @@ export async function POST(request) {
       return NextResponse.json({ error: "Լրացրեք պարտադիր դաշտերը։" }, { status: 400 });
     }
 
-    const redis = getRedis();
     const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
     const rateKey = `specialist-application-rate:${ip}`;
-    const attempts = await redis.incr(rateKey);
-    if (attempts === 1) await redis.expire(rateKey, 3600);
-    if (attempts > 5) {
-      return NextResponse.json(
-        { error: "Շատ դիմումներ են ուղարկվել։ Փորձեք ավելի ուշ։" },
-        { status: 429 },
-      );
+    const useMainDb = isMainDbConfigured();
+    if (useMainDb) {
+      const rl = await callMainDb("rate_limit.check", { key: rateKey, windowSec: 3600 });
+      if ((rl.attempts || 0) > 5) {
+        return NextResponse.json(
+          { error: "Շատ դիմումներ են ուղարկվել։ Փորձեք ավելի ուշ։" },
+          { status: 429 },
+        );
+      }
+    } else {
+      const redis = getRedis();
+      const attempts = await redis.incr(rateKey);
+      if (attempts === 1) await redis.expire(rateKey, 3600);
+      if (attempts > 5) {
+        return NextResponse.json(
+          { error: "Շատ դիմումներ են ուղարկվել։ Փորձեք ավելի ուշ։" },
+          { status: 429 },
+        );
+      }
     }
 
     const record = {
@@ -92,9 +104,14 @@ export async function POST(request) {
       details: clean(body.details, 3000),
     };
 
-    await redis.set(recordKey(record.id), record);
-    await redis.lpush(applicationIndexKey, record.id);
-    await redis.ltrim(applicationIndexKey, 0, 9999);
+    if (useMainDb) {
+      await callMainDb("specialists.create", record);
+    } else {
+      const redis = getRedis();
+      await redis.set(recordKey(record.id), record);
+      await redis.lpush(applicationIndexKey, record.id);
+      await redis.ltrim(applicationIndexKey, 0, 9999);
+    }
 
     const { notifyAppUsers } = await import("../../../lib/push");
     await notifyAppUsers({
@@ -118,6 +135,11 @@ export async function GET(request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    if (isMainDbConfigured()) {
+      const data = await callMainDb("specialists.list", { limit: 500 });
+      return NextResponse.json({ applications: data.applications || [] });
+    }
+
     const applications = await loadApplications(getRedis());
     return NextResponse.json({ applications });
   } catch {
@@ -138,23 +160,35 @@ export async function PATCH(request) {
       return NextResponse.json({ error: "Invalid review action" }, { status: 400 });
     }
 
-    const redis = getRedis();
-    const stored = parseRecord(await redis.get(recordKey(id)));
     let updated = null;
-
-    if (stored) {
-      updated = { ...stored, status, reviewedAt: new Date().toISOString() };
-      await redis.set(recordKey(id), updated);
+    if (isMainDbConfigured()) {
+      try {
+        const res = await callMainDb("specialists.review", { id, status });
+        updated = res.application || null;
+      } catch (err) {
+        if (err?.status === 404) {
+          return NextResponse.json({ error: "Application not found" }, { status: 404 });
+        }
+        throw err;
+      }
     } else {
-      const legacy = await redis.lrange(legacyApplicationKey, 0, 9999);
-      const legacyIndex = legacy.findIndex((item) => parseRecord(item)?.id === id);
-      if (legacyIndex !== -1) {
-        updated = {
-          ...parseRecord(legacy[legacyIndex]),
-          status,
-          reviewedAt: new Date().toISOString(),
-        };
-        await redis.lset(legacyApplicationKey, legacyIndex, JSON.stringify(updated));
+      const redis = getRedis();
+      const stored = parseRecord(await redis.get(recordKey(id)));
+
+      if (stored) {
+        updated = { ...stored, status, reviewedAt: new Date().toISOString() };
+        await redis.set(recordKey(id), updated);
+      } else {
+        const legacy = await redis.lrange(legacyApplicationKey, 0, 9999);
+        const legacyIndex = legacy.findIndex((item) => parseRecord(item)?.id === id);
+        if (legacyIndex !== -1) {
+          updated = {
+            ...parseRecord(legacy[legacyIndex]),
+            status,
+            reviewedAt: new Date().toISOString(),
+          };
+          await redis.lset(legacyApplicationKey, legacyIndex, JSON.stringify(updated));
+        }
       }
     }
 

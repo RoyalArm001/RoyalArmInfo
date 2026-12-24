@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { isAdmin } from "../../../lib/admin-auth";
+import { callMainDb, isMainDbConfigured } from "../../../lib/main-db";
 import { getRedis } from "../../../lib/redis";
 
 const required = ["name", "phone", "location", "requestType", "service", "details"];
@@ -16,16 +17,27 @@ export async function POST(request) {
       return NextResponse.json({ error: "Լրացրեք պարտադիր դաշտերը։" }, { status: 400 });
     }
 
-    const redis = getRedis();
     const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
     const rateKey = `service-request-rate:${ip}`;
-    const attempts = await redis.incr(rateKey);
-    if (attempts === 1) await redis.expire(rateKey, 3600);
-    if (attempts > 10) {
-      return NextResponse.json(
-        { error: "Շատ հայտեր են ուղարկվել։ Փորձեք ավելի ուշ։" },
-        { status: 429 },
-      );
+    const useMainDb = isMainDbConfigured();
+    if (useMainDb) {
+      const rl = await callMainDb("rate_limit.check", { key: rateKey, windowSec: 3600 });
+      if ((rl.attempts || 0) > 10) {
+        return NextResponse.json(
+          { error: "Շատ հայտեր են ուղարկվել։ Փորձեք ավելի ուշ։" },
+          { status: 429 },
+        );
+      }
+    } else {
+      const redis = getRedis();
+      const attempts = await redis.incr(rateKey);
+      if (attempts === 1) await redis.expire(rateKey, 3600);
+      if (attempts > 10) {
+        return NextResponse.json(
+          { error: "Շատ հայտեր են ուղարկվել։ Փորձեք ավելի ուշ։" },
+          { status: 429 },
+        );
+      }
     }
 
     const record = {
@@ -46,8 +58,13 @@ export async function POST(request) {
       details: clean(body.details, 3000),
     };
 
-    await redis.lpush("royalarm:service-requests", JSON.stringify(record));
-    await redis.ltrim("royalarm:service-requests", 0, 9999);
+    if (useMainDb) {
+      await callMainDb("service_requests.create", record);
+    } else {
+      const redis = getRedis();
+      await redis.lpush("royalarm:service-requests", JSON.stringify(record));
+      await redis.ltrim("royalarm:service-requests", 0, 9999);
+    }
 
     const { notifyAppUsers } = await import("../../../lib/push");
     await notifyAppUsers({
@@ -69,6 +86,11 @@ export async function GET(request) {
   try {
     if (!isAdmin(request)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (isMainDbConfigured()) {
+      const data = await callMainDb("service_requests.list", { limit: 500 });
+      return NextResponse.json({ requests: data.requests || [] });
     }
 
     const items = await getRedis().lrange("royalarm:service-requests", 0, 499);

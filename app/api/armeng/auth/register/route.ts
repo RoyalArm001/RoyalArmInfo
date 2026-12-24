@@ -1,13 +1,15 @@
 import { NextResponse } from 'next/server';
 import { getDatabase, hashPassword, generateSessionToken, isMongoConfigured } from '../../../../../features/armeng/lib/mongodb';
+import { callMainDb, isMainDbConfigured } from '../../../../../lib/main-db';
 
 export const runtime = 'nodejs';
 
 export async function POST(request: Request) {
   try {
-    if (!isMongoConfigured()) {
+    const useMainDb = isMainDbConfigured();
+    if (!useMainDb && !isMongoConfigured()) {
       return NextResponse.json(
-        { ok: false, errorAm: 'Առցանց բազան (MongoDB) կարգավորված չէ սերվերում։' },
+        { ok: false, errorAm: 'Առցանց բազան կարգավորված չէ սերվերում։' },
         { status: 503 }
       );
     }
@@ -31,6 +33,35 @@ export async function POST(request: Request) {
         { ok: false, errorAm: 'Գաղտնաբառը պետք է պարունակի առնվազն 6 նիշ։' },
         { status: 400 }
       );
+    }
+
+    if (useMainDb) {
+      const existingRes = await callMainDb('haylingo.find_user', { email });
+      if (existingRes.user) {
+        return NextResponse.json(
+          { ok: false, errorAm: 'Այս էլ. հասցեով օգտատեր արդեն գոյություն ունի։ Խնդրում ենք մուտք գործել։' },
+          { status: 409 }
+        );
+      }
+      const { salt, hash } = hashPassword(password);
+      const now = Date.now();
+      const created = await callMainDb('haylingo.create_user', { email, salt, hash, now });
+      const userId = String(created.id);
+      const token = generateSessionToken(userId);
+      if (initialProgress && typeof initialProgress === 'object') {
+        await callMainDb('haylingo.save_progress', {
+          userId,
+          email,
+          progressData: initialProgress,
+          updatedAt: now,
+        });
+      }
+      return NextResponse.json({
+        ok: true,
+        user: { id: userId, email },
+        token,
+        messageAm: 'Գրանցումը հաջողությամբ ավարտվեց։ Ձեր առաջընթացը միացված է հիմնական բազային։',
+      });
     }
 
     const db = await getDatabase();

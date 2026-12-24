@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { callMainDb, isMainDbConfigured } from "../../../lib/main-db";
 import { getRedis } from "../../../lib/redis";
 
 const legacyApplicationKey = "royalarm:specialist-applications";
@@ -32,6 +33,17 @@ function toPublicProfile(record) {
 
 export async function GET() {
   try {
+    if (isMainDbConfigured()) {
+      const data = await callMainDb("specialists.public");
+      const specialists = (data.applications || [])
+        .filter((record) => record?.status === "approved")
+        .map(toPublicProfile);
+      return NextResponse.json(
+        { specialists },
+        { headers: { "Cache-Control": "no-store, max-age=0" } },
+      );
+    }
+
     const redis = getRedis();
     const ids = await redis.lrange(applicationIndexKey, 0, 999);
     const current = ids.length
