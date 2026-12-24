@@ -1397,6 +1397,20 @@
   outline-offset: 3px;
 }
 
+@media (min-width: 600px) and (max-height: 820px) {
+  .modal:has(.windowsSetup) {
+    max-height: calc(100dvh - 32px);
+    padding: 16px 20px;
+    gap: 10px;
+  }
+
+  .windowsSetup,
+  .modal:has(.windowsSetup) .modalBox {
+    gap: 7px;
+    padding: 12px 14px;
+  }
+}
+
 .wizardBody {
   min-height: 170px;
   display: grid;
