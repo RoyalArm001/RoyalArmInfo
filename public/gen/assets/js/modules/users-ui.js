@@ -1,11 +1,27 @@
 (function () {
-  const $ = (s) => document.querySelector(s);
+  "use strict";
 
+  const $ = (s) => document.querySelector(s);
   const SKEY = "ft_session_v1";
+  const PEOPLE_KEY = "ft_people_v1";
+  const BRANCHES_KEY = "ft_branches_v1";
+
   const jparse = (r, f) => { try { return JSON.parse(r); } catch { return f; } };
   const getSession = () => jparse(localStorage.getItem(SKEY), null);
   const setSession = (s) => localStorage.setItem(SKEY, JSON.stringify(s));
   const clearSession = () => localStorage.removeItem(SKEY);
+
+  function getPeopleArr() {
+    const arr = jparse(localStorage.getItem(PEOPLE_KEY), null);
+    if (Array.isArray(arr)) return arr;
+    return Array.isArray(window.FT?.people) ? window.FT.people : [];
+  }
+
+  function getBranchesArr() {
+    const arr = jparse(localStorage.getItem(BRANCHES_KEY), null);
+    if (Array.isArray(arr)) return arr;
+    return Array.isArray(window.FT?.branches) ? window.FT.branches : [];
+  }
 
   const toast = (m) => {
     const t = $("#toast");
@@ -13,272 +29,225 @@
     t.textContent = m;
     t.classList.remove("hidden");
     clearTimeout(toast._t);
-    toast._t = setTimeout(() => t.classList.add("hidden"), 1600);
+    toast._t = setTimeout(() => t.classList.add("hidden"), 2200);
   };
 
-  // --- Allowed Clan select fill (fix) ---
-  const BKEY = "ft_branches_v1";
-  const listBranches = () => {
-    const fromLS = jparse(localStorage.getItem(BKEY), null);
-    if (Array.isArray(fromLS) && fromLS.length) return fromLS;
-    const fromWin = (window.FT && Array.isArray(window.FT.branches)) ? window.FT.branches : [];
-    return fromWin;
-  };
-
-  function fillAllowedClanSelect(selected = "*") {
-    const sel = $("#u-new-clan");
-    if (!sel) return;
-
-    const branches = listBranches();
-
-    // build options
-    sel.innerHTML = "";
-    const optAny = document.createElement("option");
-    optAny.value = "*";
-    optAny.textContent = "All clans (*)";
-    sel.appendChild(optAny);
-
-    branches.forEach(b => {
-      const clan = (b.clan || b.id || b.key || "").toString().trim();
-      if (!clan) return;
-      const name = (b.name || b.title || b.label || clan).toString();
-      const opt = document.createElement("option");
-      opt.value = clan;
-      opt.textContent = name;
-      sel.appendChild(opt);
-    });
-
-    // select value
-    const want = (selected || "*").toString();
-    sel.value = want;
-    if (sel.value !== want) sel.value = "*";
+  function setStatusMsg(msg, isError) {
+    const el = $("#auth-status");
+    if (!el) return;
+    if (!msg) {
+      el.textContent = "";
+      el.style.display = "none";
+      return;
+    }
+    el.textContent = msg;
+    el.style.display = "block";
+    el.style.color = isError ? "#fca5a5" : "#86efac";
   }
-
 
   function openModal(id, on) {
     const m = document.getElementById(id);
     if (!m) return;
     m.classList.toggle("hidden", !on);
     document.body.classList.toggle("modal-open", !!on);
+    if (id === "login" && on) setStatusMsg("", false);
   }
 
- function refreshAuthButtons() {
-  const s = getSession();
-
-  const show = (id, on) => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.style.display = on ? "" : "none";   // ✅ fixes inline display:none
-  };
-
-  show("btn-login", !s);
-  show("btn-logout", !!s);
-  show("btn-users", !!(s && s.role === "admin")); // admin-only
-}
-
-
-  function fillUsersList() {
-    const sel = $("#u-list");
-    if (!sel || !window.FTUsers?.listActive) return;
-    const cur = sel.value;
-    sel.innerHTML = "";
-    for (const u of window.FTUsers.listActive()) {
-      const o = document.createElement("option");
-      o.value = u.username;
-      o.textContent = `${u.username} • ${u.role}${u.disabled ? " (disabled)" : ""}`;
-      sel.appendChild(o);
-    }
-    if (cur) sel.value = cur;
-  }
-
-  // --- Operator add/edit UI ---
-  let editUser = null; // username or null (add mode)
-
-  function setAddMode() {
-    editUser = null;
-    $("#u-new-username").disabled = false;
-    $("#u-new-username").value = "";
-    if($("#u-new-fullname")) $("#u-new-fullname").value = "";
-    $("#u-new-pass").value = "";
-    $("#u-new-pin").value = "";
-    $("#u-new-clan").value = "*";
-    $("#u-add").textContent = "Add operator";
-    updateCounters();
-  }
-
-  function setEditMode(username) {
-    editUser = username;
-    const u = window.FTUsers?.getUser?.(username);
-    $("#u-new-username").disabled = true;
-    $("#u-new-username").value = username;
-    if($("#u-new-fullname")) $("#u-new-fullname").value = u?.fullName || "";
-    $("#u-new-pass").value = ""; // change only if typed
-    $("#u-new-pin").value = "";
-    fillAllowedClanSelect(u?.allowedClans?.[0] || "*");
-    $("#u-new-clan").value = (u?.allowedClans?.[0] || "*");
-    $("#u-add").textContent = "Update operator";
-    updateCounters();
-  }
-
-  function ensureCounters() {
-    if (!document.getElementById("u-pass-count")) {
-      const d = document.createElement("div");
-      d.id = "u-pass-count";
-      d.style.fontSize = "12px";
-      d.style.opacity = ".75";
-      $("#u-new-pass").insertAdjacentElement("afterend", d);
-    }
-    if (!document.getElementById("u-pin-count")) {
-      const d = document.createElement("div");
-      d.id = "u-pin-count";
-      d.style.fontSize = "12px";
-      d.style.opacity = ".75";
-      $("#u-new-pin").insertAdjacentElement("afterend", d);
+  function refreshAuthButtons() {
+    const s = getSession();
+    const show = (id, on) => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = on ? "" : "none";
+    };
+    show("btn-login", !s);
+    show("btn-logout", !!s);
+    show("btn-users", false);
+    const mobileAuthBtn = document.getElementById("m-auth-btn");
+    if (mobileAuthBtn) {
+      mobileAuthBtn.textContent = s ? ("Դուրս (" + (s.username || "") + ")") : "Մուտք / Գրանցում";
     }
   }
 
-  function updateCounters() {
-    ensureCounters();
-    const p = ($("#u-new-pass").value || "");
-    const n = ($("#u-new-pin").value || "");
-    $("#u-pass-count").textContent = `Password: ${p.length}/6`;
-    $("#u-pin-count").textContent = `PIN: ${n.length}/3`;
+  let syncTimer = null;
+  let syncing = false;
+
+  async function pushNow() {
+    const s = getSession();
+    if (!s || syncing || !window.FTUsers?.saveTree) return;
+    syncing = true;
+    try {
+      await window.FTUsers.saveTree(getPeopleArr(), getBranchesArr());
+    } catch (err) {
+      if (err && err.status === 401) {
+        clearSession();
+        refreshAuthButtons();
+        window.dispatchEvent(new Event("ft:session"));
+      }
+    } finally {
+      syncing = false;
+    }
   }
 
-  function validateAdd(username, pass, pin) {
-    if (username.length < 3) throw new Error("Username-ը շատ կարճ է (min 3)");
-    if (pass.length < 6) throw new Error("Password-ը շատ կարճ է (min 6)");
-    if (pin.length < 3) throw new Error("PIN-ը շատ կարճ է (min 3)");
-    if (!/^\d+$/.test(pin)) throw new Error("PIN-ը պետք է լինի միայն թվերով");
+  function scheduleSave() {
+    if (!getSession()) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => { pushNow(); }, 900);
   }
 
-  function validateUpdate(pass, pin) {
-    if (pass && pass.length < 6) throw new Error("Password-ը շատ կարճ է (min 6)");
-    if (pin && (pin.length < 3 || !/^\d+$/.test(pin))) throw new Error("PIN-ը սխալ է (min 3 թվով)");
+  window.FTGenSync = { scheduleSave, pushNow };
+
+  function setAuthMode(mode) {
+    const isReg = mode === "register";
+    const tabLogin = $("#auth-tab-login");
+    const tabReg = $("#auth-tab-register");
+    const regFields = $("#auth-register-fields");
+    const userLabel = $("#auth-user-label");
+    const submitBtn = $("#login-enter");
+    const subTitle = $("#auth-subtitle");
+
+    if (tabLogin) tabLogin.classList.toggle("primary", !isReg);
+    if (tabReg) tabReg.classList.toggle("primary", isReg);
+    if (regFields) regFields.style.display = isReg ? "" : "none";
+    if (userLabel) {
+      userLabel.textContent = isReg ? "Օգտանուն (Username)" : "Օգտանուն կամ էլ․ փոստ";
+    }
+    if (submitBtn) submitBtn.textContent = isReg ? "Գրանցվել" : "Մուտք";
+    if (subTitle) {
+      subTitle.textContent = isReg
+        ? "Ստեղծեք անվճար հաշիվ՝ Ձեր տոհմածառը բազայում պահպանելու համար։"
+        : "Մուտք գործեք Ձեր տոհմածառը խմբագրելու և պահպանելու համար։";
+    }
+    const form = $("#login-form");
+    if (form) form.dataset.mode = mode;
+    setStatusMsg("", false);
   }
 
-  function wire() {
-    // --- Login modal ---
-    $("#btn-login")?.addEventListener("click", () => openModal("login", true));
-    $("#login-cancel")?.addEventListener("click", () => openModal("login", false));
-    document.getElementById("login")?.addEventListener("click", (e) => {
-      if (e.target.id === "login") openModal("login", false);
-    });
+  function applyCloudTree(tree) {
+    if (tree && Array.isArray(tree.people) && tree.people.length > 0) {
+      localStorage.setItem(PEOPLE_KEY, JSON.stringify(tree.people));
+      if (Array.isArray(tree.branches)) {
+        localStorage.setItem(BRANCHES_KEY, JSON.stringify(tree.branches));
+      }
+      window.FT = window.FT || {};
+      window.FT.people = tree.people;
+      if (Array.isArray(tree.branches)) window.FT.branches = tree.branches;
+      return true;
+    }
+    return false;
+  }
 
-    $("#login-enter")?.addEventListener("click", () => {
-      try {
-        const u = ($("#login-user").value || "").trim();
-        const p = ($("#login-pass").value || "").trim();
-        const pin = ($("#login-pin").value || "").trim();
+  async function handleSubmit(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    const form = $("#login-form");
+    const mode = form?.dataset.mode === "register" ? "register" : "login";
+    const userVal = ($("#login-user")?.value || "").trim();
+    const passVal = ($("#login-pass")?.value || "");
+    const emailVal = ($("#reg-email")?.value || "").trim();
+    const nameVal = ($("#reg-fullname")?.value || "").trim();
+    const submitBtn = $("#login-enter");
 
-        const sess = window.FTUsers.authenticate(u, p, pin);
-        setSession(sess);
+    if (submitBtn) submitBtn.disabled = true;
+    setStatusMsg("", false);
 
+    try {
+      if (mode === "register") {
+        const res = await window.FTUsers.register({
+          username: userVal,
+          email: emailVal,
+          fullName: nameVal,
+          password: passVal,
+          people: getPeopleArr(),
+          branches: getBranchesArr(),
+        });
+        setSession(res.user);
         openModal("login", false);
         refreshAuthButtons();
         window.dispatchEvent(new Event("ft:session"));
-        toast("Մուտք ✅");
-      } catch (e) {
-        toast(e?.message || "Չստացվեց");
-      }
-    });
-
-    // --- Logout ---
-    $("#btn-logout")?.addEventListener("click", () => {
-      clearSession();
-      refreshAuthButtons();
-      window.dispatchEvent(new Event("ft:session"));
-      toast("Guest mode");
-    });
-
-    // --- Users modal (admin only) ---
-    $("#btn-users")?.addEventListener("click", () => {
-      const s = getSession();
-      if (!s || s.role !== "admin") return toast("Admin only");
-      fillUsersList();
-      setAddMode();
-      fillAllowedClanSelect("*");
-    openModal("usersModal", true);
-    });
-
-    $("#u-close")?.addEventListener("click", () => openModal("usersModal", false));
-    document.getElementById("usersModal")?.addEventListener("click", (e) => {
-      if (e.target.id === "usersModal") openModal("usersModal", false);
-    });
-
-    // select user -> edit mode
-    $("#u-list")?.addEventListener("change", () => {
-      const username = ($("#u-list").value || "").trim();
-      if (!username) return setAddMode();
-      setEditMode(username);
-    });
-
-    // counters
-    $("#u-new-pass")?.addEventListener("input", updateCounters);
-    $("#u-new-pin")?.addEventListener("input", updateCounters);
-
-    // add/update operator
-    $("#u-add")?.addEventListener("click", () => {
-      try {
-        const username = ($("#u-new-username").value || "").trim();
-        const fullName = ($("#u-new-fullname")?.value || "").trim();
-        const pass = ($("#u-new-pass").value || "").trim();
-        const pin = ($("#u-new-pin").value || "").trim();
-        const clan = ($("#u-new-clan").value || "*").trim();
-        const allowedClans = (clan === "*") ? ["*"] : [clan];
-
-        if (!editUser) {
-          validateAdd(username, pass, pin);
-          window.FTUsers.addOperator({ username, fullName, password: pass, pin, allowedClans });
-          fillUsersList();
-          toast("Operator ավելացվեց ✅");
-          setAddMode();
-          return;
+        toast("Գրանցումն ավարտվեց");
+      } else {
+        const res = await window.FTUsers.authenticate(userVal, passVal);
+        setSession(res.user);
+        const hadCloud = applyCloudTree(res.tree);
+        if (!hadCloud && getPeopleArr().length > 0) {
+          scheduleSave();
         }
-
-        // edit mode
-        validateUpdate(pass, pin);
-        window.FTUsers.updateOperator(editUser, {
-          fullName,
-          password: pass, // if empty => ignored in users.js
-          pin,            // if empty => ignored in users.js
-          allowedClans
-        });
-
-        fillUsersList();
-        toast("Թարմացվեց ✅");
-        setEditMode(editUser);
-      } catch (e) {
-        toast(e?.message || "Չստացվեց");
+        openModal("login", false);
+        refreshAuthButtons();
+        window.dispatchEvent(new Event("ft:session"));
+        toast("Մուտք");
       }
-    });
-
-    // disable/enable
-    $("#u-disable")?.addEventListener("click", () => {
-      try {
-        const username = ($("#u-list").value || "").trim();
-        if (!username) return toast("Ընտրիր user");
-        window.FTUsers.disableUser(username, true);
-        fillUsersList();
-        toast("Disabled ✅");
-      } catch (e) { toast(e?.message || "Չստացվեց"); }
-    });
-
-    $("#u-enable")?.addEventListener("click", () => {
-      try {
-        const username = ($("#u-list").value || "").trim();
-        if (!username) return toast("Ընտրիր user");
-        window.FTUsers.disableUser(username, false);
-        fillUsersList();
-        toast("Enabled ✅");
-      } catch (e) { toast(e?.message || "Չստացվեց"); }
-    });
-
-    refreshAuthButtons();
+    } catch (err) {
+      setStatusMsg(err?.message || "Չստացվեց։ Փորձեք կրկին։", true);
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
   }
 
-  window.addEventListener("DOMContentLoaded", () => {
-    window.FTUsers?.ensureDefaults?.();
-    wire();
-  });
+  async function restoreServerSession() {
+    if (!window.FTUsers?.me) return;
+    try {
+      const data = await window.FTUsers.me();
+      if (data && data.ok && data.user) {
+        setSession(data.user);
+        refreshAuthButtons();
+        window.dispatchEvent(new Event("ft:session"));
+        try {
+          const tree = await window.FTUsers.fetchTree();
+          if (applyCloudTree(tree)) {
+            window.dispatchEvent(new Event("ft:session"));
+          }
+        } catch {}
+      } else if (data && data.dbConfigured === true && !data.user && getSession()) {
+        clearSession();
+        refreshAuthButtons();
+        window.dispatchEvent(new Event("ft:session"));
+      }
+    } catch {}
+  }
+
+  function wire() {
+    $("#btn-login")?.addEventListener("click", () => {
+      setAuthMode("login");
+      openModal("login", true);
+    });
+    $("#m-auth-btn")?.addEventListener("click", () => {
+      if (getSession()) {
+        handleLogout();
+      } else {
+        setAuthMode("login");
+        openModal("login", true);
+      }
+    });
+    $("#login-cancel")?.addEventListener("click", (e) => {
+      e.preventDefault();
+      openModal("login", false);
+    });
+    document.getElementById("login")?.addEventListener("click", (e) => {
+      if (e.target.id === "login") openModal("login", false);
+    });
+    $("#auth-tab-login")?.addEventListener("click", () => setAuthMode("login"));
+    $("#auth-tab-register")?.addEventListener("click", () => setAuthMode("register"));
+    $("#login-form")?.addEventListener("submit", handleSubmit);
+    $("#btn-logout")?.addEventListener("click", handleLogout);
+
+    // Ensure obsolete gate flags are removed cleanly
+    try {
+      localStorage.removeItem("ft_gate_unlocked_v1");
+      localStorage.removeItem("ft_gate_pin_label_v1");
+      localStorage.removeItem("ft_onboard_done_v1");
+    } catch {}
+
+    refreshAuthButtons();
+    restoreServerSession();
+  }
+
+  async function handleLogout() {
+    await window.FTUsers?.logout?.();
+    clearSession();
+    refreshAuthButtons();
+    window.dispatchEvent(new Event("ft:session"));
+    toast("Դուրս եկաք հաշվից");
+  }
+
+  window.addEventListener("DOMContentLoaded", wire);
 })();

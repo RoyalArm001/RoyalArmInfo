@@ -12,6 +12,7 @@
     jstore(PEOPLE_KEY, arr);
     window.FT = window.FT || {};
     window.FT.people = Array.isArray(arr) ? arr : [];
+    window.FTGenSync?.scheduleSave?.();
   }
   function getPeople(){
     // Mobile focus-mode override: when set, render only this subset (performance for 1000+ people)

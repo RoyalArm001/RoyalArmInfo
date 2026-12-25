@@ -5,11 +5,11 @@
   <meta name="robots" content="noindex, nofollow" />
      <link rel="icon" type="image/png" href="/gen/img/LogoArm.png">
 
-  <!-- Gate: before loading the app, require PIN + onboarding (local, per-browser) -->
+  <!-- No mandatory PIN gate: open directly, optional account registration via MySQL -->
 
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
 
-  <!-- Mobile redirect handled by the Gate block above -->
+  <!-- Direct entry: no PIN code required -->
   <title>Տոհմածառ</title>
   <meta name="theme-color" content="#0b1220" />
   <link rel="manifest" href="/gen/manifest.webmanifest" />
@@ -53,18 +53,7 @@
   })();
   </script>
 
-  <script>
-  (function(){
-    // Desktop should NOT auto-open demo. If not unlocked/onboarded, go to Gate.
-    try{
-      const unlocked = localStorage.getItem('ft_gate_unlocked_v1') === '1';
-      const onboard  = localStorage.getItem('ft_onboard_done_v1') === '1';
-      if(!unlocked){ localStorage.setItem("ft_gate_unlocked_v1", "1"); } if(!onboard){ localStorage.setItem("ft_onboard_done_v1", "1"); }
-    }catch(e){
-      // storage blocked: remain in app safely without mandatory PIN redirect
-    }
-  })();
-  </script>
+  <script>/* No PIN gate required */</script>
 
 </head>
 <body>
@@ -134,34 +123,46 @@
   </div>
 
   <!-- LOGIN MODAL -->
-  <div class="modal hidden" id="login">
-    <div class="modal-card" style="max-width:520px;">
+  <div class="modal hidden" id="login" style="background:rgba(2,6,23,0.74);backdrop-filter:blur(8px);">
+    <div class="modal-card" style="max-width:520px;background:#0f172a;border:1px solid rgba(255,255,255,0.16);box-shadow:0 24px 60px rgba(0,0,0,0.6);">
       <div class="login-hero" style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
         <div class="login-icon" aria-hidden="true" style="width:44px;height:44px;border-radius:16px;background:rgba(255,255,255,.08);display:grid;place-items:center;border:1px solid rgba(255,255,255,.16);box-shadow:0 12px 26px rgba(0,0,0,.28);">
           <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Cdefs%3E%3CradialGradient id='g' cx='35%25' cy='30%25'%3E%3Cstop offset='0' stop-color='%2322d3ee' stop-opacity='.75'/%3E%3Cstop offset='1' stop-color='%230b1220'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='128' height='128' rx='32' fill='url(%23g)'/%3E%3Ccircle cx='64' cy='52' r='22' fill='rgba(255,255,255,.92)'/%3E%3Cpath d='M26 114c6-22 22-34 38-34s32 12 38 34' fill='rgba(255,255,255,.88)'/%3E%3C/svg%3E" style="width:28px;height:28px;border-radius:10px;" alt="" />
         </div>
         <div>
-          <div class="modal-title" style="margin:0;">Մուտք</div>
-          <div class="modal-sub" style="margin:4px 0 0 0;">Guest-ը կարող է դիտել առանց մուտքի։</div>
+          <div class="modal-title" style="margin:0;">Մուտք / Գրանցում</div>
+          <div class="modal-sub" id="auth-subtitle" style="margin:4px 0 0 0;">Մուտք գործեք Ձեր տոհմածառը խմբագրելու և պահպանելու համար։</div>
         </div>
       </div>
 
-      <form id="login-form"><div class="grid one">
-        <label>Օգտանուն (Username)
-          <input id="login-user" autocomplete="username"/>
-        </label>
-        <label>Գաղտնաբառ (Password)
-          <input id="login-pass" type="password" autocomplete="current-password"/>
-        </label>
-        <label>PIN կոդ
-          <input id="login-pin" type="password" inputmode="numeric"/>
-        </label>
+      <div class="actions" style="margin:8px 0 12px 0;justify-content:flex-start;gap:8px;">
+        <button type="button" id="auth-tab-login" class="primary">Մուտք</button>
+        <button type="button" id="auth-tab-register">Գրանցում</button>
       </div>
 
-      <div class="actions">
-        <button id="login-enter" class="primary">Մուտք</button>
-        <button id="login-cancel">Փակել</button>
+      <form id="login-form" data-mode="login"><div class="grid one">
+        <label><span id="auth-user-label">Օգտանուն կամ էլ․ փոստ</span>
+          <input id="login-user" autocomplete="username" required/>
+        </label>
+        <div id="auth-register-fields" style="display:none;gap:10px;" class="grid one">
+          <label>Էլ․ փոստ (Email)
+            <input id="reg-email" type="email" autocomplete="email" placeholder="you@example.com"/>
+          </label>
+          <label>Անուն Ազգանուն
+            <input id="reg-fullname" type="text" autocomplete="name"/>
+          </label>
+        </div>
+        <label>Գաղտնաբառ (Password)
+          <input id="login-pass" type="password" autocomplete="current-password" required minlength="6"/>
+        </label>
       </div>
+      <div id="auth-status" style="display:none;margin-top:10px;font-size:13px;"></div>
+
+      <div class="actions">
+        <button type="submit" id="login-enter" class="primary">Մուտք</button>
+        <button type="button" id="login-cancel">Փակել</button>
+      </div>
+      </form>
 
     </div>
   </div>
@@ -249,9 +250,7 @@
         <label>Password
           <input id="u-new-pass" type="password"/>
         </label>
-        <label>PIN
-          <input id="u-new-pin" type="password"/>
-        </label>
+  <!-- Cloud account modal managed by /api/gen/auth/* (no PIN required) -->
         <label>Allowed Clan
           <select id="u-new-clan"></select>
         </label>
@@ -308,26 +307,7 @@
 <script src="/gen/assets/js/ui/mobile.header.js"></script>
 <script src="/gen/assets/js/ui/mobile.menu.js"></script>
 
-<script>
-  // Demo exit -> clear demo + force Gate (setup from zero)
-  (function(){
-    try{
-      var isDemo = localStorage.getItem('ft_demo_mode_v1') === '1';
-      var btn = document.getElementById('btn-exit-demo');
-      if(btn && isDemo){
-        btn.style.display = '';
-        btn.addEventListener('click', function(){
-          var keys = [
-            'ft_gate_unlocked_v1','ft_onboard_done_v1','ft_demo_mode_v1','ft_gate_pin_label_v1',
-            'ft_people_v1','ft_branches_v1','ft_users_v1','ft_session_v1'
-          ];
-          keys.forEach(function(k){ try{ localStorage.removeItem(k); }catch(e){} });
-          location.href = '/gen/gate.html';
-        });
-      }
-    }catch(e){}
-  })();
-</script>
+<script>/* PIN gate removed */</script>
 
 <script>
   (function(){

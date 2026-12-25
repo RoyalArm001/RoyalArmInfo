@@ -1,0 +1,73 @@
+import { NextResponse } from "next/server";
+import { getGenSessionUserId } from "../../../../lib/gen-auth";
+import { callMainDb, isMainDbConfigured } from "../../../../lib/main-db";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const MAX_BYTES = 2 * 1024 * 1024;
+
+export async function GET(request: Request) {
+  if (!isMainDbConfigured()) {
+    return NextResponse.json({ ok: false, error: "Database not configured" }, { status: 503 });
+  }
+  const userId = getGenSessionUserId(request);
+  if (!userId) {
+    return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  }
+  try {
+    const tree = await callMainDb("genealogy.get_tree", { userId });
+    return NextResponse.json(
+      {
+        ok: true,
+        people: Array.isArray(tree.people) ? tree.people : null,
+        branches: Array.isArray(tree.branches) ? tree.branches : null,
+        updatedAt: tree.updatedAt ?? null,
+      },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  } catch {
+    return NextResponse.json({ ok: false, error: "Failed to load tree" }, { status: 500 });
+  }
+}
+
+export async function POST(request: Request) {
+  if (!isMainDbConfigured()) {
+    return NextResponse.json({ ok: false, error: "Database not configured" }, { status: 503 });
+  }
+  const userId = getGenSessionUserId(request);
+  if (!userId) {
+    return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  }
+
+  let raw = "";
+  try {
+    raw = await request.text();
+  } catch {
+    return NextResponse.json({ ok: false, error: "Invalid body" }, { status: 400 });
+  }
+  if (raw.length > MAX_BYTES) {
+    return NextResponse.json({ ok: false, error: "Payload too large" }, { status: 413 });
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    body = JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    return NextResponse.json({ ok: false, error: "Invalid JSON" }, { status: 400 });
+  }
+
+  const people = Array.isArray(body.people) ? body.people : null;
+  const branches = Array.isArray(body.branches) ? body.branches : null;
+  if (!people || !branches) {
+    return NextResponse.json({ ok: false, error: "Expected people and branches arrays" }, { status: 400 });
+  }
+
+  try {
+    const now = Date.now();
+    await callMainDb("genealogy.save_tree", { userId, people, branches, updatedAt: now });
+    return NextResponse.json({ ok: true, updatedAt: now }, { headers: { "Cache-Control": "no-store" } });
+  } catch {
+    return NextResponse.json({ ok: false, error: "Failed to save tree" }, { status: 500 });
+  }
+}

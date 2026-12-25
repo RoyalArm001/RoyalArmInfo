@@ -364,3 +364,29 @@ CREATE TABLE IF NOT EXISTS kino_settings (
   value_json LONGTEXT NOT NULL,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
+-- 4. RoyalArm GEN — Family Tree (gen.royalarm.uk)
+-- ----------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS genealogy_users (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  username VARCHAR(64) NOT NULL UNIQUE,
+  email VARCHAR(191) NOT NULL UNIQUE,
+  full_name VARCHAR(120) NOT NULL DEFAULT '',
+  salt VARCHAR(128) NOT NULL,
+  hash VARCHAR(255) NOT NULL,
+  role VARCHAR(24) NOT NULL DEFAULT 'user',
+  disabled TINYINT(1) NOT NULL DEFAULT 0,
+  created_at BIGINT NOT NULL,
+  last_login_at BIGINT NOT NULL,
+  INDEX idx_gen_users_role (role)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS genealogy_trees (
+  user_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+  people_json LONGTEXT NOT NULL,
+  branches_json LONGTEXT NOT NULL,
+  updated_at BIGINT NOT NULL,
+  CONSTRAINT fk_gen_tree_user FOREIGN KEY (user_id) REFERENCES genealogy_users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

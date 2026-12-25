@@ -428,7 +428,7 @@
 
       toast("Reset ✅");
       // Force user back to Gate so they can start Setup from zero
-      setTimeout(()=>{ location.href = "/gen/gate.html"; }, 250);
+      setTimeout(()=>{ location.href = "/gen/index.html"; }, 250);
     });
   }
 

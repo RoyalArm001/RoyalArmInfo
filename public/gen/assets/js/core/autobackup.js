@@ -49,12 +49,9 @@
     people: b.data.people.length,
   });
 
-  // ✅ SEND TO CLOUDFLARE
-  fetch("/api/backup", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(b)
-  }).catch(()=>{});
+  if (window.FTGenSync?.pushNow) {
+    window.FTGenSync.pushNow();
+  }
 
   return true;
 } catch (e) {

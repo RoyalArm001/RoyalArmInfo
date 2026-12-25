@@ -317,6 +317,75 @@ try {
             )->execute([$uid, $email, $json, $now]);
             respond(200, ['ok' => true, 'lastSyncedAt' => $now]);
 
+        case 'genealogy.find_user':
+            $identifier = strtolower(trim((string)($p['identifier'] ?? $p['email'] ?? $p['username'] ?? '')));
+            if ($identifier === '') respond(200, ['ok' => true, 'user' => null]);
+            $stmt = $pdo->prepare(
+                'SELECT id, username, email, full_name, salt, hash, role, disabled, created_at, last_login_at
+                 FROM genealogy_users
+                 WHERE LOWER(email) = ? OR LOWER(username) = ?
+                 LIMIT 1'
+            );
+            $stmt->execute([$identifier, $identifier]);
+            $row = $stmt->fetch();
+            respond(200, ['ok' => true, 'user' => $row ?: null]);
+
+        case 'genealogy.find_user_by_id':
+            $id = (int)($p['id'] ?? 0);
+            $stmt = $pdo->prepare(
+                'SELECT id, username, email, full_name, role, disabled, created_at, last_login_at
+                 FROM genealogy_users
+                 WHERE id = ?
+                 LIMIT 1'
+            );
+            $stmt->execute([$id]);
+            $row = $stmt->fetch();
+            respond(200, ['ok' => true, 'user' => $row ?: null]);
+
+        case 'genealogy.create_user':
+            $username = trim((string)($p['username'] ?? ''));
+            $email = strtolower(trim((string)($p['email'] ?? '')));
+            $fullName = trim((string)($p['fullName'] ?? $username));
+            $salt = (string)($p['salt'] ?? '');
+            $hash = (string)($p['hash'] ?? '');
+            $now = (int)($p['now'] ?? (time() * 1000));
+            $stmt = $pdo->prepare(
+                'INSERT INTO genealogy_users (username, email, full_name, salt, hash, role, disabled, created_at, last_login_at)
+                 VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)'
+            );
+            $stmt->execute([$username, $email, $fullName, $salt, $hash, 'user', $now, $now]);
+            respond(200, ['ok' => true, 'id' => (string)$pdo->lastInsertId()]);
+
+        case 'genealogy.login_touch':
+            $id = (int)($p['id'] ?? 0);
+            $now = (int)($p['now'] ?? (time() * 1000));
+            $pdo->prepare('UPDATE genealogy_users SET last_login_at = ? WHERE id = ?')->execute([$now, $id]);
+            respond(200, ['ok' => true]);
+
+        case 'genealogy.get_tree':
+            $uid = (int)($p['userId'] ?? 0);
+            $stmt = $pdo->prepare('SELECT people_json, branches_json, updated_at FROM genealogy_trees WHERE user_id = ? LIMIT 1');
+            $stmt->execute([$uid]);
+            $row = $stmt->fetch();
+            respond(200, [
+                'ok' => true,
+                'people' => $row ? (json_decode($row['people_json'], true) ?: []) : null,
+                'branches' => $row ? (json_decode($row['branches_json'], true) ?: []) : null,
+                'updatedAt' => $row ? (int)$row['updated_at'] : null,
+            ]);
+
+        case 'genealogy.save_tree':
+            $uid = (int)($p['userId'] ?? 0);
+            $peopleJson = json_encode(is_array($p['people'] ?? null) ? $p['people'] : [], JSON_UNESCAPED_UNICODE);
+            $branchesJson = json_encode(is_array($p['branches'] ?? null) ? $p['branches'] : [], JSON_UNESCAPED_UNICODE);
+            $now = (int)($p['updatedAt'] ?? (time() * 1000));
+            $pdo->prepare(
+                'INSERT INTO genealogy_trees (user_id, people_json, branches_json, updated_at)
+                 VALUES (?, ?, ?, ?)
+                 ON DUPLICATE KEY UPDATE people_json = VALUES(people_json), branches_json = VALUES(branches_json), updated_at = VALUES(updated_at)'
+            )->execute([$uid, $peopleJson, $branchesJson, $now]);
+            respond(200, ['ok' => true, 'updatedAt' => $now]);
+
         default:
             respond(400, ['ok' => false, 'error' => 'Unknown action']);
     }

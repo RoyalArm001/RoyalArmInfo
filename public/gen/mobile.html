@@ -10,23 +10,11 @@
   <link rel="icon" type="image/png" href="/gen/img/LogoArm.png" />
   <link rel="apple-touch-icon" href="/gen/img/icons/icon-192.png" />
 
-  <!-- Require Gate first -->
+  <!-- Direct entry: no PIN code required -->
   <script>
     (function(){
       try{
-        // If Admin auto-login is enabled on mobile, allow entering without PIN.
-        // This is for quick restore + adding people fast.
-        var adminAuto = localStorage.getItem('ft_mobile_admin_autologin_v1') === '1';
-        if(adminAuto){
-          localStorage.setItem('ft_gate_unlocked_v1','1');
-          localStorage.setItem('ft_onboard_done_v1','1');
-        }
-        var ok = localStorage.getItem('ft_gate_unlocked_v1') === '1';
-        var onboard = localStorage.getItem('ft_onboard_done_v1') === '1';
-        var demo = localStorage.getItem('ft_demo_mode_v1') === '1';
-        if(demo){ document.documentElement.classList.add('demo'); }
-        if(!ok){ localStorage.setItem("ft_gate_unlocked_v1", "1"); }
-        if(!onboard && !demo){ localStorage.setItem("ft_onboard_done_v1", "1"); }
+        if(localStorage.getItem('ft_demo_mode_v1') === '1'){ document.documentElement.classList.add('demo'); }
       }catch(e){}
     })();
   </script>
@@ -140,6 +128,7 @@
     </div>
 
     <div class="m-export-wrap" style="margin-top:12px;">
+      <button class="m-mini-btn" id="m-auth-btn" type="button" style="width:100%;margin-bottom:8px;">Մուտք / Գրանցում</button>
       <button class="m-mini-btn" type="button" data-action="export" style="width:100%;">Export</button>
     </div>
 
@@ -162,13 +151,11 @@
       <button class="m-icon" type="button" data-action="close-admin" aria-label="Close">✕</button>
     </div>
     <div class="m-sheet-body">
-      <div class="m-hint">Դեֆոլտ Admin-ը (Admin / 1111) խնդրում ենք փոխել, որպեսզի mobile-ը անվտանգ լինի։</div>
+      <div class="m-hint">Մուտքը և գրանցումը կատարվում են հիմնական բազայի միջոցով՝ առանց PIN կոդի։</div>
       <label class="m-lbl">Login</label>
       <input id="mAdminLogin" class="m-input" type="text" autocomplete="off" placeholder="օր. admin" />
       <label class="m-lbl">Password</label>
       <input id="mAdminPass" class="m-input" type="password" autocomplete="new-password" placeholder="նոր password" />
-      <label class="m-lbl">PIN</label>
-      <input id="mAdminPin" class="m-input" type="number" inputmode="numeric" autocomplete="off" placeholder="օր. 2468" />
       <div class="m-row">
         <button class="m-btn" type="button" data-action="save-admin">Պահպանել</button>
         <button class="m-btn m-btn-ghost" type="button" data-action="close-admin">Հետ</button>
@@ -268,34 +255,46 @@
       </div>
     </div>
   </div>
-<div class="modal hidden" id="login">
-    <div class="modal-card" style="max-width:520px;">
+<div class="modal hidden" id="login" style="background:rgba(2,6,23,0.74);backdrop-filter:blur(8px);">
+    <div class="modal-card" style="max-width:520px;background:#0f172a;border:1px solid rgba(255,255,255,0.16);box-shadow:0 24px 60px rgba(0,0,0,0.6);">
       <div class="login-hero" style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
         <div class="login-icon" aria-hidden="true" style="width:44px;height:44px;border-radius:16px;background:rgba(255,255,255,.08);display:grid;place-items:center;border:1px solid rgba(255,255,255,.16);box-shadow:0 12px 26px rgba(0,0,0,.28);">
           <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Cdefs%3E%3CradialGradient id='g' cx='35%25' cy='30%25'%3E%3Cstop offset='0' stop-color='%2322d3ee' stop-opacity='.75'/%3E%3Cstop offset='1' stop-color='%230b1220'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='128' height='128' rx='32' fill='url(%23g)'/%3E%3Ccircle cx='64' cy='52' r='22' fill='rgba(255,255,255,.92)'/%3E%3Cpath d='M26 114c6-22 22-34 38-34s32 12 38 34' fill='rgba(255,255,255,.88)'/%3E%3C/svg%3E" style="width:28px;height:28px;border-radius:10px;" alt="" />
         </div>
         <div>
-          <div class="modal-title" style="margin:0;">Մուտք</div>
-          <div class="modal-sub" style="margin:4px 0 0 0;">Guest-ը կարող է դիտել առանց մուտքի։</div>
+          <div class="modal-title" style="margin:0;">Մուտք / Գրանցում</div>
+          <div class="modal-sub" id="auth-subtitle" style="margin:4px 0 0 0;">Մուտք գործեք Ձեր տոհմածառը խմբագրելու և պահպանելու համար։</div>
         </div>
       </div>
 
-      <form id="login-form"><div class="grid one">
-        <label>Օգտանուն (Username)
-          <input id="login-user" autocomplete="username"/>
-        </label>
-        <label>Գաղտնաբառ (Password)
-          <input id="login-pass" type="password" autocomplete="current-password"/>
-        </label>
-        <label>PIN կոդ
-          <input id="login-pin" type="password" inputmode="numeric"/>
-        </label>
+      <div class="actions" style="margin:8px 0 12px 0;justify-content:flex-start;gap:8px;">
+        <button type="button" id="auth-tab-login" class="primary">Մուտք</button>
+        <button type="button" id="auth-tab-register">Գրանցում</button>
       </div>
 
-      <div class="actions">
-        <button id="login-enter" class="primary">Մուտք</button>
-        <button id="login-cancel">Փակել</button>
+      <form id="login-form" data-mode="login"><div class="grid one">
+        <label><span id="auth-user-label">Օգտանուն կամ էլ․ փոստ</span>
+          <input id="login-user" autocomplete="username" required/>
+        </label>
+        <div id="auth-register-fields" style="display:none;gap:10px;" class="grid one">
+          <label>Էլ․ փոստ (Email)
+            <input id="reg-email" type="email" autocomplete="email" placeholder="you@example.com"/>
+          </label>
+          <label>Անուն Ազգանուն
+            <input id="reg-fullname" type="text" autocomplete="name"/>
+          </label>
+        </div>
+        <label>Գաղտնաբառ (Password)
+          <input id="login-pass" type="password" autocomplete="current-password" required minlength="6"/>
+        </label>
       </div>
+      <div id="auth-status" style="display:none;margin-top:10px;font-size:13px;"></div>
+
+      <div class="actions">
+        <button type="submit" id="login-enter" class="primary">Մուտք</button>
+        <button type="button" id="login-cancel">Փակել</button>
+      </div>
+      </form>
 
     </div>
   </div>
@@ -314,6 +313,8 @@
 
 <!-- JS -->
 <script src="/gen/data/people.js?v=97112"></script><script src="/gen/data/branches.js?v=97112"></script>
+<script src="/gen/assets/js/modules/users.js?v=2"></script>
+<script src="/gen/assets/js/modules/users-ui.js?v=2"></script>
 <script src="/gen/assets/js/mobile.app.js?v=97112"></script>
 
   <!-- Add Child Modal -->

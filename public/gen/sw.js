@@ -1,5 +1,5 @@
 /* RoyalArm GEN isolated Service Worker (scope: /gen/) */
-const VERSION = "gen-v1";
+const VERSION = "gen-v2";
 const STATIC_CACHE = "royalarm-gen-static-" + VERSION;
 const HTML_CACHE = "royalarm-gen-html-" + VERSION;
 const CORE = ["/gen/index.html", "/gen/manifest.webmanifest"];

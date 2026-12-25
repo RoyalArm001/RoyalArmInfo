@@ -33,6 +33,7 @@
 
   
   function isAdminOn(){
+    if (localStorage.getItem('ft_session_v1')) return true;
     return readBool(LS.ADMIN_AUTO, false);
   }
 
@@ -670,6 +671,7 @@ document.addEventListener('click', (e)=>{
   }
   function setPeople(arr){
     localStorage.setItem(LS.PEOPLE, JSON.stringify(arr||[]));
+    window.FTGenSync?.scheduleSave?.();
   }
   function byId(arr, id){ return arr.find(p=>String(p.id)===String(id)); }
 

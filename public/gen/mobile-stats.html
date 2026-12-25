@@ -10,20 +10,8 @@
   <link rel="icon" type="image/png" href="/gen/img/LogoArm.png" />
   <link rel="apple-touch-icon" href="/gen/img/icons/icon-192.png" />
 
-  <!-- Gate -->
-  <script>
-    (function(){
-      try{
-        var adminAuto = localStorage.getItem('ft_mobile_admin_autologin_v1') === '1';
-        if(adminAuto){
-          localStorage.setItem('ft_gate_unlocked_v1','1');
-          localStorage.setItem('ft_onboard_done_v1','1');
-        }
-        var ok = localStorage.getItem('ft_gate_unlocked_v1') === '1';
-        if(!ok){ localStorage.setItem('ft_gate_unlocked_v1', '1'); }
-      }catch(e){}
-    })();
-  </script>
+  <!-- No PIN gate required -->
+  <script>/* No PIN gate required */</script>
 
   <link rel="stylesheet" href="/gen/assets/css/base.css" />
   <link rel="stylesheet" href="/gen/assets/css/ui.css" />

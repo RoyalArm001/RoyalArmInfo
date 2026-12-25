@@ -1,13 +1,1 @@
-﻿[
-  {
-    "id": 1,
-    "username": "admin",
-    "fullName": "Admin",
-    "role": "admin",
-    "password": "admin",
-    "pin": "1234",
-    "allowedClans": ["*"],
-    "disabled": false,
-    "archived": false
-  }
-]
+[]
