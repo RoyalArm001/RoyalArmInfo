@@ -67,7 +67,7 @@ export default function ContactSection({ lang }: ContactSectionProps) {
       ref={sectionRef}
       id="contact"
       className="sd-ct-section"
-      aria-label="Contact and CV"
+      aria-label={copy.sectionAria}
       data-contact-section="true"
       data-contact-lang={lang}
     >
@@ -82,7 +82,7 @@ export default function ContactSection({ lang }: ContactSectionProps) {
             transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
             className="sd-ct-panel"
           >
-            <span className="sd-ct-kicker">// CONTACT</span>
+            <span className="sd-ct-kicker" lang={lang}>{copy.kicker}</span>
             <h2 className="sd-ct-heading" lang={lang}>
               {copy.heading}
             </h2>
@@ -90,7 +90,7 @@ export default function ContactSection({ lang }: ContactSectionProps) {
               {copy.subtitle}
             </p>
 
-            <ul className="sd-ct-list" aria-label="Contact channels">
+            <ul className="sd-ct-list" aria-label={copy.channelsAria}>
               {CONTACT_ENTRIES.map((entry) => {
                 const raw = CONTACT_CONFIG[entry.key];
                 const href = raw
@@ -114,7 +114,7 @@ export default function ContactSection({ lang }: ContactSectionProps) {
                           <ContactIcon type={entry.key} />
                         </span>
                         <span className="sd-ct-row-meta">
-                          <span className="sd-ct-row-label">{entry.label}</span>
+                          <span className="sd-ct-row-label" lang={lang}>{entry.label[lang]}</span>
                           <span className="sd-ct-row-value">{raw}</span>
                         </span>
                         <ArrowUpRight size={15} strokeWidth={1.75} className="sd-ct-row-arrow" aria-hidden="true" />
@@ -134,8 +134,8 @@ export default function ContactSection({ lang }: ContactSectionProps) {
                         <ContactIcon type={entry.key} />
                       </span>
                       <span className="sd-ct-row-meta">
-                        <span className="sd-ct-row-label">{entry.label}</span>
-                        <span className="sd-ct-row-pending">{copy.pending}</span>
+                        <span className="sd-ct-row-label" lang={lang}>{entry.label[lang]}</span>
+                        <span className="sd-ct-row-pending" lang={lang}>{copy.pending}</span>
                       </span>
                     </div>
                   </li>
@@ -152,7 +152,7 @@ export default function ContactSection({ lang }: ContactSectionProps) {
             className="sd-ct-panel sd-ct-cv-panel"
           >
             <div className="sd-ct-cv-top">
-              <span className="sd-ct-kicker">// CURRICULUM VITAE</span>
+              <span className="sd-ct-kicker" lang={lang}>{copy.cvKicker}</span>
 
               <div className="sd-ct-cv-id">
                 <div className="sd-ct-cv-doc" aria-hidden="true">
@@ -161,9 +161,9 @@ export default function ContactSection({ lang }: ContactSectionProps) {
                 </div>
 
                 <div className="sd-ct-cv-copy">
-                  <h3 className="sd-ct-cv-name">SIPAN DANIELYAN</h3>
-                  <p className="sd-ct-cv-role">IT Infrastructure &amp; Network Specialist</p>
-                  <p className="sd-ct-cv-role">Web Developer</p>
+                  <h3 className="sd-ct-cv-name" lang={lang}>{copy.cvName}</h3>
+                  <p className="sd-ct-cv-role" lang={lang}>{copy.cvRolePrimary}</p>
+                  <p className="sd-ct-cv-role" lang={lang}>{copy.cvRoleSecondary}</p>
                 </div>
               </div>
             </div>

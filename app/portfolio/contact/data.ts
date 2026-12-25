@@ -27,22 +27,29 @@ export const CONTACT_CONFIG: ContactConfig = {
 
 export interface ContactEntryDef {
   key: "email" | "phone" | "telegram" | "whatsapp" | "linkedin" | "github";
-  label: string;
+  label: Record<WelcomeLang, string>;
   hrefPrefix?: string;
 }
 
 export const CONTACT_ENTRIES: ContactEntryDef[] = [
-  { key: "email", label: "EMAIL", hrefPrefix: "mailto:" },
-  { key: "phone", label: "PHONE", hrefPrefix: "tel:" },
-  { key: "telegram", label: "TELEGRAM" },
-  { key: "whatsapp", label: "WHATSAPP" },
-  { key: "linkedin", label: "LINKEDIN" },
-  { key: "github", label: "GITHUB" },
+  { key: "email", label: { hy: "ԷԼ. ՓՈՍՏ", en: "EMAIL", ru: "ЭЛ. ПОЧТА" }, hrefPrefix: "mailto:" },
+  { key: "phone", label: { hy: "ՀԵՌԱԽՈՍ", en: "PHONE", ru: "ТЕЛЕФОН" }, hrefPrefix: "tel:" },
+  { key: "telegram", label: { hy: "TELEGRAM", en: "TELEGRAM", ru: "TELEGRAM" } },
+  { key: "whatsapp", label: { hy: "WHATSAPP", en: "WHATSAPP", ru: "WHATSAPP" } },
+  { key: "linkedin", label: { hy: "LINKEDIN", en: "LINKEDIN", ru: "LINKEDIN" } },
+  { key: "github", label: { hy: "GITHUB", en: "GITHUB", ru: "GITHUB" } },
 ];
 
 export const CONTACT_COPY: Record<
   WelcomeLang,
   {
+    sectionAria: string;
+    channelsAria: string;
+    kicker: string;
+    cvKicker: string;
+    cvName: string;
+    cvRolePrimary: string;
+    cvRoleSecondary: string;
     heading: string;
     subtitle: string;
     pending: string;
@@ -57,20 +64,34 @@ export const CONTACT_COPY: Record<
   }
 > = {
   hy: {
+    sectionAria: "Կապ և CV",
+    channelsAria: "Կապի ուղիներ",
+    kicker: "// ԿԱՊ",
+    cvKicker: "// ԻՆՔՆԱԿԵՆՍԱԳՐԱԿԱՆ (CV)",
+    cvName: "ՍԻՊԱՆ ԴԱՆԻԵԼՅԱՆ",
+    cvRolePrimary: "ՏՏ ենթակառուցվածքների և ցանցերի մասնագետ",
+    cvRoleSecondary: "Վեբ ծրագրավորող",
     heading: "Եկեք աշխատենք միասին։",
     subtitle: "Կապի տվյալները կավելացվեն հաստատումից հետո։",
-    pending: "PENDING",
-    viewCv: "VIEW CV",
-    downloadCv: "DOWNLOAD CV",
+    pending: "ՍՊԱՍՎՈՒՄ Է",
+    viewCv: "ԴԻՏԵԼ CV",
+    downloadCv: "ՆԵՐԲԵՌՆԵԼ CV",
     cvPendingNote: "CV PDF ֆայլը դեռ միացված չէ (կավելացվի data.ts-ում)։",
     cvReadyNote: "PDF տարբերակը պատրաստ է դիտելու և ներբեռնելու համար։",
-    cvModalTitle: "Curriculum Vitae — PDF Preview",
+    cvModalTitle: "Ինքնակենսագրական — PDF նախադիտում",
     cvPlaceholderTitle: "CV PDF ֆայլը դեռ չի տրամադրվել",
     cvPlaceholderDesc:
       "Տեղադրեք իրական PDF ֆայլը public/assets/cv/ պանակում և նշեք ուղին app/portfolio/contact/data.ts ֆայլի cvFileUrl դաշտում։",
     closeAria: "Փակել CV դիտարկիչը",
   },
   en: {
+    sectionAria: "Contact and CV",
+    channelsAria: "Contact channels",
+    kicker: "// CONTACT",
+    cvKicker: "// CURRICULUM VITAE",
+    cvName: "SIPAN DANIELYAN",
+    cvRolePrimary: "IT Infrastructure & Network Specialist",
+    cvRoleSecondary: "Web Developer",
     heading: "Let's work together.",
     subtitle: "Contact details will be enabled once provided.",
     pending: "PENDING",
@@ -85,14 +106,21 @@ export const CONTACT_COPY: Record<
     closeAria: "Close CV preview",
   },
   ru: {
+    sectionAria: "Контакты и резюме",
+    channelsAria: "Способы связи",
+    kicker: "// КОНТАКТЫ",
+    cvKicker: "// РЕЗЮМЕ (CV)",
+    cvName: "СИПАН ДАНИЕЛЯН",
+    cvRolePrimary: "Специалист по ИТ-инфраструктуре и сетям",
+    cvRoleSecondary: "Веб-разработчик",
     heading: "Давайте работать вместе.",
     subtitle: "Контактные данные будут доступны после добавления.",
-    pending: "PENDING",
-    viewCv: "VIEW CV",
-    downloadCv: "DOWNLOAD CV",
+    pending: "ОЖИДАЕТСЯ",
+    viewCv: "ОТКРЫТЬ CV",
+    downloadCv: "СКАЧАТЬ CV",
     cvPendingNote: "PDF-файл резюме еще не подключен (укажите cvFileUrl в data.ts).",
     cvReadyNote: "PDF-версия готова к просмотру и скачиванию.",
-    cvModalTitle: "Curriculum Vitae — PDF Preview",
+    cvModalTitle: "Резюме — просмотр PDF",
     cvPlaceholderTitle: "PDF-файл CV еще не добавлен",
     cvPlaceholderDesc:
       "Поместите ваш PDF в public/assets/cv/ и укажите путь в поле cvFileUrl файла app/portfolio/contact/data.ts.",

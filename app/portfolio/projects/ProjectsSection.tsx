@@ -6,7 +6,8 @@ import { ArrowUpRight, Code2, ExternalLink, Globe, Network } from "lucide-react"
 import type { WelcomeLang } from "../welcome/WelcomeHeader";
 import { useRevealInView } from "../shared/useRevealInView";
 import ProjectCaseStudyModal from "./ProjectCaseStudyModal";
-import { PROJECT_FILTERS, PROJECTS, PROJECTS_COPY, type FilterCategory, type ProjectItem } from "./index";
+import { FILTER_LABELS, PROJECT_FILTERS, PROJECTS_COPY } from "./meta";
+import { PROJECTS, type FilterCategory, type ProjectItem } from "./index";
 import "./projects.css";
 
 interface ProjectsSectionProps {
@@ -69,7 +70,7 @@ export default function ProjectsSection({ lang }: ProjectsSectionProps) {
       ref={sectionRef}
       id="projects"
       className="sd-pr-section"
-      aria-label="Projects and case studies"
+      aria-label={copy.sectionAria}
       data-projects-section="true"
       data-projects-lang={lang}
       data-active-filter={filter}
@@ -77,7 +78,7 @@ export default function ProjectsSection({ lang }: ProjectsSectionProps) {
       <div className="sd-pr-inner">
         <div className="sd-pr-head">
           <div className="sd-pr-heading-wrap">
-            <span className="sd-pr-kicker">// MY_PROJECTS</span>
+            <span className="sd-pr-kicker" lang={lang}>{copy.kicker}</span>
             <h2 className="sd-pr-heading" lang={lang}>
               {copy.heading}
             </h2>
@@ -86,7 +87,7 @@ export default function ProjectsSection({ lang }: ProjectsSectionProps) {
             </p>
           </div>
 
-          <div className="sd-pr-filters" role="group" aria-label="Project category filters">
+          <div className="sd-pr-filters" role="group" aria-label={copy.filtersAria}>
             {PROJECT_FILTERS.map((cat) => {
               const active = filter === cat;
               return (
@@ -97,8 +98,9 @@ export default function ProjectsSection({ lang }: ProjectsSectionProps) {
                   aria-pressed={active}
                   data-filter-btn={cat}
                   className={`sd-pr-filter-btn ${active ? "is-active" : ""}`}
+                  lang={lang}
                 >
-                  {cat}
+                  {FILTER_LABELS[lang][cat]}
                 </button>
               );
             })}
@@ -144,7 +146,7 @@ export default function ProjectsSection({ lang }: ProjectsSectionProps) {
                   )}
 
                   <span className="sd-pr-num">{project.number}</span>
-                  <span className="sd-pr-cat">{project.category}</span>
+                  <span className="sd-pr-cat" lang={lang}>{FILTER_LABELS[lang][project.category]}</span>
                 </button>
 
                 <div className="sd-pr-body">

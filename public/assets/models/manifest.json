@@ -1,0 +1,6 @@
+{
+  "ready": false,
+  "url": "/assets/models/sipan-character.glb",
+  "targetHeightMeters": 1.76,
+  "notes": "Set ready=true once the rigged, likeness-approved GLB is placed at public/assets/models/sipan-character.glb."
+}

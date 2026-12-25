@@ -1,15 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
+import { Activity, Code2, Layers, MapPin, Network, Server, ShieldCheck } from "lucide-react";
 import type { WelcomeLang } from "../welcome/WelcomeHeader";
 import { useRevealInView } from "../shared/useRevealInView";
 import {
-  INFO_FIELDS,
   PROFILE_BIO,
+  PROFILE_HIGHLIGHT_TERMS,
+  PROFILE_INFO_CARDS,
   PROFILE_NAME,
   PROFILE_PORTRAIT_SRC,
-  SPECIALIZATIONS,
+  PROFILE_UI,
+  type InfoCardIcon,
 } from "./data";
 import "./profile.css";
 
@@ -18,7 +21,43 @@ interface ProfileSectionProps {
 }
 
 const CHAR_DELAY_MS = 18;
-const PARAGRAPH_PAUSE_CHARS = 0;
+
+function renderHighlighted(text: string): ReactNode[] {
+  if (!text) return [];
+  const escaped = PROFILE_HIGHLIGHT_TERMS.map((t) =>
+    t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+  );
+  const pattern = new RegExp(`(${escaped.join("|")})`, "gi");
+  const parts = text.split(pattern);
+  return parts.map((part, idx) => {
+    const isHit = PROFILE_HIGHLIGHT_TERMS.some(
+      (term) => term.toLowerCase() === part.toLowerCase(),
+    );
+    return isHit ? (
+      <span key={idx} className="sd-p-kw">
+        {part}
+      </span>
+    ) : (
+      <span key={idx}>{part}</span>
+    );
+  });
+}
+
+function CardGlyph({ name }: { name: InfoCardIcon }) {
+  const props = { size: 16, strokeWidth: 1.75, "aria-hidden": true as const };
+  switch (name) {
+    case "network":
+      return <Network {...props} />;
+    case "server":
+      return <Server {...props} />;
+    case "layers":
+      return <Layers {...props} />;
+    case "code":
+      return <Code2 {...props} />;
+    case "shield":
+      return <ShieldCheck {...props} />;
+  }
+}
 
 export default function ProfileSection({ lang }: ProfileSectionProps) {
   const sectionRef = useRef<HTMLElement>(null);
@@ -29,10 +68,8 @@ export default function ProfileSection({ lang }: ProfileSectionProps) {
   const paragraphs = PROFILE_BIO[lang];
   const fullText = useMemo(() => paragraphs.join("\n\n"), [paragraphs]);
   const fullChars = useMemo(() => Array.from(fullText), [fullText]);
-  const splitIndex = useMemo(
-    () => Array.from(paragraphs[0]).length + 2 + PARAGRAPH_PAUSE_CHARS,
-    [paragraphs],
-  );
+  const p1Chars = useMemo(() => Array.from(paragraphs[0]), [paragraphs]);
+  const splitIndex = p1Chars.length + 2;
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -75,54 +112,56 @@ export default function ProfileSection({ lang }: ProfileSectionProps) {
     };
   }, [inView, prefersReduced, fullChars]);
 
-  const p1Chars = useMemo(() => Array.from(paragraphs[0]), [paragraphs]);
   const visibleP1 = fullChars.slice(0, Math.min(typedCount, p1Chars.length)).join("");
   const visibleP2 =
-    typedCount > splitIndex
-      ? fullChars.slice(splitIndex, typedCount).join("")
-      : "";
+    typedCount > splitIndex ? fullChars.slice(splitIndex, typedCount).join("") : "";
   const isTypingP1 = inView && typedCount < p1Chars.length;
   const isTypingP2 = inView && typedCount >= p1Chars.length;
+
+  const ui = PROFILE_UI[lang];
 
   return (
     <section
       ref={sectionRef}
       id="about"
       className="sd-p-section"
-      aria-label="Personal profile"
+      aria-label={ui.sectionAria}
       data-profile-section="true"
       data-profile-lang={lang}
       data-typing-done={String(typedCount >= fullChars.length)}
     >
       <div className="sd-p-inner">
         <div className="sd-p-grid">
-          {/* LEFT COLUMN — ABOUT ME */}
+          {/* LEFT COLUMN — ANIMATED BIOGRAPHY WITH KEYWORD HIGHLIGHTS */}
           <motion.article
             initial={{ opacity: 0, y: 18 }}
             animate={inView ? { opacity: 1, y: 0 } : { opacity: 0, y: 18 }}
             transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
             className="sd-p-card sd-p-about"
           >
-            <span className="sd-p-kicker">
-              <span className="sd-p-prompt">&gt;</span> WHO_AM_I
+            <span className="sd-p-kicker" lang={lang}>
+              <span className="sd-p-prompt">&gt;</span> {ui.whoAmI}
             </span>
 
             <h2 className="sd-p-name" lang={lang}>
               {PROFILE_NAME[lang]}
             </h2>
 
+            <p className="sd-p-role-line" lang={lang}>
+              {ui.roleLine}
+            </p>
+
             <div className="sd-p-rule" aria-hidden="true" />
 
             <div className="sd-p-bio" lang={lang} aria-hidden="true">
               <p className="sd-p-bio-line">
-                {visibleP1}
+                {renderHighlighted(visibleP1)}
                 {isTypingP1 && <span className="sd-p-caret" />}
               </p>
               <p className="sd-p-bio-line sd-p-bio-second">
-                {visibleP2}
+                {renderHighlighted(visibleP2)}
                 {isTypingP2 && <span className="sd-p-caret" />}
               </p>
-              {/* Invisible full-length sizer prevents vertical layout shift during typing */}
               <div className="sd-p-bio-sizer">
                 <p>{paragraphs[0]}</p>
                 <p>{paragraphs[1]}</p>
@@ -135,7 +174,7 @@ export default function ProfileSection({ lang }: ProfileSectionProps) {
             </div>
           </motion.article>
 
-          {/* CENTER COLUMN — PORTRAIT */}
+          {/* CENTER COLUMN — PORTRAIT WITH SCANNING ANIMATION */}
           <motion.figure
             initial={{ opacity: 0, y: 20, scale: 0.985 }}
             animate={inView ? { opacity: 1, y: 0, scale: 1 } : { opacity: 0, y: 20, scale: 0.985 }}
@@ -143,7 +182,6 @@ export default function ProfileSection({ lang }: ProfileSectionProps) {
             className="sd-p-portrait-col"
           >
             <div className="sd-p-id-frame">
-              {/* Thin turquoise technical corner brackets */}
               <span className="sd-p-brk sd-p-brk-tl" aria-hidden="true" />
               <span className="sd-p-brk sd-p-brk-tr" aria-hidden="true" />
               <span className="sd-p-brk sd-p-brk-bl" aria-hidden="true" />
@@ -151,14 +189,15 @@ export default function ProfileSection({ lang }: ProfileSectionProps) {
 
               <div className="sd-p-id-head" aria-hidden="true">
                 <span>ID // SD-01</span>
-                <span className="sd-p-id-indicator">
+                <span className="sd-p-id-indicator" lang={lang}>
                   <span className="sd-p-dot" />
-                  ACTIVE
+                  {ui.activeBadge}
                 </span>
               </div>
 
               <div className="sd-p-portrait-stage">
                 <div className="sd-p-portrait-glow" aria-hidden="true" />
+                <div className="sd-p-scan-line" aria-hidden="true" />
 
                 {PROFILE_PORTRAIT_SRC ? (
                   <img
@@ -171,128 +210,66 @@ export default function ProfileSection({ lang }: ProfileSectionProps) {
                     className="sd-p-placeholder"
                     role="img"
                     aria-label={`${PROFILE_NAME[lang]} portrait placeholder`}
-                  >
-                    <svg
-                      viewBox="0 0 220 260"
-                      className="sd-p-silhouette"
-                      aria-hidden="true"
-                    >
-                      <defs>
-                        <linearGradient id="sdPortraitGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="rgba(85, 201, 165, 0.28)" />
-                          <stop offset="55%" stopColor="rgba(125, 137, 153, 0.2)" />
-                          <stop offset="100%" stopColor="rgba(10, 16, 24, 0.08)" />
-                        </linearGradient>
-                      </defs>
-                      {/* Subtle technical reticle circles */}
-                      <circle
-                        cx="110"
-                        cy="98"
-                        r="62"
-                        fill="none"
-                        stroke="rgba(85, 201, 165, 0.14)"
-                        strokeWidth="1"
-                        strokeDasharray="3 6"
-                      />
-                      <line
-                        x1="28"
-                        y1="98"
-                        x2="192"
-                        y2="98"
-                        stroke="rgba(26, 36, 50, 0.72)"
-                        strokeWidth="1"
-                      />
-                      <line
-                        x1="110"
-                        y1="20"
-                        x2="110"
-                        y2="246"
-                        stroke="rgba(26, 36, 50, 0.72)"
-                        strokeWidth="1"
-                      />
-                      {/* Clean geometric portrait silhouette */}
-                      <circle
-                        cx="110"
-                        cy="96"
-                        r="38"
-                        fill="url(#sdPortraitGrad)"
-                        stroke="rgba(85, 201, 165, 0.34)"
-                        strokeWidth="1"
-                      />
-                      <path
-                        d="M34 252 C38 192 66 164 110 164 C154 164 182 192 186 252"
-                        fill="url(#sdPortraitGrad)"
-                        stroke="rgba(85, 201, 165, 0.28)"
-                        strokeWidth="1"
-                      />
-                    </svg>
-                    <span className="sd-p-placeholder-tag">PORTRAIT // PLACEHOLDER</span>
-                  </div>
+                  />
                 )}
               </div>
 
               <figcaption className="sd-p-id-foot">
-                <span>SUBJECT: S. DANIELYAN</span>
+                <span lang={lang}>{ui.subject}</span>
                 <span className="sd-p-id-meta">HY / AM</span>
               </figcaption>
             </div>
           </motion.figure>
 
-          {/* RIGHT COLUMN — PROFESSIONAL INFORMATION */}
-          <motion.aside
-            initial={{ opacity: 0, y: 18 }}
-            animate={inView ? { opacity: 1, y: 0 } : { opacity: 0, y: 18 }}
-            transition={{ duration: 0.55, delay: 0.14, ease: [0.22, 1, 0.36, 1] }}
-            className="sd-p-card sd-p-specs"
-            aria-label="Professional information"
+          {/* RIGHT COLUMN — ANIMATED PROFESSIONAL INFO CARDS */}
+          <aside
+            className="sd-p-cards-col"
+            aria-label={ui.domainsAria}
           >
-            <div className="sd-p-spec-group">
-              <span className="sd-p-kicker">
-                <span className="sd-p-prompt">&gt;</span> ROLE
+            <div className="sd-p-cards-head">
+              <span className="sd-p-kicker" lang={lang}>
+                <span className="sd-p-prompt">&gt;</span> {ui.coreDomains}
               </span>
-              <p className="sd-p-spec-val">{INFO_FIELDS.role}</p>
-            </div>
-
-            <div className="sd-p-spec-group">
-              <span className="sd-p-kicker">
-                <span className="sd-p-prompt">&gt;</span> DEVELOPMENT
-              </span>
-              <p className="sd-p-spec-val">{INFO_FIELDS.development}</p>
-            </div>
-
-            <div className="sd-p-spec-group">
-              <span className="sd-p-kicker">
-                <span className="sd-p-prompt">&gt;</span> SPECIALIZATION
-              </span>
-              <ul className="sd-p-spec-list">
-                {SPECIALIZATIONS.map((item) => (
-                  <li key={item} className="sd-p-spec-item">
-                    <span className="sd-p-bullet" aria-hidden="true" />
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="sd-p-spec-row-split">
-              <div className="sd-p-spec-group sd-p-spec-compact">
-                <span className="sd-p-kicker">
-                  <span className="sd-p-prompt">&gt;</span> LOCATION
+              <div className="sd-p-meta-badges">
+                <span className="sd-p-badge" lang={lang}>
+                  <MapPin size={12} aria-hidden="true" />
+                  {ui.location}
                 </span>
-                <p className="sd-p-spec-val">{INFO_FIELDS.location}</p>
-              </div>
-
-              <div className="sd-p-spec-group sd-p-spec-compact">
-                <span className="sd-p-kicker">
-                  <span className="sd-p-prompt">&gt;</span> SYSTEM STATUS
+                <span className="sd-p-badge sd-p-badge-online" lang={lang}>
+                  <Activity size={12} aria-hidden="true" />
+                  {ui.status}
                 </span>
-                <p className="sd-p-spec-online">
-                  <span className="sd-p-dot" aria-hidden="true" />
-                  {INFO_FIELDS.status}
-                </p>
               </div>
             </div>
-          </motion.aside>
+
+            <div className="sd-p-domain-list">
+              {PROFILE_INFO_CARDS.map((card, idx) => (
+                <motion.div
+                  key={card.id}
+                  initial={{ opacity: 0, x: 16 }}
+                  animate={inView ? { opacity: 1, x: 0 } : { opacity: 0, x: 16 }}
+                  transition={{
+                    duration: 0.45,
+                    delay: 0.1 + idx * 0.065,
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
+                  className="sd-p-domain-card"
+                >
+                  <div className="sd-p-domain-icon">
+                    <CardGlyph name={card.icon} />
+                  </div>
+                  <div className="sd-p-domain-copy">
+                    <h3 className="sd-p-domain-title" lang={lang}>
+                      {card.title[lang]}
+                    </h3>
+                    <p className="sd-p-domain-sub" lang={lang}>
+                      {card.subtitle[lang]}
+                    </p>
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+          </aside>
         </div>
       </div>
     </section>

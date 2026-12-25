@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ECOSYSTEM_OWNER, ECOSYSTEM_SITES } from "../../lib/ecosystem";
+import { ECOSYSTEM_OWNER, PUBLIC_ECOSYSTEM_SITES } from "../../lib/ecosystem";
 
 export default function SearchLayout({ children }: { children: ReactNode }) {
   const graph = {
@@ -20,7 +20,7 @@ export default function SearchLayout({ children }: { children: ReactNode }) {
           name: ECOSYSTEM_OWNER.name,
           alternateName: ECOSYSTEM_OWNER.alternateNames,
           url: ECOSYSTEM_OWNER.url,
-          sameAs: [ECOSYSTEM_OWNER.github, ...ECOSYSTEM_SITES.map((s) => s.url)],
+          sameAs: [ECOSYSTEM_OWNER.github, ...PUBLIC_ECOSYSTEM_SITES.map((s) => s.url)],
         },
         potentialAction: {
           "@type": "SearchAction",

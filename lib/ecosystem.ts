@@ -16,7 +16,24 @@ export const ECOSYSTEM_OWNER = {
   email: "royalarm001@gmail.com",
 };
 
-export const ECOSYSTEM_SITES = [
+export type EcosystemLang = "hy" | "en" | "ru";
+
+export interface EcosystemSiteEntry {
+  readonly key: string;
+  readonly name: string;
+  readonly url: string;
+  readonly languages: readonly EcosystemLang[];
+  readonly description: string;
+  readonly brand?: string;
+  readonly title?: Readonly<Record<EcosystemLang, string>>;
+  readonly localizedDescription?: Readonly<Record<EcosystemLang, string>>;
+  /** True when hosted as an independent external subdomain (never proxied or iframed). */
+  readonly standalone?: boolean;
+  /** Set false to exclude from public search-engine structured data (privacy-sensitive apps). */
+  readonly publicIndex?: boolean;
+}
+
+export const ECOSYSTEM_SITES: readonly EcosystemSiteEntry[] = [
   {
     key: "portfolio",
     name: "Sipan Danielyan — Official Portfolio",
@@ -81,7 +98,33 @@ export const ECOSYSTEM_SITES = [
     description:
       "English-first mirror of the KinoArm movie, animation, and collection catalog.",
   },
+  {
+    key: "genealogy",
+    brand: "RoyalArm GEN",
+    name: "RoyalArm GEN — Family Tree",
+    url: "https://gen.royalarm.uk/",
+    languages: ["hy", "en", "ru"],
+    title: {
+      hy: "Տոհմածառ",
+      en: "Family Tree",
+      ru: "Родословная",
+    },
+    localizedDescription: {
+      hy: "Ստեղծեք և ուսումնասիրեք ձեր ընտանեկան տոհմածառը։",
+      en: "Create and explore your family tree.",
+      ru: "Создавайте и исследуйте своё семейное древо.",
+    },
+    description: "Create and explore your family tree.",
+    standalone: true,
+    publicIndex: false,
+  },
 ] as const;
+
+export const GENEALOGY_APP = ECOSYSTEM_SITES.find((site) => site.key === "genealogy")!;
+
+export const PUBLIC_ECOSYSTEM_SITES = ECOSYSTEM_SITES.filter(
+  (site) => site.publicIndex !== false,
+);
 
 export const ECOSYSTEM_KEYWORDS = [
   "Sipan Danielyan",

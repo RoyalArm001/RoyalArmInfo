@@ -1,7 +1,7 @@
 import type { WelcomeLang } from "../welcome/WelcomeHeader";
 
-// Editable portrait slot — replace null with your photo path (e.g. "/assets/images/portrait.jpg").
-export const PROFILE_PORTRAIT_SRC: string | null = null;
+// Connected existing professional portrait asset (zero invented media).
+export const PROFILE_PORTRAIT_SRC: string | null = "/assets/images/Sipan-Danielyan-2026.jpg";
 
 export const PROFILE_NAME: Record<WelcomeLang, string> = {
   hy: "Սիպան Դանիելյան",
@@ -25,14 +25,164 @@ export const PROFILE_BIO: Record<WelcomeLang, string[]> = {
   ],
 };
 
-export const SPECIALIZATIONS = [
-  "Network Infrastructure",
-  "Server Administration",
-  "Virtualization",
-  "VPN & Remote Access",
-  "Web Development",
-  "IT Automation",
-] as const;
+// Technical keywords highlighted in turquoise inside the typewriter biography.
+export const PROFILE_HIGHLIGHT_TERMS: string[] = [
+  "ՏՏ ենթակառուցվածքների",
+  "ցանցերի",
+  "վեբ ծրագրավորող",
+  "ցանցային",
+  "սերվերային",
+  "համակարգային ադմինիստրացիան",
+  "վիրտուալիզացիան",
+  "հեռահար հասանելիության",
+  "վեբ մշակումը",
+  "ավտոմատացված",
+  "IT Infrastructure",
+  "Network Specialist",
+  "Web Developer",
+  "systems administration",
+  "virtualization",
+  "remote access",
+  "web development",
+  "ИТ-инфраструктуре",
+  "сетям",
+  "веб-разработчик",
+  "системное администрирование",
+  "виртуализацию",
+  "удаленного доступа",
+  "веб-разработку",
+];
+
+export type InfoCardIcon = "network" | "server" | "layers" | "code" | "shield";
+
+export interface ProfileInfoCard {
+  id: string;
+  icon: InfoCardIcon;
+  title: Record<WelcomeLang, string>;
+  subtitle: Record<WelcomeLang, string>;
+}
+
+export const PROFILE_INFO_CARDS: ProfileInfoCard[] = [
+  {
+    id: "networking",
+    icon: "network",
+    title: {
+      hy: "Ցանցային ենթակառուցվածք",
+      en: "Networking",
+      ru: "Сетевая инфраструктура",
+    },
+    subtitle: {
+      hy: "VLAN · Routing · Switching · MikroTik · UniFi",
+      en: "VLAN · Routing · Switching · MikroTik · UniFi",
+      ru: "VLAN · Маршрутизация · MikroTik · UniFi",
+    },
+  },
+  {
+    id: "sysadmin",
+    icon: "server",
+    title: {
+      hy: "Համակարգային ադմինիստրացիա",
+      en: "System Administration",
+      ru: "Системное администрирование",
+    },
+    subtitle: {
+      hy: "Linux · Windows Server · Active Directory",
+      en: "Linux · Windows Server · Active Directory",
+      ru: "Linux · Windows Server · Active Directory",
+    },
+  },
+  {
+    id: "virtualization",
+    icon: "layers",
+    title: {
+      hy: "Վիրտուալիզացիա",
+      en: "Virtualization",
+      ru: "Виртуализация",
+    },
+    subtitle: {
+      hy: "Proxmox · TrueNAS · Docker Containers",
+      en: "Proxmox · TrueNAS · Docker Containers",
+      ru: "Proxmox · TrueNAS · Docker-контейнеры",
+    },
+  },
+  {
+    id: "webdev",
+    icon: "code",
+    title: {
+      hy: "Վեբ ծրագրավորում",
+      en: "Web Development",
+      ru: "Веб-разработка",
+    },
+    subtitle: {
+      hy: "TypeScript · Next.js · PHP · MySQL · REST API",
+      en: "TypeScript · Next.js · PHP · MySQL · REST API",
+      ru: "TypeScript · Next.js · PHP · MySQL · REST API",
+    },
+  },
+  {
+    id: "security",
+    icon: "shield",
+    title: {
+      hy: "VPN և անվտանգություն",
+      en: "VPN & Security",
+      ru: "VPN и безопасность",
+    },
+    subtitle: {
+      hy: "Firewall · Tailscale · Remote Access · Cloudflare",
+      en: "Firewall · Tailscale · Remote Access · Cloudflare",
+      ru: "Firewall · Tailscale · Удаленный доступ · Cloudflare",
+    },
+  },
+];
+
+export const PROFILE_UI: Record<
+  WelcomeLang,
+  {
+    whoAmI: string;
+    coreDomains: string;
+    roleLine: string;
+    location: string;
+    status: string;
+    activeBadge: string;
+    subject: string;
+    sectionAria: string;
+    domainsAria: string;
+  }
+> = {
+  hy: {
+    whoAmI: "ԻՄ ՄԱՍԻՆ",
+    coreDomains: "ՀԻՄՆԱԿԱՆ ՈԼՈՐՏՆԵՐ",
+    roleLine: "ՏՏ ենթակառուցվածքների և ցանցերի մասնագետ · Վեբ ծրագրավորող",
+    location: "Հայաստան",
+    status: "ԱԿՏԻՎ",
+    activeBadge: "ԱԿՏԻՎ",
+    subject: "Ս. ԴԱՆԻԵԼՅԱՆ",
+    sectionAria: "Անձնական պրոֆիլ",
+    domainsAria: "Մասնագիտական ոլորտներ",
+  },
+  en: {
+    whoAmI: "WHO_AM_I",
+    coreDomains: "CORE_DOMAINS",
+    roleLine: "IT Infrastructure & Network Specialist · Web Developer",
+    location: "Armenia",
+    status: "ONLINE",
+    activeBadge: "ACTIVE",
+    subject: "S. DANIELYAN",
+    sectionAria: "Personal profile",
+    domainsAria: "Professional domains",
+  },
+  ru: {
+    whoAmI: "ОБО МНЕ",
+    coreDomains: "КЛЮЧЕВЫЕ НАПРАВЛЕНИЯ",
+    roleLine: "Специалист по ИТ-инфраструктуре и сетям · Веб-разработчик",
+    location: "Армения",
+    status: "ОНЛАЙН",
+    activeBadge: "АКТИВЕН",
+    subject: "С. ДАНИЕЛЯН",
+    sectionAria: "Личный профиль",
+    domainsAria: "Профессиональные направления",
+  },
+};
 
 export const INFO_FIELDS = {
   role: "IT Infrastructure & Network Specialist",

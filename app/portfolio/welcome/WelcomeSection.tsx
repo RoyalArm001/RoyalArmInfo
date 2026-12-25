@@ -11,18 +11,85 @@ import ProjectsSection from "../projects/ProjectsSection";
 import PortfolioFooter from "../projects/PortfolioFooter";
 import "./welcome.css";
 
-const GREETINGS: Record<WelcomeLang, string> = {
-  hy: "Բարի գալուստ",
-  en: "Welcome",
-  ru: "Добро пожаловать",
+const HERO_COPY: Record<
+  WelcomeLang,
+  {
+    greeting: string;
+    initLine: string;
+    statusLabel: string;
+    statusOnline: string;
+    name: string;
+    rolePrimary: string;
+    roleSecondary: string;
+    scrollLabel: string;
+    scrollAria: string;
+  }
+> = {
+  hy: {
+    greeting: "Բարի գալուստ",
+    initLine: "ՀԱՄԱԿԱՐԳԸ ՊԱՏՐԱՍՏ Է",
+    statusLabel: "ԿԱՐԳԱՎԻՃԱԿ՝",
+    statusOnline: "ԱԿՏԻՎ",
+    name: "ՍԻՊԱՆ ԴԱՆԻԵԼՅԱՆ",
+    rolePrimary: "ՏՏ ենթակառուցվածքների և ցանցերի մասնագետ",
+    roleSecondary: "Վեբ ծրագրավորող",
+    scrollLabel: "ԻՋՆԵԼ",
+    scrollAria: "Իջնել անձնական պրոֆիլի բաժին",
+  },
+  en: {
+    greeting: "Welcome",
+    initLine: "SYSTEM INITIALIZED",
+    statusLabel: "STATUS:",
+    statusOnline: "ONLINE",
+    name: "SIPAN DANIELYAN",
+    rolePrimary: "IT Infrastructure & Network Specialist",
+    roleSecondary: "Web Developer",
+    scrollLabel: "SCROLL",
+    scrollAria: "Scroll down to personal profile",
+  },
+  ru: {
+    greeting: "Добро пожаловать",
+    initLine: "СИСТЕМА ИНИЦИАЛИЗИРОВАНА",
+    statusLabel: "СТАТУС:",
+    statusOnline: "ОНЛАЙН",
+    name: "СИПАН ДАНИЕЛЯН",
+    rolePrimary: "Специалист по ИТ-инфраструктуре и сетям",
+    roleSecondary: "Веб-разработчик",
+    scrollLabel: "ВНИЗ",
+    scrollAria: "Перейти к разделу профиля",
+  },
 };
 
-export default function WelcomeExperience() {
-  const [lang, setLang] = useState<WelcomeLang>("hy");
+export default function WelcomeExperience({
+  initialLang,
+}: {
+  initialLang?: WelcomeLang;
+} = {}) {
+  const [lang, setLang] = useState<WelcomeLang>(initialLang ?? "hy");
   const [activeSection, setActiveSection] = useState<string>("home");
 
   useEffect(() => {
+    if (initialLang) {
+      setLang(initialLang);
+      return;
+    }
+    try {
+      const saved = localStorage.getItem("sd-portfolio-lang");
+      if (saved === "hy" || saved === "en" || saved === "ru") {
+        setLang(saved);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [initialLang]);
+
+  useEffect(() => {
     document.documentElement.lang = lang;
+    try {
+      localStorage.setItem("sd-portfolio-lang", lang);
+    } catch {
+      // ignore
+    }
   }, [lang]);
 
   useEffect(() => {
@@ -61,6 +128,8 @@ export default function WelcomeExperience() {
     }
   };
 
+  const hero = HERO_COPY[lang];
+
   return (
     <>
       <WelcomeHeader lang={lang} activeSection={activeSection} onLangChange={setLang} />
@@ -69,7 +138,7 @@ export default function WelcomeExperience() {
         <section
           id="home"
           className="sd-w-hero"
-          aria-label="Welcome"
+          aria-label={hero.greeting}
           data-welcome-section="true"
           data-welcome-lang={lang}
         >
@@ -90,14 +159,14 @@ export default function WelcomeExperience() {
               role="status"
               aria-live="polite"
             >
-              <span className="sd-w-term-line">
-                <span className="sd-w-prompt">&gt;</span> SYSTEM INITIALIZED
+              <span className="sd-w-term-line" lang={lang}>
+                <span className="sd-w-prompt">&gt;</span> {hero.initLine}
               </span>
-              <span className="sd-w-term-line">
-                <span className="sd-w-prompt">&gt;</span> STATUS:{" "}
+              <span className="sd-w-term-line" lang={lang}>
+                <span className="sd-w-prompt">&gt;</span> {hero.statusLabel}{" "}
                 <span className="sd-w-status-online">
                   <span className="sd-w-status-dot" aria-hidden="true" />
-                  ONLINE
+                  {hero.statusOnline}
                 </span>
                 <span className="sd-w-caret" aria-hidden="true" />
               </span>
@@ -111,7 +180,7 @@ export default function WelcomeExperience() {
               className="sd-w-heading"
               lang={lang}
             >
-              {GREETINGS[lang]}
+              {hero.greeting}
             </motion.h1>
 
             <motion.div
@@ -127,8 +196,9 @@ export default function WelcomeExperience() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.22, ease: [0.22, 1, 0.36, 1] }}
               className="sd-w-name"
+              lang={lang}
             >
-              SIPAN DANIELYAN
+              {hero.name}
             </motion.p>
 
             <motion.div
@@ -136,9 +206,10 @@ export default function WelcomeExperience() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.3, ease: [0.22, 1, 0.36, 1] }}
               className="sd-w-roles"
+              lang={lang}
             >
-              <span>IT Infrastructure &amp; Network Specialist</span>
-              <span>Web Developer</span>
+              <span>{hero.rolePrimary}</span>
+              <span>{hero.roleSecondary}</span>
             </motion.div>
           </div>
 
@@ -149,9 +220,11 @@ export default function WelcomeExperience() {
             animate={{ opacity: 1 }}
             transition={{ duration: 0.7, delay: 0.48 }}
             className="sd-w-scroll sd-w-scroll-link"
-            aria-label="Scroll down to personal profile"
+            aria-label={hero.scrollAria}
           >
-            <span className="sd-w-scroll-label">SCROLL</span>
+            <span className="sd-w-scroll-label" lang={lang}>
+              {hero.scrollLabel}
+            </span>
             <span className="sd-w-scroll-track" aria-hidden="true">
               <span className="sd-w-scroll-pulse" />
             </span>
@@ -163,7 +236,7 @@ export default function WelcomeExperience() {
         <ContactSection lang={lang} />
         <ProjectsSection lang={lang} />
       </main>
-      <PortfolioFooter />
+      <PortfolioFooter lang={lang} />
     </>
   );
 }

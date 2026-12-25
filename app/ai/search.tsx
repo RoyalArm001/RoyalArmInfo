@@ -1041,7 +1041,11 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
           const isLast = step === totalSteps - 1;
           const showWindows = isWindows && browserTab !== "safari" && step < 2;
           const installerUrl = "/api/search/windows?lang=" + lang;
-          const extensionUrl = "/api/search/extension?lang=" + lang;
+          const extensionUrl = "/downloads/RoyalArm-Search-NewTab-Extension.zip";
+          const extPage =
+            browserTab === "edge"
+              ? "edge://extensions"
+              : "chrome://extensions";
           const settingsStartup =
             browserTab === "edge"
               ? "edge://settings/startHomeNTP"
@@ -1099,15 +1103,19 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
                     </h3>
                     <p>
                       {lang === "en"
-                        ? "For opening Search automatically in every New Tab (Chrome / Edge / Brave), download the Extension ZIP, unzip it, open chrome://extensions, turn on Developer mode, and click Load unpacked."
+                        ? `To make Ctrl+T and "+" open RoyalArm Search instantly in Chrome, Edge, or Brave: click Install RoyalArm Search, extract the ZIP, open ${extPage}, enable Developer mode, and click Load unpacked.`
                         : lang === "ru"
-                          ? "Чтобы поиск открывался в каждой новой вкладке (Chrome / Edge / Brave), скачайте ZIP-расширение, распакуйте, откройте chrome://extensions, включите режим разработчика и нажмите «Загрузить распакованное»."
-                          : "Որպեսզի նոր ներդիր (New Tab) բացելիս միանգամից բացվի Ձեր որոնումը (Chrome / Edge / Brave), ներբեռնեք Extension ZIP-ը, բացեք արխիվը, մտեք chrome://extensions, միացրեք Developer mode-ը և սեղմեք Load unpacked։"}
+                          ? `Чтобы Ctrl+T и кнопка «+» мгновенно открывали RoyalArm Search в Chrome, Edge или Brave: нажмите «Установить RoyalArm Search», распакуйте ZIP, откройте ${extPage}, включите режим разработчика и нажмите «Загрузить распакованное».`
+                          : `Որպեսզի Ctrl+T-ը և «+» կոճակը ակնթարթորեն բացեն RoyalArm Search-ը Chrome, Edge կամ Brave բրաուզերներում՝ սեղմեք «Տեղադրել RoyalArm Search», բացեք ZIP արխիվը, մտեք ${extPage}, միացրեք Developer mode-ը և սեղմեք Load unpacked։`}
                     </p>
                     <div className={s.windowsActions}>
-                      <a className={s.primaryBtn} href={extensionUrl} download="Search-NewTab-Extension.zip">
+                      <a className={s.primaryBtn} href={extensionUrl} download="RoyalArm-Search-NewTab-Extension.zip">
                         <Download size={16} />{" "}
-                        {lang === "en" ? "New Tab Extension (.zip)" : lang === "ru" ? "Расширение New Tab (.zip)" : "New Tab Extension (.zip)"}
+                        {lang === "en"
+                          ? "Install RoyalArm Search"
+                          : lang === "ru"
+                            ? "Установить RoyalArm Search"
+                            : "Տեղադրել RoyalArm Search"}
                       </a>
                       <a href={installerUrl} download="Search-Setup.cmd">
                         <Download size={15} /> {t.wizard.windows.download}
@@ -1116,7 +1124,13 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
                         <Code2 size={15} /> {t.wizard.windows.preview}
                       </a>
                     </div>
-                    <p>{t.wizard.windows.note}</p>
+                    <p>
+                      {lang === "en"
+                        ? "Default search engine setup is a separate optional user-approved step (Step 3). No browser policies or registry settings are modified."
+                        : lang === "ru"
+                          ? "Поиск по умолчанию в адресной строке настраивается отдельно по желанию (Шаг 3). Политики браузера и реестр Windows не изменяются."
+                          : "Հասցեագոտու հիմնական որոնիչը կարգավորվում է առանձին՝ ըստ Ձեր ցանկության (Քայլ 3)։ Բրաուզերի քաղաքականություններն ու Windows ռեեստրը չեն փոխվում։"}
+                    </p>
                   </section>
                 )}
 
@@ -1189,7 +1203,13 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
                   {step === 2 && browserTab !== "safari" && (
                     <div className={s.modalBox}>
                       <span className={s.stepBadge}>{t.wizard.stepOf(3, totalSteps)}</span>
-                      <h3>{t.wizard.step3Title}</h3>
+                      <h3>
+                        {lang === "en"
+                          ? `${t.wizard.step3Title} (Optional)`
+                          : lang === "ru"
+                            ? `${t.wizard.step3Title} (по желанию)`
+                            : `${t.wizard.step3Title} (ըստ ցանկության)`}
+                      </h3>
                       {browserTab === "firefox" ? (
                         <ol>
                           <li>{t.wizard.step3FfLi1}</li>

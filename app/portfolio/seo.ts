@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ECOSYSTEM_KEYWORDS, ECOSYSTEM_OWNER, ECOSYSTEM_SITES } from "../../lib/ecosystem";
+import { ECOSYSTEM_KEYWORDS, ECOSYSTEM_OWNER, PUBLIC_ECOSYSTEM_SITES } from "../../lib/ecosystem";
 import { adClient } from "../../lib/kino/ads";
 import { BASE_URL, HREFLANG_MAP, PORTRAIT, PROFILE, ROUTE_PATHS, SERVICES, UI_COPY } from "./data";
 import type { Lang } from "./types";
@@ -103,7 +103,7 @@ export function portfolioStructuredData(lang: Lang = "en") {
         alternateName: ECOSYSTEM_OWNER.alternateNames,
         inLanguage: ["en", "hy", "ru"],
         publisher: { "@id": personId },
-        hasPart: ECOSYSTEM_SITES.filter((s) => s.key !== "portfolio").map((s) => ({
+        hasPart: PUBLIC_ECOSYSTEM_SITES.filter((s) => s.key !== "portfolio").map((s) => ({
           "@type": "WebSite",
           name: s.name,
           url: s.url,
@@ -128,7 +128,7 @@ export function portfolioStructuredData(lang: Lang = "en") {
         name: PROFILE.fullName,
         givenName: "Sipan",
         familyName: "Danielyan",
-        alternateName: ["Սիփան Դանիելյան", "Сипан Даниелян"],
+        alternateName: ["Սիպան Դանիելյան", "Сипан Даниелян"],
         url: BASE_URL + "/",
         mainEntityOfPage: { "@id": profileId },
         image: BASE_URL + PORTRAIT,
@@ -137,7 +137,7 @@ export function portfolioStructuredData(lang: Lang = "en") {
         knowsLanguage: ["hy", "en", "ru"],
         sameAs: [
           PROFILE.github,
-          ...ECOSYSTEM_SITES.filter((s) => s.key !== "portfolio").map((s) => s.url),
+          ...PUBLIC_ECOSYSTEM_SITES.filter((s) => s.key !== "portfolio").map((s) => s.url),
         ],
         email: `mailto:${PROFILE.email}`,
         address: {

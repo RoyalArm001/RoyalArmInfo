@@ -103,7 +103,11 @@ export const CERTIFICATES: CertificateItem[] = [
 export const CERTIFICATES_COPY: Record<
   WelcomeLang,
   {
+    kicker: string;
     heading: string;
+    sectionAria: string;
+    galleryNavAria: string;
+    galleryAria: string;
     viewBtn: string;
     verifyLabel: string;
     dateLabel: string;
@@ -111,6 +115,7 @@ export const CERTIFICATES_COPY: Record<
     issuerLabel: string;
     pendingValue: string;
     placeholderBadge: string;
+    pdfReady: string;
     placeholderHint: string;
     openPdf: string;
     closeAria: string;
@@ -122,14 +127,19 @@ export const CERTIFICATES_COPY: Record<
   }
 > = {
   hy: {
+    kicker: "// ՎԿԱՅԱԿԱՆՆԵՐ",
     heading: "Մասնագիտական սերտիֆիկատներ",
+    sectionAria: "Մասնագիտական սերտիֆիկատներ",
+    galleryNavAria: "Պատկերասրահի նավիգացիա",
+    galleryAria: "Սերտիֆիկատների հորիզոնական պատկերասրահ",
     viewBtn: "Դիտել սերտիֆիկատը",
     verifyLabel: "Ստուգել հավաստագիրը",
-    dateLabel: "DATE",
-    idLabel: "CREDENTIAL_ID",
-    issuerLabel: "ISSUER",
-    pendingValue: "PENDING",
-    placeholderBadge: "PLACEHOLDER",
+    dateLabel: "ԱՄՍԱԹԻՎ",
+    idLabel: "ՀԱՎԱՍՏԱԳՐԻ ID",
+    issuerLabel: "ԹՈՂԱՐԿՈՂ",
+    pendingValue: "ՍՊԱՍՎՈՒՄ Է",
+    placeholderBadge: "ՆՄՈՒՇ",
+    pdfReady: "PDF ՊԱՏՐԱՍՏ Է",
     placeholderHint: "Տեղապահ քարտ — կփոխարինվի իրական սերտիֆիկատի պատկերով կամ PDF ֆայլով։",
     openPdf: "Բացել PDF",
     closeAria: "Փակել դիտարկիչը",
@@ -140,7 +150,11 @@ export const CERTIFICATES_COPY: Record<
     zoomResetAria: "Վերակայել չափը",
   },
   en: {
+    kicker: "// CERTIFICATIONS",
     heading: "Professional Certificates",
+    sectionAria: "Professional certificates",
+    galleryNavAria: "Gallery navigation",
+    galleryAria: "Horizontal certificate gallery",
     viewBtn: "View Certificate",
     verifyLabel: "Verify Credential",
     dateLabel: "DATE",
@@ -148,6 +162,7 @@ export const CERTIFICATES_COPY: Record<
     issuerLabel: "ISSUER",
     pendingValue: "PENDING",
     placeholderBadge: "PLACEHOLDER",
+    pdfReady: "PDF READY",
     placeholderHint: "Placeholder slot — replace with an actual certificate image or PDF file.",
     openPdf: "Open PDF",
     closeAria: "Close viewer",
@@ -158,14 +173,19 @@ export const CERTIFICATES_COPY: Record<
     zoomResetAria: "Reset zoom",
   },
   ru: {
+    kicker: "// СЕРТИФИКАТЫ",
     heading: "Профессиональные сертификаты",
+    sectionAria: "Профессиональные сертификаты",
+    galleryNavAria: "Навигация по галерее",
+    galleryAria: "Горизонтальная галерея сертификатов",
     viewBtn: "Открыть сертификат",
     verifyLabel: "Проверить сертификат",
-    dateLabel: "DATE",
-    idLabel: "CREDENTIAL_ID",
-    issuerLabel: "ISSUER",
-    pendingValue: "PENDING",
-    placeholderBadge: "PLACEHOLDER",
+    dateLabel: "ДАТА",
+    idLabel: "ID СЕРТИФИКАТА",
+    issuerLabel: "ЭМИТЕНТ",
+    pendingValue: "ОЖИДАЕТСЯ",
+    placeholderBadge: "ЗАГЛУШКА",
+    pdfReady: "PDF ГОТОВ",
     placeholderHint: "Заглушка — будет заменена на изображение или PDF реального сертификата.",
     openPdf: "Открыть PDF",
     closeAria: "Закрыть просмотр",

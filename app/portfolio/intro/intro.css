@@ -103,7 +103,7 @@
 
 .sd-intro-bar-top > span:first-child {
   min-width: 0;
-  max-width: calc(100% - 108px);
+  max-width: calc(100% - 208px);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -155,31 +155,31 @@
 
 /* Phase 03 atmospheric shift */
 .sd-intro-root.is-restarting .sd-intro-atmosphere {
-  transition: opacity 0.9s ease;
-  opacity: 0.25;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+.sd-intro-root.is-restarting .sd-intro-scanlines,
+.sd-intro-root.is-restarting .sd-intro-grid,
+.sd-intro-root.is-restarting .sd-intro-sweep {
+  opacity: 0;
+  animation: none !important;
+}
+
+.sd-intro-root.is-restarting .sd-intro-bar {
+  background: rgba(12, 18, 28, 0.56);
+  backdrop-filter: blur(8px);
+  border-color: rgba(140, 178, 224, 0.2);
+  color: #c2d1e3;
 }
 
 .sd-intro-root.is-online .sd-intro-atmosphere {
-  opacity: 1;
-  background:
-    radial-gradient(ellipse 56% 42% at 50% 46%, rgba(34, 229, 120, 0.12) 0%, rgba(34, 229, 120, 0.03) 42%, transparent 74%),
-    radial-gradient(circle at 50% 50%, transparent 48%, rgba(0, 0, 0, 0.72) 100%);
+  opacity: 0;
 }
 
-.sd-intro-root.is-online .sd-intro-grid {
-  background-image:
-    linear-gradient(rgba(34, 229, 120, 0.028) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(34, 229, 120, 0.028) 1px, transparent 1px);
-}
-
+.sd-intro-root.is-online .sd-intro-grid,
 .sd-intro-root.is-online .sd-intro-sweep {
-  background: linear-gradient(
-    to bottom,
-    transparent 0%,
-    rgba(34, 229, 120, 0.045) 55%,
-    rgba(255, 255, 255, 0.025) 78%,
-    transparent 100%
-  );
+  opacity: 0;
 }
 
 .sd-intro-root.is-online .sd-intro-bar-top,
@@ -192,10 +192,13 @@
   box-shadow: 0 0 12px rgba(34, 229, 120, 0.75);
 }
 
-/* Intense glitch-out & hide when RESTART is triggered */
+/* Already faded out cleanly during LANGUAGE_SELECTION — never flash ERROR 404 back during restart */
+.sd-intro-root.is-restarting .sd-intro-left,
 .sd-intro-left.is-glitch-out {
-  animation: sd-glitch-out 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
-  pointer-events: none;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  animation: none !important;
+  pointer-events: none !important;
 }
 
 @keyframes sd-glitch-out {
@@ -263,9 +266,44 @@
   z-index: 3;
 }
 
+/* Bright modern Data Center reveal: remove heavy dark/red/CRT/vignette overlays once 3D room shows */
+.sd-intro-root.is-scene {
+  background-color: #182230;
+}
+
+.sd-intro-root.is-scene .sd-intro-atmosphere,
+.sd-intro-root.is-scene .sd-intro-grid,
+.sd-intro-root.is-scene .sd-intro-sweep {
+  opacity: 0;
+  transition: opacity 0.85s ease;
+  animation: none !important;
+}
+
+.sd-intro-root.is-scene .sd-intro-scanlines {
+  opacity: 0.05;
+  transition: opacity 0.85s ease;
+}
+
+.sd-intro-root.is-scene .sd-intro-bar {
+  background: rgba(12, 18, 28, 0.56);
+  backdrop-filter: blur(8px);
+  border-color: rgba(140, 178, 224, 0.2);
+  color: #b7c6d9;
+}
+
+.sd-hud-text-mobile {
+  display: none;
+}
+
 .sd-intro-root.is-scene .sd-intro-left {
-  left: clamp(24px, 4vw, 64px);
-  width: min(440px, 34vw);
+  left: clamp(16px, 2.2vw, 36px);
+  width: min(324px, 24vw);
+  padding: 16px 16px;
+  border: 1px solid rgba(255, 78, 78, 0.16);
+  border-radius: 3px;
+  background: rgba(10, 15, 24, 0.48);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 14px 36px rgba(4, 8, 16, 0.24);
   align-items: flex-start;
   text-align: left;
   transform: translate(0, -50%);
@@ -290,8 +328,9 @@
 
 .sd-intro-root.is-scene .sd-intro-logs {
   width: 100%;
-  height: 172px;
-  margin-top: 20px;
+  height: auto;
+  min-height: 164px;
+  margin-top: 16px;
   background: rgba(6, 4, 6, 0.84);
   backdrop-filter: blur(8px);
 }
@@ -322,14 +361,7 @@
 }
 
 .sd-scene-canvas::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 14%;
-  pointer-events: none;
-  background: linear-gradient(to top, #030507 0%, rgba(3, 5, 7, 0) 100%);
+  content: none;
 }
 
 .sd-scene-fallback {
@@ -618,9 +650,8 @@
 }
 
 .sd-intro-log-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  word-break: break-word;
 }
 
 /* Bottom thin progress track */
@@ -735,17 +766,22 @@
 
 @media (max-width: 900px) {
   .sd-intro-root.is-scene .sd-intro-left {
-    top: 16px;
+    top: 12px;
     left: 50%;
     width: calc(100% - 28px);
+    padding: 12px 16px;
     align-items: center;
     text-align: center;
     transform: translate(-50%, 0);
     animation: none;
   }
 
+  .sd-intro-root.is-restarting .sd-intro-left,
   .sd-intro-left.is-glitch-out {
-    animation: sd-glitch-out-mobile 1.0s ease forwards !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+    animation: none !important;
+    pointer-events: none !important;
   }
 
   .sd-intro-root.is-scene .sd-intro-eyebrow {
@@ -770,12 +806,12 @@
   }
 
   .sd-intro-right {
-    top: 168px;
+    top: 0;
     left: 0;
     right: 0;
     bottom: 0;
     width: 100%;
-    transform: translateY(28px) scale(0.98);
+    transform: translateY(24px) scale(0.985);
   }
 
   .sd-intro-right.is-visible {
@@ -851,20 +887,31 @@
 }
 
 .sd-intro-phase-label {
-  padding-right: 108px;
+  padding-right: 196px;
 }
 
-.sd-skip-btn {
+.sd-top-controls {
   position: fixed;
   top: clamp(10px, 2vw, 18px);
   right: clamp(14px, 3vw, 34px);
   z-index: 20;
-  padding: 6px 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sd-sound-btn,
+.sd-skip-btn {
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
   border: 1px solid rgba(125, 137, 153, 0.28);
   border-radius: 2px;
   background: rgba(5, 8, 13, 0.62);
   backdrop-filter: blur(6px);
-  color: rgba(229, 231, 235, 0.56);
+  color: rgba(229, 231, 235, 0.64);
   font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 10px;
   font-weight: 500;
@@ -876,6 +923,15 @@
     border-color 180ms ease,
     background 180ms ease,
     opacity 180ms ease;
+}
+
+.sd-sound-btn:hover,
+.sd-sound-btn:focus-visible,
+.sd-sound-btn[aria-pressed="true"] {
+  color: #55c9a5;
+  border-color: rgba(85, 201, 165, 0.64);
+  background: rgba(10, 16, 24, 0.9);
+  outline: none;
 }
 
 .sd-skip-btn.is-returning {
@@ -949,6 +1005,14 @@
 }
 
 @media (max-width: 560px) {
+  .sd-hud-text-desktop {
+    display: none;
+  }
+
+  .sd-hud-text-mobile {
+    display: inline;
+  }
+
   .sd-intro-phase-label {
     display: none;
   }
@@ -962,5 +1026,331 @@
   .sd-type-text {
     font-size: clamp(1.45rem, 6.4vw, 2.1rem);
     line-height: 1.44;
+  }
+}
+
+/* Fade left ERROR 404 panel smoothly while camera zooms onto the 3D monitor language UI */
+.sd-intro-root.is-lang-select .sd-intro-left {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-18px, -50%);
+  transition: opacity 0.55s ease, transform 0.65s ease;
+}
+
+/* Crisp overlay slot aligned strictly to projected 3D monitor corners */
+.sd-monitor-overlay-slot {
+  position: absolute;
+  z-index: 15;
+  display: flex;
+  align-items: stretch;
+  justify-content: stretch;
+  pointer-events: auto;
+}
+
+/* Phase 05 — Dark-glass OS Language Selection Interface (on 3D monitor & fallback) */
+.sd-lang-os {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: clamp(12px, 3.2%, 22px) clamp(14px, 4%, 28px) clamp(10px, 2.6%, 18px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background:
+    radial-gradient(ellipse 68% 58% at 50% 42%, rgba(85, 201, 165, 0.14) 0%, rgba(10, 18, 28, 0.94) 68%),
+    rgba(6, 11, 18, 0.96);
+  border: 1px solid rgba(85, 201, 165, 0.68);
+  box-shadow:
+    inset 0 0 28px rgba(85, 201, 165, 0.14),
+    0 0 32px rgba(85, 201, 165, 0.22);
+  color: #e9eef4;
+  font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  user-select: none;
+  overflow: hidden;
+}
+
+.sd-lang-os.is-fallback {
+  width: min(460px, calc(100vw - 28px));
+  height: auto;
+  min-height: 320px;
+  padding: 20px 18px;
+  border-radius: 4px;
+  backdrop-filter: blur(14px);
+}
+
+.sd-lang-os-head,
+.sd-lang-os-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 10.5px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.sd-lang-os-head {
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(85, 201, 165, 0.28);
+  color: #a4f0d8;
+}
+
+.sd-lang-os-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #55c9a5;
+  box-shadow: 0 0 10px rgba(85, 201, 165, 0.9);
+  flex-shrink: 0;
+  animation: sd-intro-led 1.4s ease-in-out infinite;
+}
+
+.sd-lang-os-sys {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sd-lang-os-state {
+  color: #55c9a5;
+  font-weight: 700;
+}
+
+.sd-lang-os-titles {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 4px 0;
+}
+
+.sd-lang-os-title-en {
+  margin: 0;
+  font-size: clamp(14px, 2.2vw, 24px);
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  color: #edf2f7;
+}
+
+.sd-lang-os-title-hy {
+  margin: 0;
+  font-family: "Noto Sans Armenian", system-ui, sans-serif;
+  font-size: clamp(11px, 1.4vw, 16px);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #66dab5;
+}
+
+.sd-lang-os-title-ru {
+  margin: 0;
+  font-size: clamp(10px, 1.15vw, 13px);
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  color: #9bb0c7;
+}
+
+.sd-lang-os-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  align-items: stretch;
+  margin: 8px 0;
+}
+
+.sd-lang-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px 10px 14px;
+  background: rgba(12, 22, 34, 0.78);
+  border: 1px solid rgba(85, 201, 165, 0.34);
+  border-radius: 3px;
+  color: #e5ecf4;
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms ease,
+    background 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.sd-lang-card:hover,
+.sd-lang-card:focus-visible,
+.sd-lang-card.is-active {
+  border-color: #55c9a5;
+  background: rgba(18, 36, 48, 0.92);
+  box-shadow:
+    inset 0 0 18px rgba(85, 201, 165, 0.16),
+    0 0 20px rgba(85, 201, 165, 0.28);
+  transform: translateY(-2px);
+  outline: none;
+}
+
+.sd-lang-card.is-selected {
+  border-color: #7ef2cd;
+  background: rgba(85, 201, 165, 0.28);
+  box-shadow:
+    inset 0 0 24px rgba(85, 201, 165, 0.42),
+    0 0 32px rgba(85, 201, 165, 0.65);
+  transform: scale(1.03);
+}
+
+.sd-lang-card.is-selected .sd-lang-flag-wrap {
+  box-shadow: 0 0 22px rgba(85, 201, 165, 0.85);
+  border-color: #9bf7da;
+  transform: scale(1.12);
+  animation: sd-flag-confirm-pop 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.sd-lang-confirmed-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 2px 6px;
+  border-radius: 2px;
+  background: #55c9a5;
+  color: #051014;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  box-shadow: 0 0 12px rgba(85, 201, 165, 0.8);
+  animation: sd-confirm-badge-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sd-lang-os.is-closing {
+  opacity: 0;
+  transform: scale(0.96);
+  transition: opacity 240ms ease, transform 240ms ease;
+  pointer-events: none;
+}
+
+@keyframes sd-flag-confirm-pop {
+  0% { transform: scale(1); }
+  55% { transform: scale(1.16); }
+  100% { transform: scale(1.12); }
+}
+
+@keyframes sd-confirm-badge-in {
+  0% { opacity: 0; transform: translateY(-4px) scale(0.85); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.sd-lang-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent 0%, #55c9a5 50%, transparent 100%);
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.sd-lang-card:hover .sd-lang-indicator,
+.sd-lang-card:focus-visible .sd-lang-indicator,
+.sd-lang-card.is-active .sd-lang-indicator,
+.sd-lang-card.is-selected .sd-lang-indicator {
+  opacity: 1;
+  animation: sd-lang-scan 1.6s ease-in-out infinite;
+}
+
+.sd-lang-flag-wrap {
+  display: inline-flex;
+  border-radius: 2px;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  transform-origin: left center;
+}
+
+.sd-lang-flag {
+  display: block;
+  width: clamp(44px, 5vw, 72px);
+  height: clamp(29px, 3.3vw, 48px);
+  object-fit: cover;
+  animation: sd-flag-wave 4.2s ease-in-out infinite;
+}
+
+.sd-lang-card:nth-child(2) .sd-lang-flag {
+  animation-delay: -1.3s;
+}
+
+.sd-lang-card:nth-child(3) .sd-lang-flag {
+  animation-delay: -2.6s;
+}
+
+.sd-lang-code {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: #55c9a5;
+}
+
+.sd-lang-name {
+  font-family: "Noto Sans Armenian", system-ui, -apple-system, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  color: #dce4ee;
+}
+
+.sd-lang-os-foot {
+  padding-top: 8px;
+  border-top: 1px solid rgba(85, 201, 165, 0.2);
+  color: #849ab0;
+  font-size: 9.5px;
+}
+
+.sd-lang-mobile-fallback {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .sd-lang-mobile-fallback {
+    position: fixed;
+    inset: 0;
+    z-index: 18;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(5, 9, 15, 0.56);
+    backdrop-filter: blur(4px);
+  }
+
+  .sd-lang-os.is-fallback .sd-lang-os-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .sd-lang-os.is-fallback .sd-lang-card {
+    flex-direction: row;
+    justify-content: flex-start;
+    padding: 12px 16px;
+    gap: 14px;
+  }
+}
+
+@keyframes sd-flag-wave {
+  0%, 100% { transform: perspective(180px) rotateY(0deg) skewY(0deg); }
+  25% { transform: perspective(180px) rotateY(4deg) skewY(-0.8deg); }
+  75% { transform: perspective(180px) rotateY(-4deg) skewY(0.8deg); }
+}
+
+@keyframes sd-lang-scan {
+  0%, 100% { opacity: 0.45; transform: scaleX(0.65); }
+  50% { opacity: 1; transform: scaleX(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sd-lang-flag,
+  .sd-lang-os-dot,
+  .sd-lang-indicator {
+    animation: none !important;
   }
 }

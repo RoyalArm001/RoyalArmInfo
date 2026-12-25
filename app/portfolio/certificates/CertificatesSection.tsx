@@ -81,20 +81,20 @@ export default function CertificatesSection({ lang }: CertificatesSectionProps) 
       ref={sectionRef}
       id="certificates"
       className="sd-c-section"
-      aria-label="Professional certificates"
+      aria-label={copy.sectionAria}
       data-certificates-section="true"
       data-certificates-lang={lang}
     >
       <div className="sd-c-inner">
         <div className="sd-c-head">
           <div className="sd-c-heading-block">
-            <span className="sd-c-kicker">// CERTIFICATIONS</span>
+            <span className="sd-c-kicker" lang={lang}>{copy.kicker}</span>
             <h2 className="sd-c-heading" lang={lang}>
               {copy.heading}
             </h2>
           </div>
 
-          <div className="sd-c-arrows" role="group" aria-label="Gallery navigation">
+          <div className="sd-c-arrows" role="group" aria-label={copy.galleryNavAria}>
             <button
               type="button"
               className="sd-c-arrow-btn"
@@ -123,7 +123,7 @@ export default function CertificatesSection({ lang }: CertificatesSectionProps) 
           className="sd-c-track"
           tabIndex={0}
           role="region"
-          aria-label="Horizontal certificate gallery"
+          aria-label={copy.galleryAria}
           onKeyDown={handleTrackKeyDown}
         >
           {CERTIFICATES.map((cert, idx) => (
@@ -152,8 +152,8 @@ export default function CertificatesSection({ lang }: CertificatesSectionProps) 
                   <div className="sd-c-preview-placeholder">
                     <span className="sd-c-ph-grid" aria-hidden="true" />
                     <FileText size={28} strokeWidth={1.25} className="sd-c-ph-icon" />
-                    <span className="sd-c-ph-tag">
-                      {cert.pdfUrl ? "PDF READY" : `${copy.placeholderBadge} // ${cert.slot}`}
+                    <span className="sd-c-ph-tag" lang={lang}>
+                      {cert.pdfUrl ? copy.pdfReady : `${copy.placeholderBadge} // ${cert.slot}`}
                     </span>
                   </div>
                 )}
