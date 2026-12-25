@@ -126,6 +126,71 @@ export const PUBLIC_ECOSYSTEM_SITES = ECOSYSTEM_SITES.filter(
   (site) => site.publicIndex !== false,
 );
 
+export interface LauncherAppItem {
+  readonly id: string;
+  readonly href: string;
+  readonly logo: string;
+  readonly labels: Readonly<Record<EcosystemLang, string>>;
+}
+
+// Single shared registry for all RoyalArm application menus & launchers.
+export const LAUNCHER_APPS: readonly LauncherAppItem[] = [
+  {
+    id: "search",
+    href: "https://ai.royalarm.uk/",
+    logo: "/assets/icon-search-192.png",
+    labels: { hy: "Որոնում", en: "Search", ru: "Поиск" },
+  },
+  {
+    id: "translate",
+    href: "https://ai.royalarm.uk/translate",
+    logo: "/assets/logos/translator.svg",
+    labels: { hy: "Թարգմանիչ", en: "Translator", ru: "Переводчик" },
+  },
+  {
+    id: "software",
+    href: "https://shop.royalarm.uk/",
+    logo: "/assets/icon-shop-192.png",
+    labels: { hy: "Ծրագրեր", en: "Software", ru: "Программы" },
+  },
+  {
+    id: "kinoarm",
+    href: "https://kinoarm.royalarm.uk/",
+    logo: "/assets/icon-kino-192.png",
+    labels: { hy: "ԿինոArm", en: "KinoArm", ru: "KinoArm" },
+  },
+  {
+    id: "film",
+    href: "https://film.royalarm.uk/",
+    logo: "/assets/logos/film.svg",
+    labels: { hy: "Film", en: "Film", ru: "Film" },
+  },
+  {
+    id: "it",
+    href: "https://it.royalarm.uk/",
+    logo: "/assets/logos/it-help.svg",
+    labels: { hy: "Օգնություն", en: "IT Help", ru: "Помощь" },
+  },
+  {
+    id: "haylingo",
+    href: "https://armeng.royalarm.uk/",
+    logo: "/assets/armeng/icon-192.svg",
+    labels: { hy: "HayLingo", en: "HayLingo", ru: "HayLingo" },
+  },
+  {
+    id: "genealogy",
+    href: "https://gen.royalarm.uk/",
+    logo: "/assets/logos/gen.png",
+    labels: { hy: "Տոհմածառ", en: "Family Tree", ru: "Родословная" },
+  },
+  {
+    id: "portfolio",
+    href: "https://www.royalarm.uk/",
+    logo: "/assets/royalarm-logo-192.png",
+    labels: { hy: "Գլխավոր", en: "Portfolio", ru: "Главная" },
+  },
+] as const;
+
 export const ECOSYSTEM_KEYWORDS = [
   "Sipan Danielyan",
   "Սիփան Դանիելյան",

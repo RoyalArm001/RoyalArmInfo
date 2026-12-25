@@ -30,7 +30,7 @@ const HERO_COPY: Record<
     initLine: "ՀԱՄԱԿԱՐԳԸ ՊԱՏՐԱՍՏ Է",
     statusLabel: "ԿԱՐԳԱՎԻՃԱԿ՝",
     statusOnline: "ԱԿՏԻՎ",
-    name: "ՍԻՊԱՆ ԴԱՆԻԵԼՅԱՆ",
+    name: "ՍԻՓԱՆ ԴԱՆԻԵԼՅԱՆ",
     rolePrimary: "ՏՏ ենթակառուցվածքների և ցանցերի մասնագետ",
     roleSecondary: "Վեբ ծրագրավորող",
     scrollLabel: "ԻՋՆԵԼ",

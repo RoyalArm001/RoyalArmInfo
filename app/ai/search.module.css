@@ -601,7 +601,7 @@
 .home {
   margin: auto;
   width: min(820px, 100%);
-  padding: clamp(16px, 4vh, 48px) 0 clamp(68px, 11vh, 112px);
+  padding: clamp(16px, 4vh, 48px) 0 clamp(24px, 5vh, 48px);
   text-align: center;
 }
 
@@ -978,14 +978,36 @@
 
 /* --------------------------------------------------------- results view -- */
 .resultsTop {
-  position: relative;
+  position: sticky;
+  top: 6px;
   z-index: 45;
   display: flex;
   align-items: center;
-  gap: 16px;
+  justify-content: flex-start;
+  gap: 14px;
   max-width: 1220px;
-  margin: 0 auto;
-  padding: 4px 0 14px;
+  margin: 0 auto 6px;
+  padding: 6px 0 10px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  transition:
+    padding 0.28s ease-in-out,
+    gap 0.28s ease-in-out,
+    background 0.28s ease-in-out,
+    border-color 0.28s ease-in-out,
+    box-shadow 0.28s ease-in-out,
+    width 0.28s ease-in-out;
+}
+
+.resultsTopCollapsed {
+  width: fit-content;
+  margin: 0 auto 6px 0;
+  padding: 6px 8px 6px 14px;
+  gap: 10px;
+  border-color: var(--border);
+  background: var(--surface-strong);
+  backdrop-filter: blur(22px);
+  box-shadow: var(--shadow);
 }
 
 .resultsTop .brandBtn {
@@ -996,10 +1018,37 @@
   white-space: nowrap;
 }
 
-.resultsTop .searchShell {
+.resultsSearchWrap {
   flex: 1;
+  min-width: 0;
+  max-width: 680px;
+  transition: opacity 0.28s ease-in-out, transform 0.28s ease-in-out;
+}
+
+.resultsTop .searchShell {
+  width: 100%;
   margin: 0;
-  max-width: 720px;
+  max-width: 680px;
+}
+
+.collapsedSearchBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--accent);
+  color: var(--accent-ink);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.18s ease, filter 0.18s ease;
+}
+
+.collapsedSearchBtn:hover {
+  transform: scale(1.06);
+  filter: brightness(1.06);
 }
 
 .tabs {
@@ -1514,63 +1563,6 @@
   filter: brightness(1.06);
 }
 
-.footer {
-  position: relative;
-  z-index: 10;
-  margin-top: auto;
-  padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
-}
-
-.footer nav {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-}
-
-.footer :is(a, button) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 44px;
-  padding: 8px 14px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  color: var(--ink);
-  text-decoration: none;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 160ms, color 160ms;
-}
-
-.footer nav a:first-child,
-.footer :is(a, button):is(:hover, :focus-visible) {
-  background: #075f9a;
-  color: white;
-}
-
-.footer nav a:first-child:hover {
-  background: #064876;
-}
-
-@media (max-width: 560px) {
-  .footer nav {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .footer :is(a, button) {
-    padding-inline: 6px;
-    font-size: 12px;
-  }
-  .footer svg {
-    flex-shrink: 0;
-  }
-}
-
 @media (max-width: 920px) {
   .resultsGrid {
     grid-template-columns: minmax(0, 1fr);
@@ -1582,13 +1574,6 @@
   }
   .panelImg {
     max-height: 180px;
-  }
-}
-
-@media (max-width: 780px) {
-  .quickRow {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -1616,30 +1601,14 @@
     width: auto;
     translate: none;
   }
-  .resultsTop {
+  .resultsTop:not(.resultsTopCollapsed) {
     flex-direction: column;
     align-items: stretch;
     gap: 10px;
+    border-radius: 20px;
   }
-  .quickRow {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .quickChip {
-    width: 100%;
-    padding: 0 10px;
-    font-size: 12.5px;
-  }
-  .promptBanner {
-    flex-direction: column;
-    align-items: stretch;
-    text-align: center;
-  }
-  .promptInfo {
-    flex-direction: column;
-    gap: 8px;
-  }
-  .promptActions {
-    justify-content: center;
+  .resultsSearchWrap {
+    max-width: 100%;
   }
   .input,
   .ghostMirror {

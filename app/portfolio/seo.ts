@@ -128,7 +128,7 @@ export function portfolioStructuredData(lang: Lang = "en") {
         name: PROFILE.fullName,
         givenName: "Sipan",
         familyName: "Danielyan",
-        alternateName: ["Սիպան Դանիելյան", "Сипан Даниелян"],
+        alternateName: ["Սիփան Դանիելյան", "Сипан Даниелян"],
         url: BASE_URL + "/",
         mainEntityOfPage: { "@id": profileId },
         image: BASE_URL + PORTRAIT,

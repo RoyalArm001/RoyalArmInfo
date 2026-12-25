@@ -16,6 +16,7 @@ const appLinks = [
   { href: "https://shop.royalarm.uk", label: "Shop", tab: "shop" },
   { href: "https://kinoarm.royalarm.uk", label: "Kino", tab: "kino" },
   { href: "https://armeng.royalarm.uk", label: "Learn", tab: "learn" },
+  { href: "https://gen.royalarm.uk", label: "Family Tree", tab: "genealogy" },
   { href: "#request", label: "Employer request", tab: "request", action: "request" },
   { href: "#join", label: "Join as a specialist", action: "join" },
 ];

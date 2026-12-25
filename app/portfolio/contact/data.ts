@@ -68,7 +68,7 @@ export const CONTACT_COPY: Record<
     channelsAria: "Կապի ուղիներ",
     kicker: "// ԿԱՊ",
     cvKicker: "// ԻՆՔՆԱԿԵՆՍԱԳՐԱԿԱՆ (CV)",
-    cvName: "ՍԻՊԱՆ ԴԱՆԻԵԼՅԱՆ",
+    cvName: "ՍԻՓԱՆ ԴԱՆԻԵԼՅԱՆ",
     cvRolePrimary: "ՏՏ ենթակառուցվածքների և ցանցերի մասնագետ",
     cvRoleSecondary: "Վեբ ծրագրավորող",
     heading: "Եկեք աշխատենք միասին։",

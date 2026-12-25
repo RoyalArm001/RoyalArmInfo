@@ -1,63 +1,24 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import {
-  Calendar,
-  Clapperboard,
-  Compass,
-  ExternalLink,
-  FileSpreadsheet,
-  FileText,
-  Film,
-  GraduationCap,
-  HardDrive,
-  Headphones,
-  House,
-  Image as ImageIcon,
-  Languages,
-  LayoutGrid,
-  Mail,
-  MapPin,
-  Newspaper,
-  PackageSearch,
-  Search,
-  Sparkles,
-  Video,
-} from "lucide-react";
+import { LayoutGrid } from "lucide-react";
+import { LAUNCHER_APPS } from "../../lib/ecosystem";
 import st from "./app-launcher.module.css";
 
-function YouTubeGlyph({ size = 18 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="M21.58 7.19a2.75 2.75 0 0 0-1.94-1.95C17.93 4.8 12 4.8 12 4.8s-5.93 0-7.64.44A2.75 2.75 0 0 0 2.42 7.2 28.8 28.8 0 0 0 2 12a28.8 28.8 0 0 0 .42 4.81 2.75 2.75 0 0 0 1.94 1.95C6.07 19.2 12 19.2 12 19.2s5.93 0 7.64-.44a2.75 2.75 0 0 0 1.94-1.95A28.8 28.8 0 0 0 22 12a28.8 28.8 0 0 0-.42-4.81ZM10 15.1V8.9l5.2 3.1-5.2 3.1Z" />
-    </svg>
-  );
-}
-
-const APPS = [
-  { hy: "Որոնում", en: "Search", ru: "Поиск", href: "https://ai.royalarm.uk/", icon: Compass, color: "#0284c7" },
-  { hy: "Թարգմանիչ", en: "Translate", ru: "Переводчик", href: "https://ai.royalarm.uk/translate", icon: Languages, color: "#2563eb" },
-  { hy: "Ծրագրեր", en: "Software", ru: "Программы", href: "https://shop.royalarm.uk/", icon: PackageSearch, color: "#059669" },
-  { hy: "ԿինոArm", en: "KinoArm", ru: "KinoArm", href: "https://kinoarm.royalarm.uk/", icon: Clapperboard, color: "#e11d48" },
-  { hy: "Film", en: "Film", ru: "Film", href: "https://film.royalarm.uk/", icon: Film, color: "#c026d3" },
-  { hy: "Օգնություն", en: "IT Help", ru: "Помощь", href: "https://it.royalarm.uk/", icon: Headphones, color: "#0d9488" },
-];
-
 const GOOGLE_TOOLS = [
-  { name: "Search", href: "https://www.google.com/", icon: Search, color: "#4285F4" },
-  { name: "Gmail", href: "https://mail.google.com/", icon: Mail, color: "#EA4335" },
-  { name: "Drive", href: "https://drive.google.com/", icon: HardDrive, color: "#0F9D58" },
-  { name: "Gemini", href: "https://gemini.google.com/", icon: Sparkles, color: "#6366F1" },
-  { name: "Maps", href: "https://maps.google.com/", icon: MapPin, color: "#34A853" },
-  { name: "Calendar", href: "https://calendar.google.com/", icon: Calendar, color: "#1A73E8" },
-  { name: "Photos", href: "https://photos.google.com/", icon: ImageIcon, color: "#F59E0B" },
-  { name: "News", href: "https://news.google.com/", icon: Newspaper, color: "#0284C7" },
-  { name: "YouTube", href: "https://www.youtube.com/", icon: YouTubeGlyph, color: "#DC2626" },
-  { name: "Translate", href: "https://translate.google.com/", icon: Languages, color: "#2563EB" },
-  { name: "Docs", href: "https://docs.google.com/", icon: FileText, color: "#3B82F6" },
-  { name: "Sheets", href: "https://sheets.google.com/", icon: FileSpreadsheet, color: "#16A34A" },
-  { name: "Meet", href: "https://meet.google.com/", icon: Video, color: "#0D9488" },
-];
+  { name: "Search", href: "https://www.google.com/", logo: "/assets/logos/google/search.svg" },
+  { name: "Gmail", href: "https://mail.google.com/", logo: "/assets/logos/google/gmail.svg" },
+  { name: "Drive", href: "https://drive.google.com/", logo: "/assets/logos/google/drive.svg" },
+  { name: "Gemini", href: "https://gemini.google.com/", logo: "/assets/logos/google/gemini.svg" },
+  { name: "Maps", href: "https://maps.google.com/", logo: "/assets/logos/google/maps.svg" },
+  { name: "Calendar", href: "https://calendar.google.com/", logo: "/assets/logos/google/calendar.svg" },
+  { name: "Photos", href: "https://photos.google.com/", logo: "/assets/logos/google/photos.svg" },
+  { name: "News", href: "https://news.google.com/", logo: "/assets/logos/google/news.svg" },
+  { name: "YouTube", href: "https://www.youtube.com/", logo: "/assets/logos/google/youtube.svg" },
+  { name: "Translate", href: "https://translate.google.com/", logo: "/assets/logos/google/translate.svg" },
+  { name: "Docs", href: "https://docs.google.com/", logo: "/assets/logos/google/docs.svg" },
+  { name: "Sheets", href: "https://sheets.google.com/", logo: "/assets/logos/google/sheets.svg" },
+] as const;
 
 export default function AppLauncher({
   buttonClass,
@@ -94,10 +55,9 @@ export default function AppLauncher({
       <button
         type="button"
         className={`${buttonClass ?? ""} ${st.trigger}`}
-        aria-label={
-          lang === "ru" ? "Сервисы" : lang === "en" ? "Apps" : "Ծառայություններ"
-        }
+        aria-label={lang === "ru" ? "Приложения" : lang === "en" ? "Apps" : "Հավելվածներ"}
         aria-expanded={open}
+        data-app-launcher-trigger="true"
         title={lang === "ru" ? "Приложения" : lang === "en" ? "Apps" : "Հավելվածներ"}
         onClick={() => setOpen((v) => !v)}
       >
@@ -106,26 +66,34 @@ export default function AppLauncher({
       </button>
 
       {open && (
-        <div role="menu" className={`${st.panel} ${light ? st.panelLight : ""}`}>
+        <div role="menu" data-app-launcher-panel="true" className={`${st.panel} ${light ? st.panelLight : ""}`}>
           <div className={st.heading}>
-            {lang === "ru" ? "Приложения" : lang === "en" ? "Apps" : "Հավելվածներ"}
+            {lang === "ru" ? "Приложения RoyalArm" : lang === "en" ? "RoyalArm Apps" : "RoyalArm Հավելվածներ"}
           </div>
 
           <div className={st.grid}>
-            {APPS.map((item) => {
-              const Icon = item.icon;
-              return (
-                <a key={item.href} href={item.href} role="menuitem" className={st.item}>
-                  <span
-                    className={st.iconBox}
-                    style={{ background: item.color, boxShadow: `0 6px 18px ${item.color}44` }}
-                  >
-                    <Icon size={20} />
-                  </span>
-                  <span className={st.label}>{item[lang]}</span>
-                </a>
-              );
-            })}
+            {LAUNCHER_APPS.map((item) => (
+              <a
+                key={item.id}
+                href={item.href}
+                role="menuitem"
+                data-app-id={item.id}
+                className={st.item}
+                onClick={() => setOpen(false)}
+              >
+                <span className={st.logoWrap}>
+                  <img
+                    src={item.logo}
+                    alt=""
+                    width={42}
+                    height={42}
+                    className={`${st.logoImg} ${item.id === "genealogy" ? st.logoRoundLight : ""}`}
+                    loading="eager"
+                  />
+                </span>
+                <span className={st.label}>{item.labels[lang]}</span>
+              </a>
+            ))}
           </div>
 
           <div className={st.divider} />
@@ -135,72 +103,30 @@ export default function AppLauncher({
           </div>
 
           <div className={st.grid}>
-            {GOOGLE_TOOLS.map((tool) => {
-              const Icon = tool.icon;
-              return (
-                <a
-                  key={tool.href}
-                  href={tool.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  role="menuitem"
-                  className={st.item}
-                >
-                  <span
-                    className={st.iconBox}
-                    style={{ background: tool.color, boxShadow: `0 5px 14px ${tool.color}38` }}
-                  >
-                    <Icon size={18} />
-                  </span>
-                  <span className={st.label}>{tool.name}</span>
-                </a>
-              );
-            })}
+            {GOOGLE_TOOLS.map((tool) => (
+              <a
+                key={tool.href}
+                href={tool.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                role="menuitem"
+                className={st.item}
+                onClick={() => setOpen(false)}
+              >
+                <span className={st.logoWrap}>
+                  <img
+                    src={tool.logo}
+                    alt=""
+                    width={38}
+                    height={38}
+                    className={st.logoImg}
+                    loading="eager"
+                  />
+                </span>
+                <span className={st.label}>{tool.name}</span>
+              </a>
+            ))}
           </div>
-
-          <div className={st.divider} />
-
-          <a href="https://armeng.royalarm.uk/" role="menuitem" className={st.authorCard}>
-            <span
-              className={st.iconBox}
-              style={{
-                width: 36,
-                height: 36,
-                borderRadius: 11,
-                background: "linear-gradient(135deg, #4f46e5, #10b981)",
-              }}
-            >
-              <GraduationCap size={18} />
-            </span>
-            <span className={st.authorText}>
-              <span className={st.authorName}>
-                {lang === "ru" ? "Обучение · HayLingo" : lang === "en" ? "Learn · HayLingo" : "Ուսուցում · HayLingo"}
-              </span>
-              <span className={st.authorSub}>armeng.royalarm.uk</span>
-            </span>
-            <ExternalLink size={14} style={{ marginLeft: "auto", opacity: 0.6 }} />
-          </a>
-
-          <a href="https://www.royalarm.uk/" role="menuitem" className={st.authorCard}>
-            <span
-              className={st.iconBox}
-              style={{
-                width: 36,
-                height: 36,
-                borderRadius: 11,
-                background: "linear-gradient(135deg, #4f46e5, #0ea5e9)",
-              }}
-            >
-              <House size={18} />
-            </span>
-            <span className={st.authorText}>
-              <span className={st.authorName}>
-                {lang === "ru" ? "Главная" : lang === "en" ? "Home" : "Գլխավոր էջ"}
-              </span>
-              <span className={st.authorSub}>royalarm.uk</span>
-            </span>
-            <ExternalLink size={14} style={{ marginLeft: "auto", opacity: 0.6 }} />
-          </a>
         </div>
       )}
     </div>

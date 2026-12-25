@@ -4,7 +4,7 @@ import type { WelcomeLang } from "../welcome/WelcomeHeader";
 export const PROFILE_PORTRAIT_SRC: string | null = "/assets/images/Sipan-Danielyan-2026.jpg";
 
 export const PROFILE_NAME: Record<WelcomeLang, string> = {
-  hy: "Սիպան Դանիելյան",
+  hy: "Սիփան Դանիելյան",
   en: "Sipan Danielyan",
   ru: "Сипан Даниелян",
 };

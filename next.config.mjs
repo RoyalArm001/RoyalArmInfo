@@ -11,6 +11,7 @@ const nextConfig = {
     "kinoarm.royalarm.uk",
     "film.royalarm.uk",
     "armeng.royalarm.uk",
+    "gen.royalarm.uk",
     "royalarm.store",
     "www.royalarm.store",
     ...(process.env.DEV_TUNNEL_HOSTS || "").split(",").map((host) => host.trim()).filter(Boolean),
@@ -31,6 +32,15 @@ const nextConfig = {
           { key: "Content-Type", value: "application/javascript; charset=utf-8" },
           { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
           { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'" },
+        ],
+      },
+      {
+        source: "/gen/sw.js",
+        headers: [
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Service-Worker-Allowed", value: "/gen/" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
         ],
       },
     ];

@@ -1,0 +1,40 @@
+﻿// assets/js/overlap.fix.js
+// Global helper: window.FTLayout.resolveOverlaps(nodes, opts)
+
+(function () {
+  function resolveOverlaps(nodes, opts = {}) {
+    const r = opts.radius ?? 34;
+    const padding = opts.padding ?? 16;
+    const minGap = (r * 2) + padding;
+
+    const levelSnap = opts.levelSnap ?? 50; // group by y-level
+    const passes = opts.passes ?? 8;
+
+    const levels = new Map();
+    for (const n of nodes) {
+      const y = Number(n.y ?? 0);
+      const key = Math.round(y / levelSnap) * levelSnap;
+      if (!levels.has(key)) levels.set(key, []);
+      levels.get(key).push(n);
+    }
+
+    for (const [, group] of levels) {
+      for (let p = 0; p < passes; p++) {
+        group.sort((a, b) => (a.x ?? 0) - (b.x ?? 0));
+        for (let i = 1; i < group.length; i++) {
+          const left = group[i - 1];
+          const cur = group[i];
+          const dx = (cur.x ?? 0) - (left.x ?? 0);
+          if (dx < minGap) {
+            const push = (minGap - dx) / 2;
+            left.x -= push;
+            cur.x += push;
+          }
+        }
+      }
+    }
+  }
+
+  window.FTLayout = window.FTLayout || {};
+  window.FTLayout.resolveOverlaps = resolveOverlaps;
+})();

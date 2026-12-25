@@ -62,6 +62,7 @@ const aiHostname = "ai.royalarm.uk";
 const kinoHostname = "kinoarm.royalarm.uk";
 const filmHostname = "film.royalarm.uk";
 const armengHostname = "armeng.royalarm.uk";
+const genHostname = "gen.royalarm.uk";
 const portfolioHostnames = new Set([
   "royalarm.uk",
   "www.royalarm.uk",
@@ -85,6 +86,12 @@ function createSubdomainRobotsResponse(hostname) {
 }
 
 function rewritePublicPage(request, destination) {
+  // Behind a TLS-terminating tunnel/proxy (x-forwarded-proto: https), Next.js 16
+  // copies https: onto request.nextUrl; rewrite against the local HTTP origin so
+  // internal proxying does not attempt TLS on port 3000 (EPROTO).
+  if (destination.hostname === "localhost" || destination.hostname === "127.0.0.1") {
+    destination.protocol = "http:";
+  }
   const forwarded = new Headers(request.headers);
   forwarded.set("x-site-host", getHostname(request));
   forwarded.set("x-site-path", request.nextUrl.pathname);
@@ -113,6 +120,15 @@ export function proxy(request) {
     return NextResponse.next();
   }
 
+  // Only gen.royalarm.uk rewrites /manifest.webmanifest and /sw.js into /gen/.
+  if (
+    (pathname === "/manifest.webmanifest" || pathname === "/sw.js") &&
+    hostname !== genHostname &&
+    !hostname.startsWith("gen.")
+  ) {
+    return NextResponse.next();
+  }
+
   // 1. Redirect /it, /shop, and /ai from main portfolio hostnames to their respective subdomains
   if (portfolioHostnames.has(hostname)) {
     if (pathname === "/it" || pathname.startsWith("/it/")) {
@@ -138,6 +154,10 @@ export function proxy(request) {
     if (pathname === "/armeng" || pathname.startsWith("/armeng/")) {
       const publicPath = pathname.replace(/^\/armeng/, "") || "/";
       return NextResponse.redirect(`https://${armengHostname}${publicPath}${request.nextUrl.search}`, 308);
+    }
+    if (pathname === "/gen" || pathname.startsWith("/gen/")) {
+      const publicPath = pathname.replace(/^\/gen/, "") || "/";
+      return NextResponse.redirect(`https://${genHostname}${publicPath}${request.nextUrl.search}`, 308);
     }
   }
 
@@ -247,6 +267,43 @@ export function proxy(request) {
     return rewritePublicPage(request, destination);
   }
 
+  // 7. Handle gen.royalarm.uk (RoyalArmGN Family Tree — standalone static app under public/gen)
+  if (hostname === genHostname || hostname.startsWith("gen.")) {
+    if (pathname === "/robots.txt") {
+      return new Response("User-agent: *\nDisallow: /\n", {
+        headers: {
+          "content-type": "text/plain; charset=utf-8",
+          "cache-control": "public, max-age=3600",
+          "x-robots-tag": "noindex, nofollow",
+        },
+      });
+    }
+
+    if (pathname.startsWith("/gen/")) {
+      const res = NextResponse.next();
+      res.headers.set("X-Robots-Tag", "noindex, nofollow");
+      return res;
+    }
+
+    const destination = request.nextUrl.clone();
+    if (pathname === "/" || pathname === "/gen") {
+      destination.pathname = "/gen/index.html";
+    } else if (pathname === "/manifest.webmanifest") {
+      destination.pathname = "/gen/manifest.webmanifest";
+    } else if (pathname === "/sw.js") {
+      destination.pathname = "/gen/sw.js";
+    } else if (!pathname.startsWith("/api") && !pathname.startsWith("/_next")) {
+      destination.pathname = `/gen${pathname}`;
+    }
+
+    const res = rewritePublicPage(request, destination);
+    res.headers.set("X-Robots-Tag", "noindex, nofollow");
+    if (pathname === "/sw.js") {
+      res.headers.set("Service-Worker-Allowed", "/gen/");
+    }
+    return res;
+  }
+
   return NextResponse.next();
 }
 
@@ -266,11 +323,15 @@ export const config = {
     "/film/:path*",
     "/armeng",
     "/armeng/:path*",
+    "/gen",
+    "/gen/:path*",
     "/specialists",
     "/request",
     "/robots.txt",
     "/sitemap.xml",
+    "/manifest.webmanifest",
+    "/sw.js",
     // Rewrite page routes, while keeping shared assets and APIs on their original paths.
-    "/((?!(?:_next|api|assets|css|js|i18n|cv|devicon)(?:/|$)|favicon\\.ico$|sw\\.js$|manifest\\.webmanifest$).*)",
+    "/((?!(?:_next|api|assets|downloads|css|js|i18n|cv|devicon)(?:/|$)|favicon\\.ico$|sw\\.js$|manifest\\.webmanifest$).*)",
   ],
 };

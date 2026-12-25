@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="hy">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Տոհմածառ</title>
+  <meta name="theme-color" content="#f6f6f6" />
+  <link rel="manifest" href="/gen/manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="/gen/img/LogoArm.png" />
+  <link rel="apple-touch-icon" href="/gen/img/icons/icon-192.png" />
+
+  <!-- Require Gate first -->
+  <script>
+    (function(){
+      try{
+        // If Admin auto-login is enabled on mobile, allow entering without PIN.
+        // This is for quick restore + adding people fast.
+        var adminAuto = localStorage.getItem('ft_mobile_admin_autologin_v1') === '1';
+        if(adminAuto){
+          localStorage.setItem('ft_gate_unlocked_v1','1');
+          localStorage.setItem('ft_onboard_done_v1','1');
+        }
+        var ok = localStorage.getItem('ft_gate_unlocked_v1') === '1';
+        var onboard = localStorage.getItem('ft_onboard_done_v1') === '1';
+        var demo = localStorage.getItem('ft_demo_mode_v1') === '1';
+        if(demo){ document.documentElement.classList.add('demo'); }
+        if(!ok){ localStorage.setItem("ft_gate_unlocked_v1", "1"); }
+        if(!onboard && !demo){ localStorage.setItem("ft_onboard_done_v1", "1"); }
+      }catch(e){}
+    })();
+  </script>
+
+  <!-- CSS -->
+  <!-- cache-bust to avoid stale SW/cache on mobile -->
+  <link rel="stylesheet" href="/gen/assets/css/base.css?v=97112" />
+  <link rel="stylesheet" href="/gen/assets/css/tree.css?v=97112" />
+  <link rel="stylesheet" href="/gen/assets/css/ui.css?v=97112" />
+  <link rel="stylesheet" href="/gen/assets/css/mobile.app.css?v=97112" />
+  <link rel="stylesheet" href="/gen/assets/css/bg.presets.css?v=98112" />
+  <link rel="stylesheet" href="/gen/assets/css/anim.effects.css?v=98112" />
+</head>
+<body class="ft-mobile">
+
+<header class="m-top">
+  <div class="m-top-left">
+    <div class="m-logo" aria-hidden="true"></div>
+    <div class="m-title">
+      <div class="m-title-name">Տոհմածառ</div>
+      <div class="m-title-time" data-ft="mobile-time">--:--</div>
+    </div>
+  </div>
+</header>
+
+<div id="mInfobar" class="m-infobar" aria-live="polite"></div>
+
+<main class="m-main">
+  <!-- Mobile Focus Tree (lightweight, renders only focused person + 1 generation) -->
+  <div id="mFocusTree" class="m-tree-focus" aria-label="Family Tree">
+    <svg id="mFocusLines" class="m-lines" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div id="mFocusNodes" class="m-nodes" aria-live="polite"></div>
+  </div>
+</main>
+
+<nav class="m-bottom" aria-label="Bottom Navigation">
+  <button class="m-nav" type="button" data-action="home" aria-label="Home">
+    <span class="m-nav-ic">🏠</span><span class="m-nav-t">Home</span>
+  </button>
+<button class="m-nav" type="button" data-action="search" aria-label="Search">
+    <span class="m-nav-ic">🔎</span><span class="m-nav-t">Search</span>
+  </button>
+  <button class="m-nav" type="button" data-action="backup" aria-label="Backup">
+    <span class="m-nav-ic">💾</span><span class="m-nav-t">Backup</span>
+  </button>
+  <button class="m-nav" type="button" data-action="menu" aria-label="Մենյու" onclick="window.FTMobileUI&&FTMobileUI.openMenu&&FTMobileUI.openMenu()">
+    <span class="m-nav-ic">☰</span><span class="m-nav-t">Մենյու</span>
+  </button>
+</nav>
+<!-- Search Sheet -->
+<div class="m-sheet" id="mSearchSheet" role="dialog" aria-label="Search" aria-hidden="true">
+  <div class="m-sheet-backdrop" data-action="close-search"></div>
+  <div class="m-sheet-card">
+    <div class="m-sheet-head">
+      <div class="m-sheet-title">Փնտրել</div>
+      <button class="m-icon" type="button" data-action="close-search" aria-label="Close">✕</button>
+    </div>
+    <div class="m-sheet-body">
+      <input id="mSearchInput" class="m-input" type="search" placeholder="Գրիր անուն կամ ազգանուն…" autocomplete="off" />
+      <div id="mSearchResults" class="m-results"></div>
+    </div>
+  </div>
+</div>
+
+
+<!-- Drawer -->
+<div class="m-dim" data-action="close-menu" aria-hidden="true"></div>
+<aside class="m-drawer" aria-label="Մենյու">
+  <header class="m-drawer-header">
+    <h3 class="m-drawer-title">Մենյու</h3>
+  </header>
+
+  
+
+
+  <section class="m-card">
+    <div class="m-card-h">Controls</div>
+
+    <div class="m-toggle">
+      <div class="m-toggle-l">Գծերի անիմացիա</div>
+      <button class="m-switch" type="button" role="switch" aria-checked="true" data-pref="ft_pref_anim" data-default="1"></button>
+    </div>
+<div class="m-seg" data-bg-mode>
+      <button type="button" data-mode="dark" class="is-active">Մուգ</button>
+      <button type="button" data-mode="light">Բաց</button>
+    </div>
+
+    <div class="m-seg" data-bg-anim>
+      <button type="button" data-anim="off" class="is-active">Off</button>
+      <button type="button" data-anim="anim1">Anim 1</button>
+      <button type="button" data-anim="anim2">Anim 2</button>
+    </div>
+    <div class="m-hint">Միաժամանակ կարող է աշխատել միայն 1 անիմացիա։</div>
+
+    <div class="m-sec-title" style="margin-top:14px;">Colors</div>
+    <div class="m-color-row">
+      <div class="m-color-lbl" data-color-label="root">Root</div>
+      <input class="m-color" type="color" data-color="root" value="#7dd3fc" />
+    </div>
+    <div class="m-color-row">
+      <div class="m-color-lbl">Սերունդ</div>
+      <input class="m-color" type="color" data-color="child" value="#c4b5fd" />
+    </div>
+    <div class="m-hint">Գույները կարտացոլվեն թե՛ գծերում, թե՛ քարտերի ֆոնի վրա։</div>
+
+
+    <div class="m-toggle">
+      <div class="m-toggle-l">Admin ավտո-մուտք</div>
+      <button class="m-switch" type="button" role="switch" aria-checked="false"
+              data-pref="ft_pref_admin" data-default="0"></button>
+    </div>
+
+    <div class="m-export-wrap" style="margin-top:12px;">
+      <button class="m-mini-btn" type="button" data-action="export" style="width:100%;">Export</button>
+    </div>
+
+
+</div>
+</section>
+<div class="m-mini-row">
+  <a class="m-mini-btn" href="/gen/mobile-help.html">Օգնություն</a>
+  <a class="m-mini-btn" href="/gen/mobile-author.html">Հեղինակ</a>
+  <a class="m-mini-btn" href="/gen/mobile-stats.html">Ցուցակ</a>
+</div>
+</aside>
+
+<!-- Admin credentials modal (shown when enabling auto-login with default creds) -->
+<div class="m-modal" id="mAdminModal" role="dialog" aria-hidden="true" aria-label="Admin Settings">
+  <div class="m-modal-backdrop" data-action="close-admin"></div>
+  <div class="m-modal-card">
+    <div class="m-sheet-head">
+      <div class="m-sheet-title">Admin տվյալներ</div>
+      <button class="m-icon" type="button" data-action="close-admin" aria-label="Close">✕</button>
+    </div>
+    <div class="m-sheet-body">
+      <div class="m-hint">Դեֆոլտ Admin-ը (Admin / 1111) խնդրում ենք փոխել, որպեսզի mobile-ը անվտանգ լինի։</div>
+      <label class="m-lbl">Login</label>
+      <input id="mAdminLogin" class="m-input" type="text" autocomplete="off" placeholder="օր. admin" />
+      <label class="m-lbl">Password</label>
+      <input id="mAdminPass" class="m-input" type="password" autocomplete="new-password" placeholder="նոր password" />
+      <label class="m-lbl">PIN</label>
+      <input id="mAdminPin" class="m-input" type="number" inputmode="numeric" autocomplete="off" placeholder="օր. 2468" />
+      <div class="m-row">
+        <button class="m-btn" type="button" data-action="save-admin">Պահպանել</button>
+        <button class="m-btn m-btn-ghost" type="button" data-action="close-admin">Հետ</button>
+      </div>
+      <div class="m-hint" id="mAdminMsg" style="display:none"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Hidden but required core UI IDs -->
+<div id="title-banner" style="display:none"></div>
+<div id="legend" style="display:none"><div id="legend-list"></div><div id="legend-note"></div></div>
+<div id="controls" style="display:none">
+  <button id="zoom-in">+</button>
+  <button id="zoom-out">−</button>
+  <button id="reset-view">⟲</button>
+  <button id="btn-login">Մուտք</button>
+  <button id="btn-logout">Դուրս</button>
+  <button id="btn-users">Կարգարումներ</button>
+  <button id="btn-exit-demo">Սկսել գրանցվել</button>
+</div>
+
+<div id="panel" class="hidden">
+    <div class="panel-head">
+      <div id="panel-name">—</div>
+      <button id="panel-close" title="Փակել">✕</button>
+    </div>
+    <div class="kv">
+      <div class="k">Ազգ</div><div class="v" id="panel-branch">—</div>
+      <div class="k">Ծնող</div><div class="v" id="panel-parent">—</div>
+      <div class="k">Տարի</div><div class="v" id="panel-years">—</div>
+      <div class="k" id="panel-photo-k" style="display:none;">Նկար</div>
+      <div class="v" id="panel-photo" style="display:none;"></div>
+      <div class="k">Սոց․</div><div class="v"><a id="panel-social-link" href="#" style="font-size:12px;opacity:.8;word-break:break-all;">—</a></div>
+      <div class="k">Նշում</div><div class="v" id="panel-note">—</div>
+    </div>
+
+    <div class="panel-actions">
+      <button id="btn-add-child">+ Ավելացնել</button>
+      <button id="btn-edit">Խմբագրել</button>
+      <button id="btn-delete" class="danger">Ջնջել</button>
+    </div>
+  </div>
+<div class="modal hidden" id="editModal">
+    <div class="modal-card">
+      <div class="modal-title" id="m-title">Edit</div>
+
+      <div class="grid two">
+        <label style="grid-column:1/-1;">Անուն
+          <input id="m-name"/>
+        </label>
+
+        <label>Ծնված (տարի)
+          <input id="m-birth" type="number" placeholder="օր. 1902"/>
+        </label>
+        <label>Մահ (տարի)
+          <input id="m-death" type="number" placeholder="օր. 1980"/>
+        </label>
+
+        <label>Կարգավիճակ
+          <select id="m-deceased">
+            <option value="false">Կենդանի</option>
+            <option value="true">RIP</option>
+          </select>
+        </label>
+
+        <label>Սեռ
+          <select id="m-sex">
+            <option value="">—</option>
+            <option value="M">Տղամարդ</option>
+            <option value="F">Կին</option>
+          </select>
+        </label>
+
+        <label>Photo URL
+          <input id="m-photo" placeholder="https://..."/>
+        </label>
+        <label>Social URL
+          <input id="m-social" placeholder="https://..."/>
+        </label>
+
+        <label style="grid-column:1/-1;">Նշում
+          <textarea id="m-note" placeholder="օր․ զբաղմունք, քաղաք, կարևոր տվյալներ"></textarea>
+        </label>
+
+        <!-- Only shown when adding Martiros direct son (new clan) -->
+        <label style="grid-column:1/-1;" id="m-branch-wrap">Ազգի անուն (միայն Մարտիրոսի որդու համար)
+          <input id="m-branch" placeholder="օր. Ստեփանյան"/>
+        </label>
+
+        <input id="m-parent" type="hidden"/>
+      </div>
+
+      <div class="actions">
+        <button id="m-cancel">Չեղարկել</button>
+        <button id="m-save" class="primary">Պահել</button>
+      </div>
+    </div>
+  </div>
+<div class="modal hidden" id="login">
+    <div class="modal-card" style="max-width:520px;">
+      <div class="login-hero" style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
+        <div class="login-icon" aria-hidden="true" style="width:44px;height:44px;border-radius:16px;background:rgba(255,255,255,.08);display:grid;place-items:center;border:1px solid rgba(255,255,255,.16);box-shadow:0 12px 26px rgba(0,0,0,.28);">
+          <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Cdefs%3E%3CradialGradient id='g' cx='35%25' cy='30%25'%3E%3Cstop offset='0' stop-color='%2322d3ee' stop-opacity='.75'/%3E%3Cstop offset='1' stop-color='%230b1220'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='128' height='128' rx='32' fill='url(%23g)'/%3E%3Ccircle cx='64' cy='52' r='22' fill='rgba(255,255,255,.92)'/%3E%3Cpath d='M26 114c6-22 22-34 38-34s32 12 38 34' fill='rgba(255,255,255,.88)'/%3E%3C/svg%3E" style="width:28px;height:28px;border-radius:10px;" alt="" />
+        </div>
+        <div>
+          <div class="modal-title" style="margin:0;">Մուտք</div>
+          <div class="modal-sub" style="margin:4px 0 0 0;">Guest-ը կարող է դիտել առանց մուտքի։</div>
+        </div>
+      </div>
+
+      <form id="login-form"><div class="grid one">
+        <label>Օգտանուն (Username)
+          <input id="login-user" autocomplete="username"/>
+        </label>
+        <label>Գաղտնաբառ (Password)
+          <input id="login-pass" type="password" autocomplete="current-password"/>
+        </label>
+        <label>PIN կոդ
+          <input id="login-pin" type="password" inputmode="numeric"/>
+        </label>
+      </div>
+
+      <div class="actions">
+        <button id="login-enter" class="primary">Մուտք</button>
+        <button id="login-cancel">Փակել</button>
+      </div>
+
+    </div>
+  </div>
+
+<script>
+  // During local development (localhost / LAN), service worker caching can cause stale builds.
+  // Enable SW only on real hosts.
+  (function(){
+    var h = location.hostname || '';
+    var isLocal = (h === 'localhost' || h === '127.0.0.1' || /^192\.168\./.test(h) || /^10\./.test(h));
+    if(!isLocal && 'serviceWorker' in navigator){
+      navigator.serviceWorker.register("/gen/sw.js", { scope: "/gen/" }).catch(function(){});
+    }
+  })();
+</script>
+
+<!-- JS -->
+<script src="/gen/data/people.js?v=97112"></script><script src="/gen/data/branches.js?v=97112"></script>
+<script src="/gen/assets/js/mobile.app.js?v=97112"></script>
+
+  <!-- Add Child Modal -->
+  <div id="mAddModal" class="m-modal" aria-hidden="true">
+    <div class="m-modal-dim" onclick="window.MOB_CLOSE_ADD && window.MOB_CLOSE_ADD()"></div>
+    <div class="m-modal-sheet" role="dialog" aria-modal="true">
+      <h3>Ավելացնել երեխա</h3>
+      <div class="m-form">
+        <div>
+          <label>Անուն</label>
+          <input id="mAddName" type="text" placeholder="օր․ Ստեփան Մարտիրոսյան" />
+        </div>
+        <div class="row">
+          <div style="flex:1">
+            <label>Ծն․ տարեթիվ</label>
+            <input id="mAddBirth" inputmode="numeric" placeholder="օր․ 1880" />
+          </div>
+          <div style="flex:1">
+            <label>Մահ․ տարեթիվ</label>
+            <input id="mAddDeath" inputmode="numeric" placeholder="դատարկ՝ եթե ողջ" />
+          </div>
+        </div>
+        <div class="row">
+          <div style="flex:1">
+            <label>Սեռ</label>
+            <select id="mAddGender">
+              <option value="m">Տղամարդ</option>
+              <option value="f">Կին</option>
+            </select>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="m-btn" type="button" onclick="window.MOB_CLOSE_ADD && window.MOB_CLOSE_ADD()">Չեղարկել</button>
+          <button class="m-btn primary" type="button" onclick="window.MOB_SAVE_ADD && window.MOB_SAVE_ADD()">Պահպանել</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Delete Modal -->
+  <div id="mConfirmModal" class="m-modal" aria-hidden="true">
+    <div class="m-modal-dim" onclick="window.MOB_CLOSE_CONFIRM && window.MOB_CLOSE_CONFIRM()"></div>
+    <div class="m-modal-sheet" role="dialog" aria-modal="true">
+      <h3 id="mConfirmText">Ջնջե՞լ</h3>
+      <div class="actions" style="justify-content:flex-end;display:flex;gap:10px;margin-top:10px;">
+        <button class="m-btn" type="button" onclick="window.MOB_CLOSE_CONFIRM && window.MOB_CLOSE_CONFIRM()">Ոչ</button>
+        <button class="m-btn danger" type="button" onclick="window.MOB_CONFIRM_DELETE && window.MOB_CONFIRM_DELETE()">Այո, ջնջել</button>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>

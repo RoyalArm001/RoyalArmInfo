@@ -48,8 +48,8 @@ const HEADER_COPY: Record<
   }
 > = {
   hy: {
-    brand: "ՍԻՊԱՆ ԴԱՆԻԵԼՅԱՆ",
-    brandAria: "Սիպան Դանիելյան — Գլխավոր",
+    brand: "ՍԻՓԱՆ ԴԱՆԻԵԼՅԱՆ",
+    brandAria: "Սիփան Դանիելյան — Գլխավոր",
     navAria: "Հիմնական նավիգացիա",
     mobileNavAria: "Բջջային նավիգացիա",
     langAria: "Լեզվի ընտրիչ",

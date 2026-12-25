@@ -36,6 +36,7 @@ const cases = [
   ["ai.royalarm.uk", "/ru/translate", 200],
   ["ai.royalarm.uk", "/opensearch.xml", 200],
   ["ai.royalarm.uk", "/manifest.webmanifest", 200],
+  ["ai.royalarm.uk", "/downloads/RoyalArm-Search-NewTab-Extension.zip", 200],
   ["kinoarm.royalarm.uk", "/", 200],
   ["kinoarm.royalarm.uk", "/manifest.webmanifest", 200],
   ["film.royalarm.uk", "/", 200],
@@ -47,6 +48,15 @@ const cases = [
   ["armeng.royalarm.uk", "/assets/armeng/icon-192.svg", 200],
   ["armeng.royalarm.uk", "/api/armeng/version", 200],
   ["armeng.royalarm.uk", "/api/armeng/auth/status", 200],
+  ["gen.royalarm.uk", "/", 200],
+  ["gen.royalarm.uk", "/gen/index.html", 200],
+  ["gen.royalarm.uk", "/gen/mobile.html", 200],
+  ["gen.royalarm.uk", "/gen/assets/css/base.css", 200],
+  ["gen.royalarm.uk", "/gen/assets/js/tree.js", 200],
+  ["gen.royalarm.uk", "/gen/img/icons/icon-192.png", 200],
+  ["gen.royalarm.uk", "/manifest.webmanifest", 200],
+  ["gen.royalarm.uk", "/sw.js", 200],
+  ["gen.royalarm.uk", "/robots.txt", 200],
   ["www.royalarm.uk", "/manifest.webmanifest", 200],
   ["shop.royalarm.uk", "/manifest.webmanifest", 200],
   ["it.royalarm.uk", "/sw.js", 200],
@@ -63,6 +73,7 @@ const cases = [
   ["www.royalarm.uk", "/kino", 308, "https://kinoarm.royalarm.uk/"],
   ["www.royalarm.uk", "/film", 308, "https://film.royalarm.uk/"],
   ["www.royalarm.uk", "/armeng", 308, "https://armeng.royalarm.uk/"],
+  ["www.royalarm.uk", "/gen", 308, "https://gen.royalarm.uk/"],
 ];
 
 for (const forwarded of [false, true]) {
@@ -76,10 +87,14 @@ for (const forwarded of [false, true]) {
     if (path.endsWith(".js")) assert.match(response.headers["content-type"], /javascript/, label);
     if (path.endsWith(".svg")) assert.match(response.headers["content-type"], /image\/svg/, label);
     const body = response.body;
-    if (path === "/robots.txt") assert.ok(body.includes(`Sitemap: https://${host}/sitemap.xml`), label);
+    if (path === "/robots.txt") {
+      if (host === "gen.royalarm.uk") assert.ok(body.includes("Disallow: /"), label);
+      else assert.ok(body.includes(`Sitemap: https://${host}/sitemap.xml`), label);
+    }
     if (path === "/manifest.webmanifest") {
       const m = JSON.parse(body);
-      assert.ok(m.name && m.start_url === "/", label);
+      const validStart = host === "gen.royalarm.uk" ? m.start_url === "/gen/index.html" : m.start_url === "/";
+      assert.ok(m.name && validStart, label);
     }
     console.log(`PASS ${label}`);
   }

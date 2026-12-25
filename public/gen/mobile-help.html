@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="hy">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Օգնություն — Տոհմածառ</title>
+  <meta name="theme-color" content="#f6f6f6" />
+  <link rel="stylesheet" href="/gen/assets/css/base.css" />
+  <link rel="stylesheet" href="/gen/assets/css/mobile.app.css" />
+  <link rel="stylesheet" href="/gen/assets/css/mobile.pages.css" />
+</head>
+<body class="ft-mobile">
+  <header class="m-top m-subpage">
+    <a class="m-back" href="/gen/mobile.html" aria-label="Back">←</a>
+    <div class="m-subtitle">Օգնություն</div>
+  </header>
+
+  <main class="m-page">
+    <header class="m-page-head">
+      <h1>Օգնություն</h1>
+      <p><b>Տոհմածառ</b> — անձնական, private access, <b>offline-first</b> ընտանեկան արխիվ։ Տվյալները պահվում են միայն քո սարքում (localStorage)։</p>
+    </header>
+
+    <section class="m-page-card">
+      <h2>Արագ սկսում (Mobile)</h2>
+      <ol>
+        <li><b>Backup → Import</b>՝ ներմուծիր JSON backup-ը և վերականգնիր ծառը (PC↔Mobile նույն backup-ն է)։</li>
+        <li><b>Search</b>՝ գրիր անունը, ընտրիր ճիշտ մարդուն (ցույց է տալիս նաև «հայրի անունը») և կենտրոնացիր նրա վրա։</li>
+        <li><b>Menu → Admin</b> միացրու՝ որպեսզի քարտերի վրա հայտնվեն <b>＋ / −</b> (ավելացնել / ջնջել)։</li>
+        <li>Մատով քաշիր՝ <b>տեղափոխել (Pan)</b>, երկու մատով՝ <b>Zoom (Pinch)</b>։</li>
+      </ol>
+    </section>
+
+    <section class="m-page-card">
+      <h2>Ֆոկուս ծառ (Mobile Focus)</h2>
+      <ul>
+        <li>Mobile-ում ցուցադրվում է <b>ընտրված մարդը</b> և նրա <b>մոտակա կապերը</b>՝ որպեսզի 1000+ մարդու դեպքում համակարգը չծանրանա։</li>
+        <li>Սեղմիր մարդու վրա՝ տեղափոխվելու նրա ճյուղը ու բացելու երեխաները (կազմակերպված arc/ring-ով՝ որ իրար վրա չընկնեն)։</li>
+        <li>Գծերը «կենդանի» են՝ ակտիվ կապը ունի նուրբ անիմացիա, իսկ ընտրված քարտը՝ glow։</li>
+      </ul>
+    </section>
+
+    <section class="m-page-card">
+      <h2>Ավելացնել / Ջնջել մարդ</h2>
+      <p><b>Admin</b> միացված լինելու դեպքում՝ քարտի վրա կունենաս <b>＋</b> և <b>−</b>։</p>
+      <ul>
+        <li><b>＋</b> — բացում է փոքր պատուհան (mobile friendly)՝ անուն, ծննդյան տարի, մահվան տարի (եթե կա), սեռ։</li>
+        <li><b>RIP</b> — ավտոմատ է, եթե կա մահվան տարի։</li>
+        <li><b>−</b> — նախ հարցնում է հաստատում, հետո ջնջում։</li>
+      </ul>
+    </section>
+
+    <section class="m-page-card">
+      <h2>Backup — Export / Import</h2>
+      <ul>
+        <li><b>Export</b> — պահպանում է ամբողջ բազան մեկ JSON-ով (people / branches / users / meta)։</li>
+        <li><b>Import</b> — մաքրում է հինը և վերականգնում է ամբողջը՝ տեղական (localStorage)։</li>
+        <li>Խորհուրդ է տրվում՝ ամեն փոփոխություններից հետո անել Export և պահել ֆայլը անվտանգ տեղում։</li>
+      </ul>
+    </section>
+
+    <section class="m-page-card">
+      <h2>Հաճախ հանդիպող հարցեր</h2>
+      <ul>
+        <li><b>Չեմ տեսնում փոփոխությունները</b> → արա Refresh կամ փակիր/բացի՛ր Menu-ը, հետո նորից ընտրիր մարդուն։</li>
+        <li><b>Menu-ն չի բացվում / հին բան է ցույց տալիս</b> → Chrome → Site settings → Storage → Clear (localhost կամ քո domain-ի համար)։</li>
+        <li><b>Տվյալները կորել են</b> → Import արա քո վերջին Export backup-ը։</li>
+      </ul>
+    </section>
+
+    <section class="m-page-card">
+      <h2>Ինչ նոր է (v9.7.1)</h2>
+      <ul>
+        <li>Նոր <b>Mobile Focus Tree</b>՝ արագ աշխատող մեծ տվյալների համար։</li>
+        <li><b>Search disambiguation</b>՝ նույն անունների համար ցույց է տալիս «հայրի անունը»։</li>
+        <li><b>Admin Quick Add/Delete</b>՝ mobile modal + confirm։</li>
+        <li><b>Pan/Zoom</b> ֆիքս՝ zoom-ը ազդում է միայն ծառի վրա (UI չի խախտվում)։</li>
+        <li><b>Menu / overlay</b> կայունացված՝ Android/Chrome touch բագերը փակված։</li>
+        <li><b>Critical fix</b>՝ mobile.app.js syntax error-ը ուղղվել է (եթե «ժամ/ծառ/կոճակներ» չէին աշխատում՝ սա է պատճառը)։</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

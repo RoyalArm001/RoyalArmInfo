@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="hy">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Տոհմածառ • Վիճակագրություն</title>
+  <meta name="theme-color" content="#f6f6f6" />
+  <link rel="manifest" href="/gen/manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="/gen/img/LogoArm.png" />
+  <link rel="apple-touch-icon" href="/gen/img/icons/icon-192.png" />
+
+  <!-- Gate -->
+  <script>
+    (function(){
+      try{
+        var adminAuto = localStorage.getItem('ft_mobile_admin_autologin_v1') === '1';
+        if(adminAuto){
+          localStorage.setItem('ft_gate_unlocked_v1','1');
+          localStorage.setItem('ft_onboard_done_v1','1');
+        }
+        var ok = localStorage.getItem('ft_gate_unlocked_v1') === '1';
+        if(!ok){ localStorage.setItem('ft_gate_unlocked_v1', '1'); }
+      }catch(e){}
+    })();
+  </script>
+
+  <link rel="stylesheet" href="/gen/assets/css/base.css" />
+  <link rel="stylesheet" href="/gen/assets/css/ui.css" />
+  <link rel="stylesheet" href="/gen/assets/css/mobile.ui.css" />
+  <link rel="stylesheet" href="/gen/assets/css/mobile.app.css" />
+  <style>
+    .st-wrap{ padding:16px 14px 90px; }
+    .st-top{ display:flex; align-items:center; gap:10px; padding:14px 14px 8px; }
+    .st-back{ border:1px solid rgba(15,23,42,.12); background:rgba(255,255,255,.78); border-radius:999px; padding:8px 12px; font-weight:800; }
+    .st-title{ font-size:16px; font-weight:900; color:var(--m-text); }
+    .st-sub{ font-size:12px; color:var(--m-sub); margin-top:2px; }
+    .st-card{ background:rgba(255,255,255,.82); border:1px solid rgba(15,23,42,.10); border-radius:18px; padding:12px 12px; box-shadow:0 18px 40px rgba(2,6,23,.08); backdrop-filter: blur(10px); }
+    .st-row{ display:flex; align-items:center; justify-content:space-between; padding:12px 10px; border-radius:14px; }
+    .st-row + .st-row{ margin-top:8px; }
+    .st-l{ display:flex; align-items:center; gap:10px; font-weight:900; color:var(--m-text); }
+    .dot{ width:10px; height:10px; border-radius:999px; box-shadow:0 0 0 3px rgba(255,255,255,.55); }
+    .st-v{ font-weight:900; color:var(--m-text); opacity:.95; }
+    .st-v small{ font-weight:800; color:var(--m-sub); }
+  
+    .st-h{ font-weight:950; color:var(--m-text); padding:6px 10px 10px; letter-spacing:.2px; }
+    .st-clans{ display:flex; flex-direction:column; gap:10px; padding:0 6px 6px; }
+    .st-clan{ border:1px solid rgba(15,23,42,.08); background:rgba(255,255,255,.65); border-radius:16px; padding:10px 12px; }
+    .st-clan-name{ font-weight:950; color:var(--m-text); }
+    .st-clan-meta{ margin-top:4px; font-size:12px; font-weight:850; color:var(--m-sub); }
+    .st-empty{ padding:10px 12px; font-weight:850; color:var(--m-sub); }
+
+  
+    html,body{ height:100%; overflow:auto !important; -webkit-overflow-scrolling: touch; }
+    body{ overscroll-behavior: contain; }
+</style>
+  <link rel="stylesheet" href="/gen/assets/css/bg.presets.css?v=98112" />
+  <link rel="stylesheet" href="/gen/assets/css/mobile.pages.css" />
+</head>
+<body class="ft-mobile bg-light bg-anim1">
+  <div class="st-top">
+    <button class="st-back" type="button" onclick="history.back()">← Վերադառնալ</button>
+    <div>
+      <div class="st-title">Վիճակագրություն</div>
+      <div class="st-sub" id="stSub">—</div>
+    </div>
+  </div>
+
+  <main class="st-wrap">
+    <div class="st-card">
+      <div class="st-row">
+        <div class="st-l"><span class="dot" style="background:#22c55e"></span>Ապրող</div>
+        <div class="st-v"><span id="stAlive">0</span>/<span id="stTotal">0</span> <small id="stDeadNote">(0 մահ)</small></div>
+      </div>
+      <div class="st-row">
+        <div class="st-l"><span class="dot" style="background:#0ea5e9"></span>Տղամարդ</div>
+        <div class="st-v" id="stMale">0</div>
+      </div>
+      <div class="st-row">
+        <div class="st-l"><span class="dot" style="background:#ec4899"></span>Կին</div>
+        <div class="st-v" id="stFemale">0</div>
+      </div>
+</div>
+    <div style="height:12px"></div>
+    <div class="st-card">
+      <div class="st-h">Ազգեր</div>
+      <div class="st-clans" id="stClans">
+        <div class="st-empty">Տվյալներ չկան</div>
+      </div>
+    </div>
+
+  </main>
+
+  <script src="/gen/assets/js/loader.mobile.js"></script>
+  <script src="/gen/assets/js/mobile.stats.js?v=9751"></script>
+</body>
+</html>

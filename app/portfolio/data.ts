@@ -18,7 +18,7 @@ export const PORTRAIT = "/assets/images/Sipan-Danielyan-2026.jpg";
 export const PROFILE = {
   fullName: "Sipan Danielyan",
   displayName: {
-    hy: "ՍԻՊԱՆ ԴԱՆԻԵԼՅԱՆ",
+    hy: "ՍԻՓԱՆ ԴԱՆԻԵԼՅԱՆ",
     en: "SIPAN DANIELYAN",
     ru: "СИПАН ДАНИЕЛЯН",
   } satisfies Localized,
@@ -977,9 +977,9 @@ export const CONTACT_CHANNELS: ContactChannel[] = [
 
 export const UI_COPY = {
   hy: {
-    seoTitle: "Սիպան Դանիելյան — ՏՏ ենթակառուցվածքի և ցանցերի մասնագետ | Վեբ ծրագրավորող",
+    seoTitle: "Սիփան Դանիելյան — ՏՏ ենթակառուցվածքի և ցանցերի մասնագետ | Վեբ ծրագրավորող",
     seoDesc:
-      "Սիպան Դանիելյանի պաշտոնական պորտֆոլիոն՝ ՏՏ ենթակառուցվածքի և ցանցերի մասնագետ և վեբ ծրագրավորող Հայաստանում։ MikroTik, UniFi, Proxmox, TrueNAS, VPN, Cloudflare և վեբ մշակում։",
+      "Սիփան Դանիելյանի պաշտոնական պորտֆոլիոն՝ ՏՏ ենթակառուցվածքի և ցանցերի մասնագետ և վեբ ծրագրավորող Հայաստանում։ MikroTik, UniFi, Proxmox, TrueNAS, VPN, Cloudflare և վեբ մշակում։",
     heroInit: "$ init sipan-danielyan.profile --region=AM --mode=portfolio",
     heroLines: [
       "Կառուցում ենք ցանցեր։",
@@ -1073,7 +1073,7 @@ export const UI_COPY = {
     formSent: "Հաղորդագրությունը պահպանվեց։",
     formMailtoFallback: "Ստատիկ ռեժիմ․ բացվել է էլ. փոստի սևագիրը ձեր սարքում։",
     formError: "Խնդրում ենք լրացնել անունը, էլ. փոստը և հաղորդագրությունը։",
-    footerCopy: "Սիպան Դանիելյան · ՏՏ ենթակառուցվածք, ցանցեր և վեբ մշակում",
+    footerCopy: "Սիփան Դանիելյան · ՏՏ ենթակառուցվածք, ցանցեր և վեբ մշակում",
     backToTop: "Վերև",
     menuAria: "Բացել կամ փակել ընտրացանկը",
   },

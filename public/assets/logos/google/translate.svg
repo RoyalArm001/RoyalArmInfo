@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <rect x="19" y="16" width="24" height="25" rx="4" fill="#E8EAED"/>
+  <rect x="5" y="7" width="24" height="25" rx="4" fill="#4285F4"/>
+  <text x="17" y="25" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="800" font-size="14" fill="#fff">G</text>
+  <text x="31" y="34" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="700" font-size="14" fill="#5F6368">文</text>
+</svg>

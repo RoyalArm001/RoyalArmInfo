@@ -6,7 +6,6 @@ import {
   ArrowRight,
   BookOpen,
   Check,
-  Clapperboard,
   Cloud,
   CloudFog,
   CloudLightning,
@@ -21,10 +20,7 @@ import {
   ExternalLink,
   FlaskConical,
   Globe,
-  GraduationCap,
-  Headphones,
   Image as ImageIcon,
-  Languages,
   Layers,
   LocateFixed,
   MapPin,
@@ -36,7 +32,6 @@ import {
   Search,
   ShieldCheck,
   Sun,
-  House,
   Wind,
   X,
 } from "lucide-react";
@@ -147,6 +142,7 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
   const [completion, setCompletion] = useState<string | null>(null);
   const [activeIdx, setActiveIdx] = useState(-1);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [searchCollapsed, setSearchCollapsed] = useState(false);
 
   const [hits, setHits] = useState<Hit[]>([]);
   const [images, setImages] = useState<Hit[]>([]);
@@ -164,7 +160,6 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
   const [setupOpen, setSetupOpen] = useState(false);
   const [setupStep, setSetupStep] = useState(0);
   const [browserTab, setBrowserTab] = useState<BrowserId>("chrome");
-  const [promptDismissed, setPromptDismissed] = useState(true);
   const [copiedKey, setCopiedKey] = useState("");
   const setup = useSearchInstall();
   const phone = mobileText[lang];
@@ -173,10 +168,6 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
   const [localRoutes, setLocalRoutes] = useState(false);
   const langPrefix = localRoutes ? "/ai" : "";
   const translateHref = `${langPrefix}/${lang}/translate`;
-  const kinoHref = localRoutes ? "/kino" : "https://kinoarm.royalarm.uk/";
-  const learnHref = localRoutes ? "/armeng" : "https://armeng.royalarm.uk/";
-  const helpHref = localRoutes ? "/it" : "https://it.royalarm.uk/";
-  const shopHref = localRoutes ? "/shop" : "https://shop.royalarm.uk/";
 
   const inputRef = useRef<HTMLInputElement>(null);
   const wxRef = useRef<HTMLDivElement>(null);
@@ -223,7 +214,9 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
     setValue(next);
     setRawMode(raw);
     setMenuOpen(false);
+    setSearchCollapsed(false);
     setFilter(defaultFilter);
+    inputRef.current?.blur();
     if (pushHistory) syncUrl(next);
     if (term === next) setAttempt((n) => n + 1);
     setTerm(next);
@@ -239,10 +232,34 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
     setCorrectedFrom("");
     setTranslated(null);
     setMenuOpen(false);
+    setSearchCollapsed(false);
     setSoftwareMode(false);
     syncUrl("");
     inputRef.current?.focus();
   }
+
+  // Collapse sticky search bar to a compact icon when scrolling down results; restore on scroll up.
+  useEffect(() => {
+    if (!term) {
+      setSearchCollapsed(false);
+      return;
+    }
+    let lastY = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (y <= 60) {
+        setSearchCollapsed(false);
+      } else if (y > 90 && y > lastY + 8) {
+        setSearchCollapsed(true);
+        setMenuOpen(false);
+      } else if (y < lastY - 8) {
+        setSearchCollapsed(false);
+      }
+      lastY = y;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [term]);
 
   useEffect(() => {
     const h = window.location.hostname;
@@ -255,11 +272,6 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
     }
     setBrowserTab(detectBrowser());
     setIsWindows(/Windows NT/i.test(navigator.userAgent));
-    try {
-      setPromptDismissed(localStorage.getItem("ra-default-search-dismissed") === "1");
-    } catch {
-      setPromptDismissed(false);
-    }
 
     const applyFromUrl = () => {
       const sp = new URLSearchParams(window.location.search);
@@ -420,13 +432,6 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
     window.setTimeout(() => setCopiedKey(""), 2000);
   }
 
-  function dismissPrompt() {
-    setPromptDismissed(true);
-    try {
-      localStorage.setItem("ra-default-search-dismissed", "1");
-    } catch {}
-  }
-
   function openSetup() {
     if (setup.platform) {
       void setup.install();
@@ -444,15 +449,6 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
       setValue(nextVal);
     }
     setMenuOpen(true);
-  }
-
-  function activateSoftwareSearch() {
-    setSoftwareMode((prev) => {
-      const next = !prev;
-      if (next && q) runSearch(q, false, true, "software");
-      else inputRef.current?.focus();
-      return next;
-    });
   }
 
   function renderSearchBox() {
@@ -809,99 +805,33 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
             <p className={s.subtitle}>{t.subtitle}</p>
 
             {renderSearchBox()}
-
-            <div className={s.quickRow}>
-              <button
-                type="button"
-                className={`${s.quickChip} ${!softwareMode ? s.quickChipActive : ""}`}
-                onClick={() => {
-                  setSoftwareMode(false);
-                  inputRef.current?.focus();
-                }}
-              >
-                <Search size={14} /> {t.quick.search}
-              </button>
-              <button
-                type="button"
-                className={`${s.quickChip} ${softwareMode ? s.quickChipActive : ""}`}
-                onClick={activateSoftwareSearch}
-              >
-                <PackageSearch size={14} /> {t.quick.software}
-              </button>
-              <a href={translateHref} className={s.quickChip}>
-                <Languages size={14} /> {t.quick.translate}
-              </a>
-              <a href={kinoHref} className={s.quickChip}>
-                <Clapperboard size={14} /> {t.quick.cinema}
-              </a>
-              <a href={helpHref} className={s.quickChip}>
-                <Headphones size={14} /> {t.quick.help}
-              </a>
-              <a href="https://www.royalarm.uk" className={s.quickChip}>
-                <House size={14} /> {t.quick.home}
-              </a>
-            </div>
-
-            <div className={s.hintRow}>
-              <span>
-                <span className={s.kbd}>Tab</span> {t.hint.or} <span className={s.kbd}>→</span>
-                {t.hint.continueText}
-              </span>
-              <span>{t.hint.rightBadge}</span>
-            </div>
-
-            {setup.platform && !promptDismissed && !setup.installed && !setup.declined && (
-              <div className={s.mobilePromo}>
-                <img src="/assets/icon-search-192.png" alt="" width={44} height={44} />
-                <div className={s.promptText}>
-                  <span className={s.promptTitle}>{phone.title}</span>
-                  <span className={s.promptSub} aria-live="polite">{setup.pending ? phone.confirm : phone.sub}</span>
-                </div>
-                <button type="button" className={s.iconBtn} aria-label={t.prompt.close} onClick={dismissPrompt}>
-                  <X size={17} />
-                </button>
-                <button type="button" className={s.primaryBtn} onClick={openSetup} disabled={setup.pending}>
-                  <Download size={16} /> {installLabel}
-                </button>
-              </div>
-            )}
-            {!setup.platform && !promptDismissed && (
-              <div className={s.promptBanner}>
-                <div className={s.promptInfo}>
-                  <BrowserBadgeIcon size={24} />
-                  <div className={s.promptText}>
-                    <span className={s.promptTitle}>{t.prompt.title(BROWSER_NAMES[browserTab])}</span>
-                    <span className={s.promptSub}>{t.prompt.sub}</span>
-                  </div>
-                </div>
-                <div className={s.promptActions}>
-                  <button
-                    type="button"
-                    className={s.primaryBtn}
-                    onClick={() => {
-                      setSetupStep(0);
-                      setSetupOpen(true);
-                    }}
-                  >
-                    {t.prompt.enableNow}
-                  </button>
-                  <button type="button" className={s.iconBtn} aria-label={t.prompt.close} onClick={dismissPrompt}>
-                    <X size={16} />
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
         ) : (
           <div>
-            <div className={s.resultsTop}>
+            <div className={`${s.resultsTop} ${searchCollapsed ? s.resultsTopCollapsed : ""}`}>
               <button type="button" className={s.brandBtn} onClick={resetHome} aria-label={t.quick.home}>
                 <Compass size={25} style={{ color: "var(--accent)" }} />
                 <span>
                   <span className={s.brandAccent}>{t.quick.search}</span>
                 </span>
               </button>
-              {renderSearchBox()}
+              {searchCollapsed ? (
+                <button
+                  type="button"
+                  className={s.collapsedSearchBtn}
+                  data-search-expand-btn="true"
+                  aria-label={term}
+                  title={term}
+                  onClick={() => {
+                    setSearchCollapsed(false);
+                    requestAnimationFrame(() => inputRef.current?.focus());
+                  }}
+                >
+                  <Search size={18} />
+                </button>
+              ) : (
+                <div className={s.resultsSearchWrap}>{renderSearchBox()}</div>
+              )}
             </div>
 
             <div className={s.tabs} role="tablist" aria-label={t.results.tabsAria}>
@@ -1285,38 +1215,6 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
           );
         })()}
 
-      <footer className={s.footer}>
-        <nav aria-label={t.footerAria}>
-          <a href="https://www.royalarm.uk/">
-            <House size={16} /> {t.footerHome}
-          </a>
-          <button
-            type="button"
-            onClick={() => {
-              resetHome();
-              window.scrollTo(0, 0);
-              requestAnimationFrame(() => inputRef.current?.focus());
-            }}
-          >
-            <Search size={16} /> {t.quick.search}
-          </button>
-          <a href={translateHref}>
-            <Languages size={16} /> {t.quick.translate}
-          </a>
-          <a href={shopHref}>
-            <PackageSearch size={16} /> {t.kinds.software}
-          </a>
-          <a href={kinoHref}>
-            <Clapperboard size={16} /> {t.quick.cinema}
-          </a>
-          <a href={learnHref}>
-            <GraduationCap size={16} /> {t.quick.learn}
-          </a>
-          <a href={helpHref}>
-            <Headphones size={16} /> {t.quick.help}
-          </a>
-        </nav>
-      </footer>
     </main>
   );
 }

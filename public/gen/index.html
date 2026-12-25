@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="hy">
+<head>
+  <meta charset="UTF-8">
+  <meta name="robots" content="noindex, nofollow" />
+     <link rel="icon" type="image/png" href="/gen/img/LogoArm.png">
+
+  <!-- Gate: before loading the app, require PIN + onboarding (local, per-browser) -->
+
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+
+  <!-- Mobile redirect handled by the Gate block above -->
+  <title>Տոհմածառ</title>
+  <meta name="theme-color" content="#0b1220" />
+  <link rel="manifest" href="/gen/manifest.webmanifest" />
+<!-- CSS (order important) -->
+<link rel="stylesheet" href="/gen/assets/css/base.css">
+<link rel="stylesheet" href="/gen/assets/css/ui.css">
+  <link rel="stylesheet" href="/gen/assets/css/anim.effects.css">
+  <link rel="stylesheet" href="/gen/assets/css/bg.presets.css">
+<link rel="stylesheet" href="/gen/assets/css/tree.css">
+<link rel="stylesheet" href="/gen/assets/css/splash.css">
+<link rel="stylesheet" href="/gen/assets/css/themes/theme.colorful.css">
+<link rel="stylesheet" href="/gen/assets/css/overrides.css">
+
+<!-- UI polish + Mobile tree-only -->
+<link rel="stylesheet" href="/gen/assets/css/ui.comfort.css">
+<link rel="stylesheet" href="/gen/assets/css/mobile.treeonly.css">
+
+  <link rel="icon" type="image/png" href="/gen/img/LogoArm.png">
+
+<link rel="stylesheet" href="/gen/assets/css/mobile.ui.css">
+  <link rel="apple-touch-icon" href="/gen/img/icons/icon-192.png" />
+
+  <script>
+  (function () {
+    // Mobile should never stay on index (desktop-only). Redirect to mobile.html.
+    const qs = new URLSearchParams(location.search);
+    if (qs.get('desktop') === '1') {
+      try { localStorage.setItem('ft_force_desktop_v1', '1'); } catch (e) {}
+      return;
+    }
+    try { if (localStorage.getItem('ft_force_desktop_v1') === '1') return; } catch (e) {}
+
+    const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    const isSmall = window.matchMedia && window.matchMedia('(max-width: 820px)').matches;
+    const ua = navigator.userAgent || '';
+    const isMobileUA = /Android|iPhone|iPad|iPod|IEMobile|Opera Mini/i.test(ua);
+
+    if (isMobileUA || (isTouch && isSmall)) {
+      location.replace('/gen/mobile.html' + location.search + location.hash);
+    }
+  })();
+  </script>
+
+  <script>
+  (function(){
+    // Desktop should NOT auto-open demo. If not unlocked/onboarded, go to Gate.
+    try{
+      const unlocked = localStorage.getItem('ft_gate_unlocked_v1') === '1';
+      const onboard  = localStorage.getItem('ft_onboard_done_v1') === '1';
+      if(!unlocked){ localStorage.setItem("ft_gate_unlocked_v1", "1"); } if(!onboard){ localStorage.setItem("ft_onboard_done_v1", "1"); }
+    }catch(e){
+      // storage blocked: remain in app safely without mandatory PIN redirect
+    }
+  })();
+  </script>
+
+</head>
+<body>
+<!-- TREE (CORE IDs) -->
+  <div id="tree-container">
+    <svg id="tree-svg" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <filter id="glow">
+          <feGaussianBlur stdDeviation="2" result="b"></feGaussianBlur>
+          <feMerge>
+            <feMergeNode in="b"></feMergeNode>
+            <feMergeNode in="SourceGraphic"></feMergeNode>
+          </feMerge>
+        </filter>
+      </defs>
+
+      <!-- viewport is pan/zoom target -->
+      <g id="tree-viewport">
+        <!-- tree-group is content -->
+        <g id="tree-group"></g>
+      </g>
+    </svg>
+  </div>
+
+  <!-- UI -->
+  <div id="title-banner">
+    <div class="title">Տոհմածառ</div>
+    <div class="subtitle" id="title-subtitle">—</div>
+    <div class="title-clock" id="title-clock">--:--</div>
+  </div>
+
+  <div id="legend">
+    <div id="legend-list"></div>
+  </div>
+
+  <div id="controls">
+    <button id="zoom-in" title="Մոտեցնել">+</button>
+    <button id="zoom-out" title="Հեռացնել">−</button>
+    <button id="reset-view" title="Reset">⟲</button>
+    <button id="btn-login" title="Մուտք">Մուտք</button>
+    <button id="btn-logout" title="Դուրս գալ" style="display:none;">Դուրս</button>
+    <button id="btn-users" title="Կարգարումներ" style="display:none;">Կարգարումներ</button>
+    <button id="btn-exit-demo" title="Դեմոյից դուրս գալ" style="display:none;">Սկսել գրանցվել</button>
+  </div>
+
+  <!-- INFO PANEL (guest/admin) -->
+  <div id="panel" class="hidden">
+    <div class="panel-head">
+      <div id="panel-name">—</div>
+      <button id="panel-close" title="Փակել">✕</button>
+    </div>
+    <div class="kv">
+      <div class="k">Ազգ</div><div class="v" id="panel-branch">—</div>
+      <div class="k">Ծնող</div><div class="v" id="panel-parent">—</div>
+      <div class="k">Տարի</div><div class="v" id="panel-years">—</div>
+      <div class="k" id="panel-photo-k" style="display:none;">Նկար</div>
+      <div class="v" id="panel-photo" style="display:none;"></div>
+      <div class="k">Սոց․</div><div class="v"><a id="panel-social-link" href="#" style="font-size:12px;opacity:.8;word-break:break-all;">—</a></div>
+      <div class="k">Նշում</div><div class="v" id="panel-note">—</div>
+    </div>
+
+    <div class="panel-actions">
+      <button id="btn-add-child">+ Ավելացնել</button>
+      <button id="btn-edit">Խմբագրել</button>
+      <button id="btn-delete" class="danger">Ջնջել</button>
+    </div>
+  </div>
+
+  <!-- LOGIN MODAL -->
+  <div class="modal hidden" id="login">
+    <div class="modal-card" style="max-width:520px;">
+      <div class="login-hero" style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
+        <div class="login-icon" aria-hidden="true" style="width:44px;height:44px;border-radius:16px;background:rgba(255,255,255,.08);display:grid;place-items:center;border:1px solid rgba(255,255,255,.16);box-shadow:0 12px 26px rgba(0,0,0,.28);">
+          <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Cdefs%3E%3CradialGradient id='g' cx='35%25' cy='30%25'%3E%3Cstop offset='0' stop-color='%2322d3ee' stop-opacity='.75'/%3E%3Cstop offset='1' stop-color='%230b1220'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='128' height='128' rx='32' fill='url(%23g)'/%3E%3Ccircle cx='64' cy='52' r='22' fill='rgba(255,255,255,.92)'/%3E%3Cpath d='M26 114c6-22 22-34 38-34s32 12 38 34' fill='rgba(255,255,255,.88)'/%3E%3C/svg%3E" style="width:28px;height:28px;border-radius:10px;" alt="" />
+        </div>
+        <div>
+          <div class="modal-title" style="margin:0;">Մուտք</div>
+          <div class="modal-sub" style="margin:4px 0 0 0;">Guest-ը կարող է դիտել առանց մուտքի։</div>
+        </div>
+      </div>
+
+      <form id="login-form"><div class="grid one">
+        <label>Օգտանուն (Username)
+          <input id="login-user" autocomplete="username"/>
+        </label>
+        <label>Գաղտնաբառ (Password)
+          <input id="login-pass" type="password" autocomplete="current-password"/>
+        </label>
+        <label>PIN կոդ
+          <input id="login-pin" type="password" inputmode="numeric"/>
+        </label>
+      </div>
+
+      <div class="actions">
+        <button id="login-enter" class="primary">Մուտք</button>
+        <button id="login-cancel">Փակել</button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- EDIT MODAL -->
+  <div class="modal hidden" id="editModal">
+    <div class="modal-card">
+      <div class="modal-title" id="m-title">Edit</div>
+
+      <div class="grid two">
+        <label style="grid-column:1/-1;">Անուն
+          <input id="m-name"/>
+        </label>
+
+        <label>Ծնված (տարի)
+          <input id="m-birth" type="number" placeholder="օր. 1902"/>
+        </label>
+        <label>Մահ (տարի)
+          <input id="m-death" type="number" placeholder="օր. 1980"/>
+        </label>
+
+        <label>Կարգավիճակ
+          <select id="m-deceased">
+            <option value="false">Կենդանի</option>
+            <option value="true">RIP</option>
+          </select>
+        </label>
+
+        <label>Սեռ
+          <select id="m-sex">
+            <option value="">—</option>
+            <option value="M">Տղամարդ</option>
+            <option value="F">Կին</option>
+          </select>
+        </label>
+
+        <label>Photo URL
+          <input id="m-photo" placeholder="https://..."/>
+        </label>
+        <label>Social URL
+          <input id="m-social" placeholder="https://..."/>
+        </label>
+
+        <label style="grid-column:1/-1;">Նշում
+          <textarea id="m-note" placeholder="օր․ զբաղմունք, քաղաք, կարևոր տվյալներ"></textarea>
+        </label>
+
+        <!-- Only shown when adding Martiros direct son (new clan) -->
+        <label style="grid-column:1/-1;" id="m-branch-wrap">Ազգի անուն (միայն Մարտիրոսի որդու համար)
+          <input id="m-branch" placeholder="օր. Ստեփանյան"/>
+        </label>
+
+        <input id="m-parent" type="hidden"/>
+      </div>
+
+      <div class="actions">
+        <button id="m-cancel">Չեղարկել</button>
+        <button id="m-set-root" style="display:none">ՍԱՐՔԵԼ ԳԼՈՒԽ</button>
+        <button id="m-save" class="primary">Պահել</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- USERS MODAL (MODULE) -->
+  <div class="modal hidden" id="usersModal">
+    <div class="modal-card" style="max-width:740px;">
+      <div class="modal-title">Users (Admin only)</div>
+      <div class="modal-sub">Ջնջել = Disabled (ինֆոն չի կորում)</div>
+
+      <div class="grid one">
+        <label>Users list
+          <select id="u-list"></select>
+        </label>
+
+        <div class="row">
+          <button id="u-disable" class="danger">Disable</button>
+          <button id="u-enable">Enable</button>
+        </div>
+
+        <hr class="sep"/>
+
+        <label>Նոր Operator Username
+          <input id="u-new-username" placeholder="օր. operator1"/>
+        </label>
+        <label>Password
+          <input id="u-new-pass" type="password"/>
+        </label>
+        <label>PIN
+          <input id="u-new-pin" type="password"/>
+        </label>
+        <label>Allowed Clan
+          <select id="u-new-clan"></select>
+        </label>
+
+        <button id="u-add" class="primary">Add Operator</button>
+      </div>
+
+      <div class="actions">
+        <button id="u-close">Փակել</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden"></div>
+<!-- JS: ONLY loader (avoid double-init bugs) -->
+
+  <!-- NOTE: App scripts are explicitly loaded (loader disabled) -->
+
+
+<!-- JS (mobile-first): explicit load (NO loader) -->
+<script src="/gen/data/people.js"></script>
+<script src="/gen/data/branches.js"></script>
+
+<script src="/gen/assets/js/store.js"></script>
+
+<script src="/gen/assets/js/modules/users.js"></script>
+<script src="/gen/assets/js/modules/users-ui.js"></script>
+<script src="/gen/assets/js/modules/settings-ui.js"></script>
+<script src="/gen/assets/js/modules/splash.js"></script>
+<script src="/gen/assets/js/modules/title.banner.js"></script>
+
+<script src="/gen/assets/js/ui/toast.ui.js"></script>
+
+<script src="/gen/assets/js/core/app.state.js"></script>
+<script src="/gen/assets/js/core/app.permissions.js"></script>
+
+<script src="/gen/assets/js/ui/panel.ui.js"></script>
+<script src="/gen/assets/js/ui/legend.ui.js"></script>
+
+<script src="/gen/assets/js/modals/person.modal.js"></script>
+
+<script src="/gen/assets/js/tree.js"></script>
+<script src="/gen/assets/js/interaction.js"></script>
+
+<!-- Mobile helpers (tree-only + center button) -->
+<script src="/gen/assets/js/mobile.treeonly.js"></script>
+<script src="/gen/assets/js/mobile.center.js"></script>
+
+<script src="/gen/assets/js/core/app.boot.js"></script>
+<script src="/gen/assets/js/bg.preset.js"></script>
+<script src="/gen/assets/js/app.js"></script>
+
+<script src="/gen/assets/js/ui/modal.behavior.js"></script>
+<script src="/gen/assets/js/ui/mobile.header.js"></script>
+<script src="/gen/assets/js/ui/mobile.menu.js"></script>
+
+<script>
+  // Demo exit -> clear demo + force Gate (setup from zero)
+  (function(){
+    try{
+      var isDemo = localStorage.getItem('ft_demo_mode_v1') === '1';
+      var btn = document.getElementById('btn-exit-demo');
+      if(btn && isDemo){
+        btn.style.display = '';
+        btn.addEventListener('click', function(){
+          var keys = [
+            'ft_gate_unlocked_v1','ft_onboard_done_v1','ft_demo_mode_v1','ft_gate_pin_label_v1',
+            'ft_people_v1','ft_branches_v1','ft_users_v1','ft_session_v1'
+          ];
+          keys.forEach(function(k){ try{ localStorage.removeItem(k); }catch(e){} });
+          location.href = '/gen/gate.html';
+        });
+      }
+    }catch(e){}
+  })();
+</script>
+
+<script>
+  (function(){
+    if('serviceWorker' in navigator){
+      window.addEventListener('load', function(){
+        navigator.serviceWorker.register("/gen/sw.js", { scope: "/gen/" }).catch(function(){});
+      });
+    }
+  })();
+</script>
+
+</body>
+</html>

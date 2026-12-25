@@ -486,6 +486,16 @@ export default function ShopClient() {
               <span>{lang === "hy" ? "Ուսուցում" : lang === "ru" ? "Обучение" : "Learn"}</span>
             </a>
 
+            <a href="https://gen.royalarm.uk/" className="shop-nav-link">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="12" cy="5" r="2.5" />
+                <circle cx="6" cy="18" r="2.5" />
+                <circle cx="18" cy="18" r="2.5" />
+                <path d="M12 7.5V12M6 15.5V12h12v3.5" />
+              </svg>
+              <span>{lang === "hy" ? "Տոհմածառ" : lang === "ru" ? "Родословная" : "Family Tree"}</span>
+            </a>
+
             <a href="https://it.royalarm.uk/" className="shop-nav-link" target="_blank" rel="noopener noreferrer">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
