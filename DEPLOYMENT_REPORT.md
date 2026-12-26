@@ -13,7 +13,7 @@
 |---|---|---|
 | `af32ff8` | Initial installable `sysadmin.royalarm.uk` Control App, ecosystem controls, push broadcast | Deployed & verified |
 | `bf2a58a` | Fixed `gen.royalarm.uk` PBKDF2 `v3:10000` for Cloudflare Workers; added 2-step username + TOTP login flow | Deployed & verified (`52c3ba9e`, 100%) |
-| *Control v2 Reconstruction* | Full RoyalArm Control v2 rebuild: 21 `/api/v1/*` routes, 4-role RBAC, revocable sessions, dynamic app registry, 37-section Dark/Light HY/EN/RU UI, 10-tab AppDetailView, `001_control_v2.sql` + `bridge.php` extensions | Committed & pushed on `main` (see Section 5 for live verification) |
+| `62a50a6` | Full RoyalArm Control v2 reconstruction: 21 `/api/v1/*` routes, 4-role RBAC, revocable sessions, dynamic app registry, 37-section Dark/Light HY/EN/RU UI, 10-tab AppDetailView, `001_control_v2.sql` + `bridge.php` extensions | **Deployed & verified** (Build `fae9b27a`, Deployment `c5b426ab`, Version `62bba530`, 100%) |
 
 > **Untouched local files preserved:** `.vercelignore` (pre-existing local deletion) and untracked helper scripts (`AutoSync.cmd`, `Update.cjs`, `Update.cmd`) were intentionally excluded from Git staging and left untouched.
 
@@ -84,6 +84,13 @@ In accordance with the **Zero Fake Data** policy, the following items are intent
 - [x] `npm run build` — 248/248 static pages + all 21 `/api/v1/*` routes compiled
 - [x] `node scripts/check-tunnel.mjs` — 130/130 routing checks passed
 - [x] Playwright E2E + API Security (`verify_control_v2.py`) — 24/24 unauth `401`, RBAC `viewer` `200`/`403`/`403`, CSRF `403`, OpenAPI `3.1.0` `200`, Dark/Light/Palette/AppDetail/Mobile `0` errors & `0` overflow
-- [ ] Git commit & `git push origin main` *(in progress — verified immediately after push)*
-- [ ] Cloudflare Worker build & 100% live deployment verification *(verified immediately after push)*
-- [ ] Live production HTTP checks on `https://sysadmin.royalarm.uk/` and `/api/v1/*` *(verified immediately after push)*
+- [x] Git commit & `git push origin main` — commit **`62a50a6`** (`46 files changed`)
+- [x] Cloudflare Worker build & 100% live deployment verification — Build `fae9b27a-9fc1-4785-8770-43fed5c09ca2` (`success`, `3m 24s`), Deployment `c5b426ab-9ce8-4f36-99ce-f32f8765f57e` (`version_id: 62bba530-2c60-4740-9457-4f08b6806a30`, `100%` production traffic)
+- [x] Live production HTTP checks verified:
+  - `GET https://sysadmin.royalarm.uk/` → **`200`** (`v2=True`, `X-Robots-Tag: noindex, nofollow, noarchive`, `X-Frame-Options: DENY`, `Cache-Control: no-store, private`, `Referrer-Policy: no-referrer`)
+  - `GET https://sysadmin.royalarm.uk/manifest.webmanifest` → **`200`**
+  - `GET https://sysadmin.royalarm.uk/robots.txt` → **`200`**
+  - `GET https://sysadmin.royalarm.uk/api/v1/{dashboard,apps,backups,security,openapi}` → **`401`** (with strict `noindex` / `DENY` / `no-store` headers)
+  - `POST https://sysadmin.royalarm.uk/api/v1/webhooks/github` → **`503`** (fail-closed without `GITHUB_WEBHOOK_SECRET`)
+  - `GET https://www.royalarm.uk/api/ecosystem-status` → **`200`**
+  - `GET https://gen.royalarm.uk/` → **`200`**
