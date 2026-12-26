@@ -25,6 +25,7 @@
 
 ## 4. Zero Trust Protection for Admin Routes
 - Create a **Cloudflare Access** self-hosted application for:
+  - `sysadmin.royalarm.uk`
   - `www.royalarm.uk/admin`
   - `kinoarm.royalarm.uk/admin`
   - `film.royalarm.uk/admin`

@@ -178,6 +178,34 @@ try {
             $stmt->execute();
             respond(200, ['ok' => true, 'requests' => array_map('mapServiceRequest', $stmt->fetchAll())]);
 
+        case 'service_requests.update_status':
+            $id = (string)($p['id'] ?? '');
+            $status = (string)($p['status'] ?? '');
+            if ($id === '' || !in_array($status, ['new', 'in_progress', 'completed', 'archived'], true)) {
+                respond(400, ['ok' => false, 'error' => 'Invalid status']);
+            }
+            $upd = $pdo->prepare('UPDATE service_requests SET status = ? WHERE id = ?');
+            $upd->execute([$status, $id]);
+            $chk = $pdo->prepare('SELECT * FROM service_requests WHERE id = ? LIMIT 1');
+            $chk->execute([$id]);
+            $row = $chk->fetch();
+            if (!$row) {
+                respond(404, ['ok' => false, 'error' => 'Request not found']);
+            }
+            respond(200, ['ok' => true, 'request' => mapServiceRequest($row)]);
+
+        case 'service_requests.delete':
+            $id = (string)($p['id'] ?? '');
+            if ($id === '') {
+                respond(400, ['ok' => false, 'error' => 'Invalid request id']);
+            }
+            $del = $pdo->prepare('DELETE FROM service_requests WHERE id = ?');
+            $del->execute([$id]);
+            if ($del->rowCount() === 0) {
+                respond(404, ['ok' => false, 'error' => 'Request not found']);
+            }
+            respond(200, ['ok' => true, 'id' => $id]);
+
         case 'specialists.create':
             $pdo->prepare(
                 'INSERT INTO specialist_applications
@@ -385,6 +413,106 @@ try {
                  ON DUPLICATE KEY UPDATE people_json = VALUES(people_json), branches_json = VALUES(branches_json), updated_at = VALUES(updated_at)'
             )->execute([$uid, $peopleJson, $branchesJson, $now]);
             respond(200, ['ok' => true, 'updatedAt' => $now]);
+
+        case 'admin.stats':
+            $tables = [
+                'service_requests',
+                'specialist_applications',
+                'push_subscriptions',
+                'haylingo_users',
+                'haylingo_progress',
+                'genealogy_users',
+                'genealogy_trees',
+                'admin_audit_logs',
+            ];
+            $counts = [];
+            foreach ($tables as $t) {
+                try {
+                    $counts[$t] = (int)($pdo->query("SELECT COUNT(*) AS c FROM `{$t}`")->fetch()['c'] ?? 0);
+                } catch (Throwable $e) {
+                    $counts[$t] = null;
+                }
+            }
+            respond(200, ['ok' => true, 'counts' => $counts]);
+
+        case 'admin.list_users':
+            $source = (string)($p['source'] ?? 'all');
+            $limit = max(1, min(500, (int)($p['limit'] ?? 200)));
+            $result = ['haylingo' => [], 'genealogy' => []];
+            if ($source === 'all' || $source === 'haylingo') {
+                $stmt = $pdo->prepare(
+                    'SELECT u.id, u.email, u.created_at, u.last_login_at,
+                            CASE WHEN p.user_id IS NULL THEN 0 ELSE 1 END AS has_data
+                     FROM haylingo_users u
+                     LEFT JOIN haylingo_progress p ON p.user_id = u.id
+                     ORDER BY u.last_login_at DESC
+                     LIMIT ?'
+                );
+                $stmt->bindValue(1, $limit, PDO::PARAM_INT);
+                $stmt->execute();
+                $result['haylingo'] = $stmt->fetchAll();
+            }
+            if ($source === 'all' || $source === 'genealogy') {
+                $stmt = $pdo->prepare(
+                    'SELECT u.id, u.username, u.email, u.full_name, u.role, u.disabled, u.created_at, u.last_login_at,
+                            CASE WHEN t.user_id IS NULL THEN 0 ELSE 1 END AS has_data
+                     FROM genealogy_users u
+                     LEFT JOIN genealogy_trees t ON t.user_id = u.id
+                     ORDER BY u.last_login_at DESC
+                     LIMIT ?'
+                );
+                $stmt->bindValue(1, $limit, PDO::PARAM_INT);
+                $stmt->execute();
+                $result['genealogy'] = $stmt->fetchAll();
+            }
+            respond(200, ['ok' => true, 'users' => $result]);
+
+        case 'admin.set_genealogy_user_disabled':
+            $id = (int)($p['id'] ?? 0);
+            $disabled = !empty($p['disabled']) ? 1 : 0;
+            if ($id <= 0) respond(400, ['ok' => false, 'error' => 'Invalid user id']);
+            $upd = $pdo->prepare('UPDATE genealogy_users SET disabled = ? WHERE id = ?');
+            $upd->execute([$disabled, $id]);
+            if ($upd->rowCount() === 0) {
+                $chk = $pdo->prepare('SELECT id FROM genealogy_users WHERE id = ? LIMIT 1');
+                $chk->execute([$id]);
+                if (!$chk->fetch()) respond(404, ['ok' => false, 'error' => 'User not found']);
+            }
+            respond(200, ['ok' => true, 'id' => (string)$id, 'disabled' => (bool)$disabled]);
+
+        case 'admin.delete_genealogy_user':
+            $id = (int)($p['id'] ?? 0);
+            if ($id <= 0) respond(400, ['ok' => false, 'error' => 'Invalid user id']);
+            $del = $pdo->prepare('DELETE FROM genealogy_users WHERE id = ?');
+            $del->execute([$id]);
+            if ($del->rowCount() === 0) respond(404, ['ok' => false, 'error' => 'User not found']);
+            respond(200, ['ok' => true, 'id' => (string)$id]);
+
+        case 'admin.delete_haylingo_user':
+            $id = (int)($p['id'] ?? 0);
+            if ($id <= 0) respond(400, ['ok' => false, 'error' => 'Invalid user id']);
+            $del = $pdo->prepare('DELETE FROM haylingo_users WHERE id = ?');
+            $del->execute([$id]);
+            if ($del->rowCount() === 0) respond(404, ['ok' => false, 'error' => 'User not found']);
+            respond(200, ['ok' => true, 'id' => (string)$id]);
+
+        case 'admin.audit_add':
+            $createdAt = substr((string)($p['createdAt'] ?? gmdate('c')), 0, 40);
+            $act = substr((string)($p['action'] ?? ''), 0, 80);
+            $target = substr((string)($p['target'] ?? ''), 0, 180);
+            $details = substr((string)($p['details'] ?? ''), 0, 500);
+            $ip = substr((string)($p['ip'] ?? ''), 0, 64);
+            $pdo->prepare(
+                'INSERT INTO admin_audit_logs (created_at, action, target, details, ip) VALUES (?, ?, ?, ?, ?)'
+            )->execute([$createdAt, $act, $target, $details, $ip]);
+            respond(200, ['ok' => true]);
+
+        case 'admin.audit_list':
+            $limit = max(1, min(200, (int)($p['limit'] ?? 100)));
+            $stmt = $pdo->prepare('SELECT id, created_at, action, target, details, ip FROM admin_audit_logs ORDER BY id DESC LIMIT ?');
+            $stmt->bindValue(1, $limit, PDO::PARAM_INT);
+            $stmt->execute();
+            respond(200, ['ok' => true, 'logs' => $stmt->fetchAll()]);
 
         default:
             respond(400, ['ok' => false, 'error' => 'Unknown action']);

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getDatabase, hashPassword, generateSessionToken, isMongoConfigured } from '../../../../../features/armeng/lib/mongodb';
+import { isRegistrationOpen } from '../../../../../lib/ecosystem-controls';
 import { callMainDb, isMainDbConfigured } from '../../../../../lib/main-db';
 
 export const runtime = 'nodejs';
@@ -11,6 +12,13 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { ok: false, errorAm: 'Առցանց բազան կարգավորված չէ սերվերում։' },
         { status: 503 }
+      );
+    }
+
+    if (!(await isRegistrationOpen('haylingo'))) {
+      return NextResponse.json(
+        { ok: false, errorAm: 'Նոր գրանցումները ժամանակավորապես փակ են ադմինիստրատորի կողմից։' },
+        { status: 403 }
       );
     }
 

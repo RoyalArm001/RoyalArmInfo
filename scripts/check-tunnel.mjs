@@ -63,6 +63,12 @@ const cases = [
   ["gen.royalarm.uk", "/manifest.webmanifest", 200],
   ["gen.royalarm.uk", "/sw.js", 200],
   ["gen.royalarm.uk", "/robots.txt", 200],
+  ["sysadmin.royalarm.uk", "/", 200],
+  ["sysadmin.royalarm.uk", "/robots.txt", 200],
+  ["sysadmin.royalarm.uk", "/manifest.webmanifest", 200],
+  ["sysadmin.royalarm.uk", "/sw.js", 200],
+  ["sysadmin.royalarm.uk", "/assets/sysadmin/icon-192.svg", 200],
+  ["sysadmin.royalarm.uk", "/assets/sysadmin/icon-512.svg", 200],
   ["www.royalarm.uk", "/manifest.webmanifest", 200],
   ["shop.royalarm.uk", "/manifest.webmanifest", 200],
   ["it.royalarm.uk", "/sw.js", 200],
@@ -103,7 +109,7 @@ for (const forwarded of [false, true]) {
       assert.ok(!/id="(tree-container|mFocusTree)"/.test(body), label);
     }
     if (path === "/robots.txt") {
-      if (host === "gen.royalarm.uk") assert.ok(body.includes("Disallow: /"), label);
+      if (host === "gen.royalarm.uk" || host === "sysadmin.royalarm.uk") assert.ok(body.includes("Disallow: /"), label);
       else assert.ok(body.includes(`Sitemap: https://${host}/sitemap.xml`), label);
     }
     if (path === "/manifest.webmanifest") {

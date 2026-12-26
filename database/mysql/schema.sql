@@ -390,3 +390,17 @@ CREATE TABLE IF NOT EXISTS genealogy_trees (
   updated_at BIGINT NOT NULL,
   CONSTRAINT fk_gen_tree_user FOREIGN KEY (user_id) REFERENCES genealogy_users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
+-- 5. Centralized Admin Audit Log
+-- ----------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS admin_audit_logs (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  created_at VARCHAR(40) NOT NULL,
+  action VARCHAR(80) NOT NULL,
+  target VARCHAR(180) NOT NULL DEFAULT '',
+  details VARCHAR(500) NOT NULL DEFAULT '',
+  ip VARCHAR(64) NOT NULL DEFAULT '',
+  INDEX idx_aal_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

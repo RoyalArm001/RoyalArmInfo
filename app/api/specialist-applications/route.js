@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
+import { logAdminAudit } from "../../../lib/admin-audit";
 import { isAdmin } from "../../../lib/admin-auth";
 import { callMainDb, isMainDbConfigured } from "../../../lib/main-db";
 import { getRedis } from "../../../lib/redis";
@@ -195,6 +196,13 @@ export async function PATCH(request) {
     if (!updated) {
       return NextResponse.json({ error: "Application not found" }, { status: 404 });
     }
+
+    await logAdminAudit(
+      request,
+      status === "approved" ? "specialist.approve" : "specialist.reject",
+      `specialist_applications:${id}`,
+      `name=${updated.name || ""}`,
+    );
 
     if (status === "approved") {
       const { notifyAppUsers } = await import("../../../lib/push");

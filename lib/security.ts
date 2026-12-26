@@ -111,7 +111,7 @@ export function verifyTotp(secretBase32: string, rawCode: string, window = 1): b
   return false;
 }
 
-export function buildCspHeader(hostname: string): string {
+export function buildCspHeader(hostname: string, opts: { strictAdmin?: boolean } = {}): string {
   const h = (hostname || "").toLowerCase();
   const isKino = h.startsWith("kinoarm.") || h.startsWith("film.");
   const scriptExtra = isKino
@@ -120,6 +120,7 @@ export function buildCspHeader(hostname: string): string {
   const frameSrc = isKino
     ? "'self' https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://archive.org https://www.dailymotion.com https://geo.dailymotion.com https://rutube.ru https://vk.com https://vkvideo.ru https://ok.ru https://googleads.g.doubleclick.net https://tpc.googlesyndication.com"
     : "'self' https://www.openstreetmap.org";
+  const frameAncestors = opts.strictAdmin ? "'none'" : "'self'";
   return [
     "default-src 'self'",
     `script-src 'self' 'unsafe-inline' 'unsafe-eval'${scriptExtra}`,
@@ -132,28 +133,36 @@ export function buildCspHeader(hostname: string): string {
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self' https:",
-    "frame-ancestors 'self'",
+    `frame-ancestors ${frameAncestors}`,
   ].join("; ");
 }
 
 export function applySecurityHeaders(
   headers: Headers,
-  opts: { isHttps?: boolean; hostname?: string } = {},
+  opts: { isHttps?: boolean; hostname?: string; strictAdmin?: boolean } = {},
 ): void {
   if (!headers.has("X-Content-Type-Options")) {
     headers.set("X-Content-Type-Options", "nosniff");
   }
-  if (!headers.has("Referrer-Policy")) {
-    headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  }
-  if (!headers.has("X-Frame-Options")) {
-    headers.set("X-Frame-Options", "SAMEORIGIN");
+  if (opts.strictAdmin) {
+    headers.set("Referrer-Policy", "no-referrer");
+    headers.set("X-Frame-Options", "DENY");
+    headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+    headers.set("Cache-Control", "no-store, private");
+    headers.set("Content-Security-Policy", buildCspHeader(opts.hostname || "", { strictAdmin: true }));
+  } else {
+    if (!headers.has("Referrer-Policy")) {
+      headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+    }
+    if (!headers.has("X-Frame-Options")) {
+      headers.set("X-Frame-Options", "SAMEORIGIN");
+    }
+    if (!headers.has("Content-Security-Policy")) {
+      headers.set("Content-Security-Policy", buildCspHeader(opts.hostname || ""));
+    }
   }
   if (!headers.has("Permissions-Policy")) {
     headers.set("Permissions-Policy", "camera=(), geolocation=(self), microphone=(self), payment=()");
-  }
-  if (!headers.has("Content-Security-Policy")) {
-    headers.set("Content-Security-Policy", buildCspHeader(opts.hostname || ""));
   }
   if (opts.isHttps && !headers.has("Strict-Transport-Security")) {
     headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");

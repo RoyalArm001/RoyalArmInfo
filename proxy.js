@@ -70,6 +70,7 @@ const kinoHostname = "kinoarm.royalarm.uk";
 const filmHostname = "film.royalarm.uk";
 const armengHostname = "armeng.royalarm.uk";
 const genHostname = "gen.royalarm.uk";
+const sysadminHostname = "sysadmin.royalarm.uk";
 const portfolioHostnames = new Set([
   "royalarm.uk",
   "www.royalarm.uk",
@@ -96,7 +97,7 @@ function isHttpsRequest(request) {
   return request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() === "https" || request.url.startsWith("https://");
 }
 
-function rewritePublicPage(request, destination) {
+function rewritePublicPage(request, destination, { strictAdmin = false } = {}) {
   // Behind a TLS-terminating tunnel/proxy (x-forwarded-proto: https), Next.js 16
   // copies https: onto request.nextUrl; rewrite against the local HTTP origin so
   // internal proxying does not attempt TLS on port 3000 (EPROTO).
@@ -108,9 +109,9 @@ function rewritePublicPage(request, destination) {
   forwarded.set("x-site-host", hostname);
   forwarded.set("x-site-path", request.nextUrl.pathname);
   const response = NextResponse.rewrite(destination, {request: {headers: forwarded}});
-  applySecurityHeaders(response.headers, { isHttps: isHttpsRequest(request), hostname });
+  applySecurityHeaders(response.headers, { isHttps: isHttpsRequest(request), hostname, strictAdmin });
   // Search terms, translator input and filtered catalogues are not landing pages.
-  if (["q", "text", "search"].some(key => request.nextUrl.searchParams.has(key))) {
+  if (!strictAdmin && ["q", "text", "search"].some(key => request.nextUrl.searchParams.has(key))) {
     response.headers.set("X-Robots-Tag", "noindex, follow");
   }
   return response;
@@ -139,7 +140,11 @@ export function proxy(request) {
     hostname !== genHostname &&
     !hostname.startsWith("gen.")
   ) {
-    return NextResponse.next();
+    const res = NextResponse.next();
+    if (hostname === sysadminHostname || hostname.startsWith("sysadmin.")) {
+      res.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+    }
+    return res;
   }
 
   // 1. Redirect /it, /shop, and /ai from main portfolio hostnames to their respective subdomains
@@ -349,8 +354,39 @@ export function proxy(request) {
     return res;
   }
 
+  // 8. Handle sysadmin.royalarm.uk (Centralized Ecosystem Admin Control Center)
+  if (hostname === sysadminHostname || hostname.startsWith("sysadmin.")) {
+    if (pathname === "/robots.txt") {
+      return new Response("User-agent: *\nDisallow: /\n", {
+        headers: {
+          "content-type": "text/plain; charset=utf-8",
+          "cache-control": "public, max-age=3600",
+          "x-robots-tag": "noindex, nofollow, noarchive",
+        },
+      });
+    }
+
+    if (
+      pathname === "/manifest.webmanifest" ||
+      pathname === "/sw.js" ||
+      pathname.startsWith("/assets/sysadmin/")
+    ) {
+      const pass = NextResponse.next();
+      pass.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+      return pass;
+    }
+
+    const destination = request.nextUrl.clone();
+    if (!pathname.startsWith("/admin") && !pathname.startsWith("/api") && !pathname.startsWith("/_next")) {
+      destination.pathname = "/admin";
+    }
+
+    return rewritePublicPage(request, destination, { strictAdmin: true });
+  }
+
   const finalRes = NextResponse.next();
-  applySecurityHeaders(finalRes.headers, { isHttps: isHttpsRequest(request), hostname });
+  const isAdminPath = pathname === "/admin" || pathname.startsWith("/admin/") || pathname.startsWith("/api/admin/");
+  applySecurityHeaders(finalRes.headers, { isHttps: isHttpsRequest(request), hostname, strictAdmin: isAdminPath });
   return finalRes;
 }
 

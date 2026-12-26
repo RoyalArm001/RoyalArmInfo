@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { logAdminAudit } from "../../../../lib/admin-audit";
 import {
   ADMIN_COOKIE,
   adminToken,
@@ -67,6 +68,7 @@ export async function POST(request) {
       path: "/",
       maxAge: 60 * 60 * 12,
     });
+    await logAdminAudit(request, "admin.login", "admin", isAdmin2faEnabled() ? "2fa=on" : "2fa=off");
     return response;
   } catch {
     return NextResponse.json({ error: "Մուտքը հնարավոր չեղավ կատարել։" }, { status: 400 });

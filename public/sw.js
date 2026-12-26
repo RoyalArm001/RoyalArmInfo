@@ -1,4 +1,4 @@
-const CACHE = "royalarm-pwa-v3";
+const CACHE = "royalarm-pwa-v4";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -19,6 +19,16 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+
+  // Never cache admin control center pages or any API responses.
+  if (
+    url.hostname.startsWith("sysadmin.") ||
+    url.pathname === "/admin" ||
+    url.pathname.startsWith("/admin/") ||
+    url.pathname.startsWith("/api/")
+  ) {
+    return;
+  }
 
   // Network-first for HTML pages with cached offline shell fallback.
   if (req.mode === "navigate") {

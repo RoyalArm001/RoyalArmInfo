@@ -115,6 +115,27 @@ function profileForHost(host: string): SiteProfile {
       ],
     };
   }
+  if (host.startsWith("sysadmin.")) {
+    return {
+      name: "RoyalArm Control Center",
+      short_name: "Control",
+      description: "Centralized control app for all RoyalArm websites, apps, users, and services.",
+      theme_color: "#ff004f",
+      background_color: "#080b10",
+      lang: "hy",
+      categories: ["utilities", "productivity", "business"],
+      icons: [
+        { src: "/assets/sysadmin/icon-192.svg", sizes: "192x192", type: "image/svg+xml", purpose: "any" },
+        { src: "/assets/sysadmin/icon-512.svg", sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" },
+      ],
+      shortcuts: [
+        { name: "App-եր և Վերահսկում", short_name: "App-եր", url: "/?tab=apps" },
+        { name: "Օգտատերեր", short_name: "Users", url: "/?tab=users" },
+        { name: "Live Մոնիթոր", short_name: "Monitor", url: "/?tab=monitor" },
+        { name: "Հայտեր", short_name: "Requests", url: "/?tab=requests" },
+      ],
+    };
+  }
   if (host.startsWith("it.")) {
     return {
       name: "IT Support",

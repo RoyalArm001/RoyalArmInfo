@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isRegistrationOpen } from "../../../../../lib/ecosystem-controls";
 import {
   attachGenSessionCookie,
   checkGenRateLimit,
@@ -18,6 +19,13 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { ok: false, error: "Հիմնական բազան դեռ կարգավորված չէ սերվերում (MAIN_DB_API_URL / MAIN_DB_API_TOKEN)։" },
       { status: 503 },
+    );
+  }
+
+  if (!(await isRegistrationOpen("genealogy"))) {
+    return NextResponse.json(
+      { ok: false, error: "Նոր գրանցումները ժամանակավորապես փակ են ադմինիստրատորի կողմից։" },
+      { status: 403 },
     );
   }
 

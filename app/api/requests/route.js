@@ -1,8 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
+import { logAdminAudit } from "../../../lib/admin-audit";
 import { isAdmin } from "../../../lib/admin-auth";
 import { callMainDb, isMainDbConfigured } from "../../../lib/main-db";
 import { getRedis } from "../../../lib/redis";
+
+const ALLOWED_STATUSES = new Set(["new", "in_progress", "completed", "archived"]);
 
 const required = ["name", "phone", "location", "requestType", "service", "details"];
 
@@ -99,5 +102,73 @@ export async function GET(request) {
     });
   } catch {
     return NextResponse.json({ error: "Database unavailable" }, { status: 503 });
+  }
+}
+
+export async function PATCH(request) {
+  try {
+    if (!isAdmin(request)) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const body = await request.json().catch(() => ({}));
+    const id = clean(body.id, 100);
+    const status = clean(body.status, 32);
+    if (!id || !ALLOWED_STATUSES.has(status)) {
+      return NextResponse.json({ error: "Անվավեր կարգավիճակ։" }, { status: 400 });
+    }
+    if (isMainDbConfigured()) {
+      const res = await callMainDb("service_requests.update_status", { id, status });
+      await logAdminAudit(request, "request.status", `service_requests:${id}`, `status=${status}`);
+      return NextResponse.json({ ok: true, request: res.request });
+    }
+    const redis = getRedis();
+    const items = await redis.lrange("royalarm:service-requests", 0, 9999);
+    const idx = items.findIndex((raw) => {
+      try {
+        const obj = typeof raw === "string" ? JSON.parse(raw) : raw;
+        return obj?.id === id;
+      } catch {
+        return false;
+      }
+    });
+    if (idx === -1) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    const parsed = typeof items[idx] === "string" ? JSON.parse(items[idx]) : items[idx];
+    const updated = { ...parsed, status };
+    await redis.lset("royalarm:service-requests", idx, JSON.stringify(updated));
+    await logAdminAudit(request, "request.status", `service_requests:${id}`, `status=${status}`);
+    return NextResponse.json({ ok: true, request: updated });
+  } catch {
+    return NextResponse.json({ error: "Չհաջողվեց թարմացնել հայտը։" }, { status: 502 });
+  }
+}
+
+export async function DELETE(request) {
+  try {
+    if (!isAdmin(request)) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const id = clean(new URL(request.url).searchParams.get("id"), 100);
+    if (!id) return NextResponse.json({ error: "Invalid id" }, { status: 400 });
+    if (isMainDbConfigured()) {
+      await callMainDb("service_requests.delete", { id });
+      await logAdminAudit(request, "request.delete", `service_requests:${id}`, "deleted");
+      return NextResponse.json({ ok: true, id });
+    }
+    const redis = getRedis();
+    const items = await redis.lrange("royalarm:service-requests", 0, 9999);
+    const target = items.find((raw) => {
+      try {
+        const obj = typeof raw === "string" ? JSON.parse(raw) : raw;
+        return obj?.id === id;
+      } catch {
+        return false;
+      }
+    });
+    if (!target) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    await redis.lrem("royalarm:service-requests", 0, typeof target === "string" ? target : JSON.stringify(target));
+    await logAdminAudit(request, "request.delete", `service_requests:${id}`, "deleted");
+    return NextResponse.json({ ok: true, id });
+  } catch {
+    return NextResponse.json({ error: "Չհաջողվեց ջնջել հայտը։" }, { status: 502 });
   }
 }
