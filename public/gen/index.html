@@ -58,6 +58,8 @@
     #account-loading{position:fixed;inset:0;z-index:999999;display:grid;place-content:center;text-align:center;gap:16px;padding:24px;background:#0a2326;color:#e2fff0;font:16px/1.55 sans-serif}
     #account-loading a{color:#87e8c2}
   </style>
+  <link rel="stylesheet" href="/gen/assets/css/mcp.css?v=1">
+  <script defer src="/gen/assets/js/mcp.js?v=1"></script>
 </head>
 <body>
 <div id="account-loading" role="status">Բացվում է ձեր տոհմածառը… <a href="/login">Մուտք</a></div>
@@ -100,6 +102,11 @@
     <button id="btn-logout" title="Դուրս գալ">Դուրս գալ</button>
   </div>
 
+  <button type="button" class="gm-launch" id="gm-open" aria-haspopup="dialog">
+    <span aria-hidden="true">🤖</span>
+    <span><strong>Claude AI / MCP</strong><small>Հասանելիություն, դերեր, աշխատակիցների իրավունքներ, ախտորոշում և MCP ստուդիա</small></span>
+    <span aria-hidden="true">→</span>
+  </button>
   <!-- INFO PANEL (guest/admin) -->
   <div id="panel" class="hidden">
     <div class="panel-head">
@@ -186,7 +193,7 @@
 <script src="/gen/assets/js/store.js?v=account3"></script>
 
 <script src="/gen/assets/js/modules/users.js?v=account3"></script>
-<script src="/gen/assets/js/modules/users-ui.js?v=account3"></script>
+<script src="/gen/assets/js/modules/users-ui.js?v=account4"></script>
 
 
 <script src="/gen/assets/js/modules/title.banner.js?v=account3"></script>

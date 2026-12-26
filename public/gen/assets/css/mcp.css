@@ -1,0 +1,68 @@
+.gm-launch, #gm-dialog {
+  box-sizing: border-box;
+  background: #21253a;
+  border: 1px solid #7654c4;
+  border-radius: 15px;
+  color: #edf0fa;
+  font: 14px/1.55 "Noto Sans Armenian", "Segoe UI", sans-serif;
+  box-shadow: 0 6px 20px #0c0c2355;
+  text-align: left;
+}
+button.gm-launch {
+  display: flex;
+  width: min(374px, 100%);
+  align-items: center;
+  gap: 16px;
+  padding: 20px 22px;
+  cursor: pointer;
+  margin: 10px auto;
+  white-space: normal;
+}
+body > #gm-open { position: fixed; bottom: 66px; right: 18px; width: min(374px, 100vw - 36px); z-index: 81; }
+.gm-launch > span:first-child { font-size: 23px; }
+.gm-launch > span:last-child { font-size: 19px; margin-left: auto; }
+.gm-launch strong { font-weight: 800; font-size: 15px; }
+.gm-launch small, #gm-dialog small { display: block; font-size: 12.5px; line-height: 1.6; color: #adb7d1; margin-top: 6px; }
+.gm-launch:hover { background: #292d46; border-color: #b592ff; }
+.m-drawer .gm-launch { gap: 10px; padding: 14px; flex-shrink: 0; }
+#gm-dialog { position: fixed; margin: auto; padding: 0; width: min(590px, 94vw); max-height: 90dvh; overflow: auto; overscroll-behavior: contain; }
+#gm-dialog::backdrop { background: #080a19ad; backdrop-filter: blur(4px); }
+#gm-dialog [hidden] { display: none !important; }
+#gm-dialog * { box-sizing: border-box; }
+#gm-dialog .gm-head, #gm-dialog .gm-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#gm-dialog .gm-head { position: sticky; top: 0; z-index: 2; background: #21253a; padding: 14px 20px; border-bottom: 1px solid #424765; }
+#gm-dialog h2 { font: 750 18px/1.4 "Segoe UI", sans-serif; margin: 0; }
+#gm-dialog h3 { font-size: 16px; color: #e7dbff; margin: 24px 0 10px; }
+#gm-dialog .gm-body { padding: 17px 20px 24px; }
+#gm-dialog p, #gm-notice, #gm-grants { margin: 0 0 14px; color: #cad2e6; font-size: 13px; }
+#gm-dialog .gm-line { background: #181b30; padding: 12px; border-radius: 12px; margin: 8px 0; overflow-wrap: anywhere; }
+#gm-dialog button, #gm-dialog input, #gm-dialog select {
+  font: inherit; color: inherit; background: #181b30; min-width: 0; width: 100%; min-height: 42px;
+  border: 1px solid #505979; border-radius: 9px; padding: 9px 10px;
+}
+#gm-dialog button { cursor: pointer; background: #353a57; width: auto; font-size: 13px; flex-shrink: 0; }
+#gm-dialog .gm-primary, #gm-dialog [aria-checked="true"] { background: #6945b7; color: white; border-color: #a884f9; }
+#gm-dialog button:hover { border-color: #cabaff; }
+#gm-dialog button:disabled { opacity: .55; cursor: wait; }
+#gm-dialog :focus-visible, .gm-launch:focus-visible { outline: 2px solid #cebaff; outline-offset: 2px; }
+#gm-dialog #gm-close { padding: 0 12px; min-height: 36px; font-size: 22px; }
+#gm-dialog .gm-choices { display: grid; grid-template-columns: minmax(0,1.7fr) minmax(0,1fr); gap: 10px; }
+#gm-dialog label { color: #eeeefa; display: grid; gap: 5px; min-width: 0; margin: 0 0 12px; font-size: 13px; }
+#gm-dialog pre, #gm-dialog output { display: block; white-space: pre-wrap; overflow-wrap: anywhere; color: #b6f3da; margin: 12px 0; }
+#gm-dialog pre { background: #15182a; padding: 12px; font-size: 12px; border-radius: 10px; }
+#gm-dialog a { display: inline-block; margin-block: 15px; color: #cfbcff; }
+#gm-test { display: flex; gap: 8px; }
+#gm-secret { padding: 12px; border-radius: 12px; border: 1px solid #aa84ec; }
+@media (max-width: 420px) {
+  #gm-dialog .gm-body { padding: 14px; }
+  #gm-dialog .gm-choices { grid-template-columns: 1fr; }
+  #gm-dialog .gm-line, #gm-test { flex-wrap: wrap; }
+}
+
+#gm-dialog input, #gm-dialog select { color: #f4f4ff; color-scheme: dark; }
+#gm-dialog input::placeholder { color: #a6aec6; }
+#gm-dialog #gm-toggle[aria-checked=true] { background: #335e56; border-color: #70cebb; }
+#gm-find { display: flex; gap: 8px; margin-bottom: 12px; }
+#gm-results { display: flex; gap: 8px; flex-wrap: wrap; overflow-wrap: anywhere; }
+#gm-results button { max-width: 100%; }
+#gm-relations { overflow-wrap: anywhere; }

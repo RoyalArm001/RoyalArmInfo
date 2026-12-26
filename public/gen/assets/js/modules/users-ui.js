@@ -129,5 +129,5 @@
     if (document.hidden && dirty) pushNow();
   });
   window.addEventListener("online", () => { if (dirty) pushNow(); });
-  window.FTGenSync = { ready: loadAccount(), scheduleSave, pushNow };
+  window.FTGenSync = { ready: loadAccount(), getUserId: () => userId, scheduleSave, pushNow };
 })();
