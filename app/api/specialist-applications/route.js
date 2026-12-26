@@ -4,6 +4,7 @@ import { logAdminAudit } from "../../../lib/admin-audit";
 import { isAdmin } from "../../../lib/admin-auth";
 import { callMainDb, isMainDbConfigured } from "../../../lib/main-db";
 import { getRedis } from "../../../lib/redis";
+import { getClientIp, verifySameOriginMutation } from "../../../lib/security";
 
 const required = [
   "name",
@@ -66,7 +67,7 @@ export async function POST(request) {
       return NextResponse.json({ error: "Լրացրեք պարտադիր դաշտերը։" }, { status: 400 });
     }
 
-    const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    const ip = getClientIp(request);
     const rateKey = `specialist-application-rate:${ip}`;
     const useMainDb = isMainDbConfigured();
     if (useMainDb) {
@@ -150,6 +151,9 @@ export async function GET(request) {
 
 export async function PATCH(request) {
   try {
+    if (!verifySameOriginMutation(request)) {
+      return NextResponse.json({ error: "Forbidden origin" }, { status: 403 });
+    }
     if (!isAdmin(request)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }

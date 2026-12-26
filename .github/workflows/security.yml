@@ -1,0 +1,89 @@
+name: RoyalArm Security & Quality Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 4 * * 1"
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  security-gate:
+    name: Audit, Secret Scan, Typecheck, Tests & Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Dependency vulnerability audit (High & Critical block deploy)
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Static secret & unsafe-pattern scan
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const bad = [
+              /sk-ant-[A-Za-z0-9_-]{16,}/,
+              /ghp_[A-Za-z0-9]{20,}/,
+              /github_pat_[A-Za-z0-9_]{20,}/,
+              /AIzaSy[0-9A-Za-z_-]{30,}/,
+              /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/,
+            ];
+            const dirs = ["app", "lib", "features", "database", "scripts"];
+            let hits = 0;
+            function walk(p) {
+              if (!fs.existsSync(p)) return;
+              const st = fs.statSync(p);
+              if (st.isDirectory()) {
+                for (const f of fs.readdirSync(p)) walk(path.join(p, f));
+              } else if (/\.(ts|tsx|js|jsx|mjs|php|sql|json)$/.test(p)) {
+                const txt = fs.readFileSync(p, "utf8");
+                for (const rx of bad) {
+                  if (rx.test(txt)) {
+                    console.error("SECRET PATTERN DETECTED IN:", p);
+                    hits++;
+                  }
+                }
+              }
+            }
+            for (const d of dirs) walk(d);
+            if (hits > 0) process.exit(1);
+            console.log("Static secret scan passed (0 matches).");
+          '
+
+      - name: TypeScript typecheck
+        run: npx tsc --noEmit
+
+      - name: Run unit & security test suite
+        run: npm test
+
+      - name: Production Next.js build verification
+        run: npm run build
+
+  codeql:
+    name: CodeQL Static Analysis (JavaScript/TypeScript)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v3

@@ -1,4 +1,6 @@
 import "server-only";
+import { DEFAULT_CLAUDE_MODEL } from "../claude/config";
+import { runClaudeMessage } from "../claude/gateway";
 import { isSafeOllamaBaseUrl } from "../security";
 
 export type AiProviderId = "claude" | "openai" | "gemini" | "ollama";
@@ -23,7 +25,7 @@ export function getAiProvidersStatus(): AiProviderStatus[] {
       id: "claude",
       configured: Boolean(process.env.ANTHROPIC_API_KEY?.trim()),
       envKey: "ANTHROPIC_API_KEY",
-      model: process.env.ANTHROPIC_MODEL?.trim() || "claude-3-5-sonnet-latest",
+      model: process.env.ANTHROPIC_MODEL?.trim() || DEFAULT_CLAUDE_MODEL,
     },
     {
       id: "openai",
@@ -114,24 +116,18 @@ export async function generateGroundedAnswer(args: {
   try {
     let answer = "";
     if (active.id === "claude") {
-      const res = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-api-key": process.env.ANTHROPIC_API_KEY!.trim(),
-          "anthropic-version": "2023-06-01",
-        },
-        body: JSON.stringify({
-          model: active.model,
-          max_tokens: 512,
-          system: sys,
-          messages: [{ role: "user", content: usr }],
-        }),
-        signal: AbortSignal.timeout(15_000),
+      const gw = await runClaudeMessage({
+        appId: "search",
+        actor: "search-user",
+        endpoint: "search.grounded_answer",
+        model: active.model,
+        maxTokens: 512,
+        temperature: 0.2,
+        system: sys,
+        messages: [{ role: "user", content: usr }],
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const d = (await res.json()) as { content?: { text?: string }[] };
-      answer = d.content?.map((c) => c.text || "").join("").trim() || "";
+      if (!gw.ok) throw new Error(gw.errorCode || "CLAUDE_FAILED");
+      answer = gw.text;
     } else if (active.id === "openai") {
       const res = await fetch("https://api.openai.com/v1/chat/completions", {
         method: "POST",

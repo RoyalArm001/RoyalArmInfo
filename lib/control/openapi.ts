@@ -91,6 +91,16 @@ export function buildControlOpenApiSpec() {
         put: { summary: "Update global ecosystem controls and announcement" },
       },
       "/api/v1/stream": { get: { summary: "Server-Sent Events (SSE) live runtime telemetry stream" } },
+      "/api/v1/ai": {
+        get: { summary: "Claude AI connection status, models, usage, costs, tasks, approvals & security logs" },
+        put: { summary: "Update Claude gateway budgets, models, tool permissions & emergency kill-switch" },
+        post: { summary: "Create/run Claude tool task, approve/cancel restricted action task, or probe API" },
+      },
+      "/api/v1/haylingo": {
+        get: { summary: "HayLingo users, CEFR A1-C2 vocabulary & lessons counts, and curriculum management" },
+        post: { summary: "Upsert vocabulary batch, upsert lesson, or suspend/unsuspend HayLingo learner" },
+        delete: { summary: "Delete a MySQL vocabulary entry by vocabId" },
+      },
       "/api/v1/openapi": { get: { summary: "OpenAPI 3.1 JSON specification" } },
       "/api/v1/webhooks/github": { post: { summary: "HMAC-SHA256 verified GitHub push/deployment webhook" } },
     },

@@ -1,7 +1,11 @@
 import { NextRequest } from "next/server";
+import { checkMemoryRateLimit, getClientIp } from "../../../lib/security";
 import { SUPPORTED_LANGS, translateText } from "../../../lib/translate";
 
 export async function POST(req: NextRequest) {
+  if (!checkMemoryRateLimit(`translate:${getClientIp(req)}`, 60, 60).allowed) {
+    return Response.json({ error: "Too many translation requests" }, { status: 429 });
+  }
   try {
     const body = await req.json();
     const text = typeof body?.text === "string" ? body.text : "";

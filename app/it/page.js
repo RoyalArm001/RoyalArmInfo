@@ -111,7 +111,7 @@ export default function AppLandingPage() {
       <PageTranslation />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}
       />
 
       <section id="app-top" className={styles.hero} aria-labelledby="app-title">

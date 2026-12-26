@@ -39,8 +39,10 @@ import {
 import styles from "../../app/admin/admin.module.css";
 import { AppDetailView } from "./components/AppDetailView";
 import { BarSeriesChart, LatencyLineChart } from "./components/Charts";
+import { ClaudeAiPanel } from "./components/ClaudeAiPanel";
 import { CommandPalette, type PaletteAction } from "./components/CommandPalette";
 import { DataTable, type ColumnDef } from "./components/DataTable";
+import { HayLingoAdminPanel } from "./components/HayLingoAdminPanel";
 import { ALL_NAV_ITEMS, SIDEBAR_GROUPS, UI_TEXT, type ControlLang } from "./i18n";
 
 function fmtDate(val: unknown): string {
@@ -1243,7 +1245,25 @@ export default function ControlApp() {
                   <div className={styles.panel}>
                     <div className={styles.panelHead}>
                       <h3><Database size={14} /> MySQL / MariaDB</h3>
-                      <button type="button" className={styles.btnPrimary} onClick={runDbMigration}>Run Control v2 Migration</button>
+                      <div className={styles.rowGap}>
+                        <button type="button" className={styles.btnPrimary} onClick={runDbMigration}>Migration 001 (Control)</button>
+                        <button
+                          type="button"
+                          className={styles.btnGhost}
+                          onClick={async () => {
+                            const res = await fetch("/api/v1/databases", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ action: "migrate_v3" }),
+                            });
+                            const d = await res.json().catch(() => ({}));
+                            notify(res.ok ? `Migrated ${d.migrated} HayLingo + Claude tables` : d.error || "Migration 002 failed", !res.ok);
+                            if (res.ok) loadSectionData("databases");
+                          }}
+                        >
+                          Migration 002 (HayLingo + AI)
+                        </button>
+                      </div>
                     </div>
                     <dl className={styles.kvGrid}>
                       <div><dt>Status</dt><dd><span className={`${styles.pill} ${databasesResp?.mysql?.connected ? styles.pillOk : styles.pillErr}`}>{databasesResp?.mysql?.connected ? "Connected" : t.notConnected}</span></dd></div>
@@ -1592,8 +1612,14 @@ export default function ControlApp() {
               </div>
             )}
 
-            {/* ---------- CONTENT SECTIONS ---------- */}
-            {section.startsWith("content-") && (
+            {/* ---------- CLAUDE AI MANAGEMENT ---------- */}
+            {section === "content-ai" && <ClaudeAiPanel onNotify={notify} />}
+
+            {/* ---------- HAYLINGO MANAGEMENT ---------- */}
+            {section === "content-haylingo" && <HayLingoAdminPanel onNotify={notify} />}
+
+            {/* ---------- OTHER CONTENT SECTIONS ---------- */}
+            {section.startsWith("content-") && section !== "content-ai" && section !== "content-haylingo" && (
               <div className={styles.grid2}>
                 <div className={styles.panel}>
                   <div className={styles.panelHead}>

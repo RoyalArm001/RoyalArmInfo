@@ -209,7 +209,8 @@ export function setStoredCloudSession(session: CloudSession | null): void {
 export async function cloudRegister(
   email: string,
   password: string,
-  localProgress?: UserProgressData
+  localProgress?: UserProgressData,
+  extra?: { displayName?: string; targetLevel?: string }
 ): Promise<{
   ok: boolean;
   session?: CloudSession;
@@ -221,7 +222,13 @@ export async function cloudRegister(
     const res = await fetch('/api/armeng/auth/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password, progressData: localProgress }),
+      body: JSON.stringify({
+        email,
+        password,
+        progressData: localProgress,
+        displayName: extra?.displayName,
+        targetLevel: extra?.targetLevel,
+      }),
     });
 
     const data = await res.json();
@@ -305,8 +312,16 @@ export async function cloudLogin(
   }
 }
 
-export function cloudLogout(): void {
+export async function cloudLogout(allDevices = false): Promise<void> {
+  const cur = getStoredCloudSession();
   setStoredCloudSession(null);
+  try {
+    await fetch('/api/armeng/auth/logout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: cur?.token, allDevices }),
+    });
+  } catch {}
 }
 
 export async function cloudSyncPush(

@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { checkMemoryRateLimit, getClientIp } from "../../../lib/security";
 import { cached, endpoint, getJSON } from "../search/sources";
 
 // Maps WMO weather codes to the visual scenes used by the search page.
@@ -59,6 +60,9 @@ function rounded(n?: number) {
 
 // Keep permission-granted coordinates out of URLs and access logs.
 export async function POST(req: NextRequest) {
+  if (!checkMemoryRateLimit(`weather:${getClientIp(req)}`, 60, 60).allowed) {
+    return Response.json({ error: "Too many weather requests" }, { status: 429 });
+  }
   const body = await req.json().catch(() => null);
   if (!Number.isFinite(body?.lat) || !Number.isFinite(body?.lon)) {
     return Response.json({ error: "Invalid coordinates" }, { status: 400 });
@@ -67,6 +71,9 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
+  if (!checkMemoryRateLimit(`weather:${getClientIp(req)}`, 60, 60).allowed) {
+    return Response.json({ error: "Too many weather requests" }, { status: 429 });
+  }
   return forecast(req, req.nextUrl.searchParams);
 }
 

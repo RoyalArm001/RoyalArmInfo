@@ -3,6 +3,7 @@ import { logAdminAudit } from "../../../../lib/admin-audit";
 import { isAdmin } from "../../../../lib/admin-auth";
 import { getEcosystemControls, saveEcosystemControls } from "../../../../lib/ecosystem-controls";
 import { isMainDbConfigured } from "../../../../lib/main-db";
+import { verifySameOriginMutation } from "../../../../lib/security";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,6 +20,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
+  if (!verifySameOriginMutation(request)) {
+    return NextResponse.json({ error: "Forbidden origin" }, { status: 403 });
+  }
   if (!isAdmin(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }

@@ -113,5 +113,16 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  if (action === "migrate_v3") {
+    if (!isMainDbConfigured()) return apiErr("Main database bridge not configured", 503);
+    try {
+      const res = await callMainDb("db.migrate_v3");
+      await logAdminAudit(request, "db.migrate_v3", "mysql", `actor=${auth.principal.actor} tables=${res.migrated ?? 9}`);
+      return apiOk({ migrated: res.migrated ?? 9 });
+    } catch {
+      return apiErr("Migration 002 failed. Ensure updated database/mysql/bridge.php is uploaded to db.royalarm.uk.", 502);
+    }
+  }
+
   return apiErr("Unsupported database action", 400);
 }

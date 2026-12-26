@@ -12,18 +12,34 @@ function sessionSecret(): string {
   return process.env.KINO_SESSION_SECRET || process.env.ROYALARM_IT_SESSION_SECRET || temporarySecret;
 }
 
+const PBKDF2_ITERS = 10_000;
+const MAX_PASSWORD_BYTES = 128;
+
 export function hashPassword(password: string): { salt: string; hash: string } {
+  const bounded = String(password || "").slice(0, MAX_PASSWORD_BYTES);
   const salt = randomBytes(16).toString("hex");
-  const hash = "v2:" + pbkdf2Sync(password, salt, 210000, 64, "sha512").toString("hex");
+  const hash = `v3:${PBKDF2_ITERS}:${pbkdf2Sync(bounded, salt, PBKDF2_ITERS, 64, "sha512").toString("hex")}`;
   return { salt, hash };
 }
 
 export function verifyPassword(password: string, salt: string, hash: string): boolean {
-  const upgraded = hash.startsWith("v2:");
-  const candidate = pbkdf2Sync(password, salt, upgraded ? 210000 : 12000, 64, "sha512").toString("hex");
-  const a = Buffer.from(candidate, "hex");
-  const b = Buffer.from(upgraded ? hash.slice(3) : hash, "hex");
-  return a.length === b.length && timingSafeEqual(a, b);
+  if (!password || !salt || !hash || password.length > MAX_PASSWORD_BYTES) return false;
+  let iters = 12_000;
+  let hex = hash;
+  if (hash.startsWith("v3:")) {
+    const parts = hash.split(":");
+    const parsed = Number(parts[1]);
+    if (parts.length !== 3 || !Number.isInteger(parsed) || parsed < 1_000 || parsed > 100_000) return false;
+    iters = parsed;
+    hex = parts[2];
+  } else if (hash.startsWith("v2:")) {
+    iters = 210_000;
+    hex = hash.slice(3);
+  }
+  if (!/^[a-f0-9]+$/i.test(hex) || hex.length % 2 !== 0) return false;
+  const candidate = pbkdf2Sync(password, salt, iters, 64, "sha512");
+  const expected = Buffer.from(hex, "hex");
+  return candidate.length === expected.length && timingSafeEqual(candidate, expected);
 }
 
 export function signUserToken(userId: number): string {

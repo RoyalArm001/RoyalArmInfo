@@ -1,8 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { hashPassword, KINO_USER_COOKIE, signUserToken } from "../../../../../lib/kino/auth";
 import { getKinoDb } from "../../../../../lib/kino/db";
+import { checkMemoryRateLimit, getClientIp, verifySameOriginMutation } from "../../../../../lib/security";
 
 export async function POST(req: NextRequest) {
+  if (!verifySameOriginMutation(req)) {
+    return NextResponse.json({ error: "Անթույլատրելի հարցման աղբյուր։" }, { status: 403 });
+  }
+  const rl = checkMemoryRateLimit(`kino:register:${getClientIp(req)}`, 6, 3600);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: "Շատ գրանցման փորձեր։ Փորձեք ավելի ուշ։" }, { status: 429 });
+  }
   const body = await req.json().catch(() => null);
   const username = String(body?.username || "").trim().toLowerCase().replace(/[^a-z0-9_.-]/g, "").slice(0, 32);
   const email = String(body?.email || "").trim().toLowerCase().slice(0, 120);

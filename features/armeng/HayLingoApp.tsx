@@ -81,6 +81,7 @@ import {
 } from './lib/cloud-sync';
 import DailyWordsView from './components/DailyWordsView';
 import SpeedCheckView from './components/SpeedCheckView';
+import { HayLingoAccountHeaderBar } from './components/HayLingoAuthPages';
 
 const BookLibraryView = dynamic(() => import('./components/BookLibraryView'), {
   loading: () => <div className="p-8 text-center text-slate-400 font-bold">Գրադարանը բեռնվում է…</div>,
@@ -173,8 +174,14 @@ function navigateByKey(event: React.KeyboardEvent<HTMLElement>) {
   buttons[next]?.focus();
 }
 
-export default function HomePage() {
-  const [activeTab, restoreActiveTab] = useState<NavTabId>('Dashboard');
+export default function HomePage({
+  initialTab,
+  guestMode = false,
+}: {
+  initialTab?: NavTabId;
+  guestMode?: boolean;
+} = {}) {
+  const [activeTab, restoreActiveTab] = useState<NavTabId>(initialTab || 'Dashboard');
   const [pageSubId, setPageSubId] = useState<string | undefined>(undefined);
   const [pageStep, setPageStep] = useState<number | undefined>(undefined);
   const [pageMode, setPageMode] = useState<string | undefined>(undefined);
@@ -1055,10 +1062,11 @@ export default function HomePage() {
     );
   }
 
-  // Show Onboarding screen on first visit before Dashboard
-  if (!progress.onboardingCompleted) {
+  // Show Onboarding screen on first visit unless Guest Mode or explicit tab is requested
+  if (!progress.onboardingCompleted && !guestMode && !initialTab) {
     return (
       <>
+      <HayLingoAccountHeaderBar />
       <OnboardingView
         initialProfile={progress.profile}
         onCompleteOnboarding={handleCompleteOnboarding}
@@ -1073,7 +1081,7 @@ export default function HomePage() {
         }}
         currentProgress={progress}
         initialMode="login"
-        allowRegistration={false}
+        allowRegistration={true}
         onProgressLoadedFromCloud={handleProgressLoadedFromCloud}
         onLoginSuccess={() => {
           setCloudSession(getStoredCloudSession());
@@ -1086,6 +1094,7 @@ export default function HomePage() {
 
   return (
     <div data-sidebar-open={sidebarOpen} data-menu-open={mobileMenuOpen} className="app-shell min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+      <HayLingoAccountHeaderBar />
       {storageError && <div role="alert" className="fixed top-0 inset-x-0 z-50 bg-amber-100 text-amber-950 p-3 text-center">Առաջընթացը չի պահպանվել բրաուզերում։ Էջը փակելուց առաջ Կարգավորումներից արտահանեք JSON պահուստը։</div>}
       <a href="#learning-main" className="skip-link">Անցնել պարապմունքին</a>
       <header className="navigation-header">
@@ -1106,7 +1115,7 @@ export default function HomePage() {
             type="button"
             className="navigation-button relative"
             onClick={() => setCloudModalOpen(true)}
-            title="Առցանց բազա (MongoDB Atlas)"
+            title="Առցանց հաշիվ և բազա (MySQL)"
             aria-label="Առցանց բազա"
           >
             <Cloud size={20} className={cloudSession ? 'text-emerald-500' : undefined} />

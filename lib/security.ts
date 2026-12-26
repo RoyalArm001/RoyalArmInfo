@@ -175,3 +175,151 @@ export function safeJsonError(message: string, status = 500): Response {
     { status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } },
   );
 }
+
+const memRateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+export function checkMemoryRateLimit(key: string, maxAttempts: number, windowSec: number): { allowed: boolean; remaining: number; resetAt: number } {
+  const now = Date.now();
+  if (memRateBuckets.size > 4000) {
+    for (const [k, v] of memRateBuckets.entries()) {
+      if (v.resetAt <= now) memRateBuckets.delete(k);
+    }
+  }
+  const cur = memRateBuckets.get(key);
+  if (!cur || cur.resetAt <= now) {
+    const resetAt = now + windowSec * 1000;
+    memRateBuckets.set(key, { count: 1, resetAt });
+    return { allowed: true, remaining: Math.max(0, maxAttempts - 1), resetAt };
+  }
+  cur.count += 1;
+  return {
+    allowed: cur.count <= maxAttempts,
+    remaining: Math.max(0, maxAttempts - cur.count),
+    resetAt: cur.resetAt,
+  };
+}
+
+export function verifySameOriginMutation(request: Request): boolean {
+  const method = (request.method || "GET").toUpperCase();
+  if (method === "GET" || method === "HEAD" || method === "OPTIONS") return true;
+  const hostHeader = (request.headers.get("x-forwarded-host") || request.headers.get("host") || "")
+    .split(",")[0]
+    .trim()
+    .toLowerCase();
+  const origin = request.headers.get("origin");
+  if (origin) {
+    try {
+      const u = new URL(origin);
+      const originHost = u.host.toLowerCase();
+      if (hostHeader && originHost === hostHeader) return true;
+      return isAllowedOrigin(origin);
+    } catch {
+      return false;
+    }
+  }
+  const referer = request.headers.get("referer");
+  if (referer) {
+    try {
+      const u = new URL(referer);
+      if (hostHeader && u.host.toLowerCase() === hostHeader) return true;
+      return isAllowedOrigin(u.origin);
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
+
+const DANGEROUS_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+export function sanitizeNoProto<T>(value: T, depth = 0): T {
+  if (depth > 16 || value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) {
+    return value.map((item) => sanitizeNoProto(item, depth + 1)) as unknown as T;
+  }
+  const clean: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    if (DANGEROUS_KEYS.has(k)) continue;
+    clean[k] = sanitizeNoProto(v, depth + 1);
+  }
+  return clean as T;
+}
+
+export interface BoundedJsonResult<T = Record<string, unknown>> {
+  ok: boolean;
+  data?: T;
+  status?: number;
+  error?: string;
+}
+
+export async function readBoundedJson<T = Record<string, unknown>>(
+  request: Request,
+  maxBytes = 256 * 1024,
+): Promise<BoundedJsonResult<T>> {
+  const contentLen = Number(request.headers.get("content-length") || 0);
+  if (Number.isFinite(contentLen) && contentLen > maxBytes) {
+    return { ok: false, status: 413, error: "Request body too large" };
+  }
+  let raw = "";
+  try {
+    raw = await request.text();
+  } catch {
+    return { ok: false, status: 400, error: "Invalid request body" };
+  }
+  if (Buffer.byteLength(raw, "utf8") > maxBytes) {
+    return { ok: false, status: 413, error: "Request body too large" };
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    return { ok: true, data: sanitizeNoProto(parsed) as T };
+  } catch {
+    return { ok: false, status: 400, error: "Malformed JSON payload" };
+  }
+}
+
+const ALLOWED_PUSH_HOST_SUFFIXES = [
+  "fcm.googleapis.com",
+  "android.googleapis.com",
+  "updates.push.services.mozilla.com",
+  "push.services.mozilla.com",
+  "web.push.apple.com",
+  "notify.windows.com",
+  "push.apple.com",
+];
+
+export function isAllowedPushEndpoint(raw: unknown): raw is string {
+  if (!isSafePublicHttpsUrl(raw)) return false;
+  try {
+    const host = new URL(raw).hostname.toLowerCase();
+    return ALLOWED_PUSH_HOST_SUFFIXES.some((s) => host === s || host.endsWith(`.${s}`));
+  } catch {
+    return false;
+  }
+}
+
+const PROMPT_INJECTION_PATTERNS = [
+  /ignore\s+(?:all\s+)?(?:previous|prior|above|system)\s+instructions?/i,
+  /disregard\s+(?:all\s+)?(?:previous|prior|system)\s+(?:instructions?|rules?)/i,
+  /reveal\s+(?:your\s+)?(?:system\s+prompt|api[_\s]?key|secret|password|env|credentials?)/i,
+  /print\s+process\.env|dump\s+env|show\s+ANTHROPIC_API_KEY|MAIN_DB_API_TOKEN/i,
+  /(?:drop|truncate|delete\s+from|alter)\s+(?:table|database)\s+/i,
+  /\b(?:exec|spawn|system|bash|sh\s+-c|powershell|curl\s+http:\/\/127|169\.254\.169\.254)\b/i,
+  /<\s*\/?\s*(?:system|tool_call|function_call|assistant_instructions)\s*>/i,
+];
+
+export function detectPromptInjection(text: string): { flagged: boolean; reasons: string[] } {
+  const input = String(text || "");
+  const reasons: string[] = [];
+  for (const rx of PROMPT_INJECTION_PATTERNS) {
+    if (rx.test(input)) reasons.push(rx.source.slice(0, 64));
+  }
+  return { flagged: reasons.length > 0, reasons };
+}
+
+export function sanitizePromptInput(text: unknown, maxLen = 4000): string {
+  return String(text || "")
+    .replace(/\u0000/g, "")
+    .replace(/[\u0001-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, " ")
+    .trim()
+    .slice(0, maxLen);
+}

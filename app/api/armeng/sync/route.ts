@@ -1,64 +1,67 @@
 import { NextResponse } from 'next/server';
-import { getDatabase, parseSessionToken, isMongoConfigured } from '../../../../features/armeng/lib/mongodb';
+import {
+  extractHayLingoSession,
+  getDatabase,
+  isMongoConfigured,
+} from '../../../../features/armeng/lib/mongodb';
 import { mergeProgressData } from '../../../../features/armeng/lib/cloud-sync';
+import type { UserProgressData } from '../../../../features/armeng/lib/types';
+import {
+  checkHayLingoRateLimit,
+  requireValidHayLingoSession,
+} from '../../../../lib/haylingo/auth-server';
 import { callMainDb, isMainDbConfigured } from '../../../../lib/main-db';
+import { readBoundedJson, verifySameOriginMutation } from '../../../../lib/security';
 import { ObjectId } from 'mongodb';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-// POST: Save/update user progress to MongoDB with lossless cross-device merge
+const MAX_SYNC_BYTES = 512 * 1024;
+
 export async function POST(request: Request) {
+  if (!verifySameOriginMutation(request)) {
+    return NextResponse.json({ ok: false, errorAm: 'Անթույլատրելի հարցման աղբյուր։' }, { status: 403 });
+  }
+  if (!(await checkHayLingoRateLimit(request, 'sync', 120, 600))) {
+    return NextResponse.json({ ok: false, errorAm: 'Շատ համաժամեցման հարցումներ։' }, { status: 429 });
+  }
+
+  const parsed = await readBoundedJson<Record<string, unknown>>(request, MAX_SYNC_BYTES);
+  if (!parsed.ok) {
+    return NextResponse.json({ ok: false, errorAm: 'Տվյալները անվավեր են կամ չափազանց մեծ։' }, { status: parsed.status });
+  }
+
   try {
     const useMainDb = isMainDbConfigured();
     if (!useMainDb && !isMongoConfigured()) {
-      return NextResponse.json(
-        { ok: false, errorAm: 'Առցանց բազան կարգավորված չէ սերվերում։' },
-        { status: 503 }
-      );
+      return NextResponse.json({ ok: false, errorAm: 'Առցանց բազան կարգավորված չէ սերվերում։' }, { status: 503 });
     }
 
-    const authHeader = request.headers.get('authorization') || '';
-    const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-
-    const body = await request.json();
-    const tokenToUse = token || body.token;
-    const session = tokenToUse ? parseSessionToken(tokenToUse) : null;
-
-    if (!session || !session.userId) {
-      return NextResponse.json(
-        { ok: false, errorAm: 'Անվավեր կամ ժամկետանց նստաշրջան։ Խնդրում ենք կրկին մուտք գործել։' },
-        { status: 401 }
-      );
-    }
-
-    const incomingProgress = body.progressData;
+    const incomingProgress = parsed.data.progressData as UserProgressData | undefined;
     if (!incomingProgress || typeof incomingProgress !== 'object') {
-      return NextResponse.json(
-        { ok: false, errorAm: 'Բացակայում են պահպանվող տվյալները։' },
-        { status: 400 }
-      );
+      return NextResponse.json({ ok: false, errorAm: 'Բացակայում են պահպանվող տվյալները։' }, { status: 400 });
     }
 
     if (useMainDb) {
-      const userRes = await callMainDb('haylingo.find_user_by_id', { id: session.userId });
-      if (!userRes.user) {
+      const ctx = await requireValidHayLingoSession(request, parsed.data.token);
+      if (!ctx) {
         return NextResponse.json(
-          { ok: false, errorAm: 'Օգտատերը չի գտնվել բազայում։' },
-          { status: 404 }
+          { ok: false, errorAm: 'Անվավեր կամ ժամկետանց նստաշրջան։ Խնդրում ենք կրկին մուտք գործել։' },
+          { status: 401 }
         );
       }
       const now = Date.now();
       let finalProgress = incomingProgress;
-      if (body.forceOverwrite !== true) {
-        const existing = await callMainDb('haylingo.get_progress', { userId: session.userId });
+      if (parsed.data.forceOverwrite !== true) {
+        const existing = await callMainDb('haylingo.get_progress', { userId: ctx.user.id });
         if (existing?.progressData) {
           finalProgress = mergeProgressData(incomingProgress, existing.progressData);
         }
       }
       await callMainDb('haylingo.save_progress', {
-        userId: session.userId,
-        email: userRes.user.email,
+        userId: ctx.user.id,
+        email: ctx.user.email,
         progressData: finalProgress,
         updatedAt: now,
       });
@@ -67,151 +70,82 @@ export async function POST(request: Request) {
           ok: true,
           lastSyncedAt: now,
           progressData: finalProgress,
-          messageAm: 'Տվյալները հաջողությամբ պահպանվեցին հիմնական բազայում (MySQL)։',
+          messageAm: 'Տվյալները հաջողությամբ պահպանվեցին հիմնական բազայում։',
         },
         { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } }
       );
     }
 
+    const session = extractHayLingoSession(request, parsed.data.token);
+    if (!session) {
+      return NextResponse.json({ ok: false, errorAm: 'Անվավեր նստաշրջան։' }, { status: 401 });
+    }
     const db = await getDatabase();
-    const usersCol = db.collection('users');
     let userObjectId: ObjectId;
     try {
       userObjectId = new ObjectId(session.userId);
     } catch {
       return NextResponse.json({ ok: false, errorAm: 'Անվավեր օգտատիրոջ ID' }, { status: 400 });
     }
-
-    const user = await usersCol.findOne({ _id: userObjectId });
+    const user = await db.collection('users').findOne({ _id: userObjectId });
     if (!user) {
-      return NextResponse.json(
-        { ok: false, errorAm: 'Օգտատերը չի գտնվել բազայում։' },
-        { status: 404 }
-      );
+      return NextResponse.json({ ok: false, errorAm: 'Օգտատերը չի գտնվել։' }, { status: 404 });
     }
-
     const now = Date.now();
     const progressCol = db.collection('progress');
-
     let finalProgress = incomingProgress;
-    if (body.forceOverwrite !== true) {
+    if (parsed.data.forceOverwrite !== true) {
       const existing = await progressCol.findOne({ userId: session.userId });
-      if (existing && existing.progressData) {
+      if (existing?.progressData) {
         finalProgress = mergeProgressData(incomingProgress, existing.progressData);
       }
     }
-
     await progressCol.updateOne(
       { userId: session.userId },
-      {
-        $set: {
-          userId: session.userId,
-          email: user.email,
-          progressData: finalProgress,
-          updatedAt: now,
-        },
-      },
+      { $set: { userId: session.userId, email: user.email, progressData: finalProgress, updatedAt: now } },
       { upsert: true }
     );
-
     return NextResponse.json(
-      {
-        ok: true,
-        lastSyncedAt: now,
-        progressData: finalProgress,
-        messageAm: 'Տվյալները հաջողությամբ պահպանվեցին առցանց բազայում (MongoDB Atlas)։',
-      },
-      {
-        headers: {
-          'Cache-Control': 'no-store, no-cache, must-revalidate',
-        },
-      }
+      { ok: true, lastSyncedAt: now, progressData: finalProgress, messageAm: 'Տվյալները պահպանվեցին։' },
+      { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } }
     );
   } catch (error) {
-    console.error('Cloud sync push error:', error);
-    return NextResponse.json(
-      {
-        ok: false,
-        errorAm: `Համաժամեցման սխալ: ${error instanceof Error ? error.message : 'Սերվերային անհայտ սխալ'}`,
-      },
-      { status: 500 }
-    );
+    console.error('[armeng/sync POST]', error);
+    return NextResponse.json({ ok: false, errorAm: 'Համաժամեցման սերվերային սխալ։' }, { status: 500 });
   }
 }
 
-// GET: Fetch latest cloud progress
 export async function GET(request: Request) {
   try {
     const useMainDb = isMainDbConfigured();
     if (!useMainDb && !isMongoConfigured()) {
-      return NextResponse.json(
-        { ok: false, errorAm: 'Առցանց բազան կարգավորված չէ սերվերում։' },
-        { status: 503 }
-      );
-    }
-
-    const authHeader = request.headers.get('authorization') || '';
-    const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-    const session = token ? parseSessionToken(token) : null;
-
-    if (!session || !session.userId) {
-      return NextResponse.json(
-        { ok: false, errorAm: 'Անվավեր նստաշրջան։' },
-        { status: 401 }
-      );
+      return NextResponse.json({ ok: false, errorAm: 'Առցանց բազան կարգավորված չէ սերվերում։' }, { status: 503 });
     }
 
     if (useMainDb) {
-      const prog = await callMainDb('haylingo.get_progress', { userId: session.userId });
+      const ctx = await requireValidHayLingoSession(request);
+      if (!ctx) {
+        return NextResponse.json({ ok: false, errorAm: 'Անվավեր նստաշրջան։' }, { status: 401 });
+      }
+      const prog = await callMainDb('haylingo.get_progress', { userId: ctx.user.id });
       return NextResponse.json(
-        {
-          ok: true,
-          progressData: prog.progressData || null,
-          lastSyncedAt: prog.lastSyncedAt || null,
-        },
+        { ok: true, progressData: prog.progressData || null, lastSyncedAt: prog.lastSyncedAt || null },
         { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } }
       );
     }
 
-    const db = await getDatabase();
-    const progressCol = db.collection('progress');
-    const record = await progressCol.findOne({ userId: session.userId });
-
-    if (!record || !record.progressData) {
-      return NextResponse.json(
-        {
-          ok: true,
-          progressData: null,
-          lastSyncedAt: null,
-        },
-        {
-          headers: {
-            'Cache-Control': 'no-store, no-cache, must-revalidate',
-          },
-        }
-      );
+    const session = extractHayLingoSession(request);
+    if (!session) {
+      return NextResponse.json({ ok: false, errorAm: 'Անվավեր նստաշրջան։' }, { status: 401 });
     }
-
+    const db = await getDatabase();
+    const record = await db.collection('progress').findOne({ userId: session.userId });
     return NextResponse.json(
-      {
-        ok: true,
-        progressData: record.progressData,
-        lastSyncedAt: record.updatedAt || Date.now(),
-      },
-      {
-        headers: {
-          'Cache-Control': 'no-store, no-cache, must-revalidate',
-        },
-      }
+      { ok: true, progressData: record?.progressData || null, lastSyncedAt: record?.updatedAt || null },
+      { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } }
     );
   } catch (error) {
-    console.error('Cloud sync pull error:', error);
-    return NextResponse.json(
-      {
-        ok: false,
-        errorAm: `Տվյալների բեռնման սխալ: ${error instanceof Error ? error.message : 'Սերվերային անհայտ սխալ'}`,
-      },
-      { status: 500 }
-    );
+    console.error('[armeng/sync GET]', error);
+    return NextResponse.json({ ok: false, errorAm: 'Տվյալների բեռնման սխալ։' }, { status: 500 });
   }
 }

@@ -72,6 +72,7 @@ export async function GET(req: NextRequest) {
       { headers: { "Cache-Control": "public, max-age=60, s-maxage=180" } },
     );
   } catch (err) {
-    return Response.json({ items: [], error: err instanceof Error ? err.message : "Database error" }, { status: 500 });
+    console.error("[api/kino]", err);
+    return Response.json({ items: [], error: "Catalog temporarily unavailable" }, { status: 500 });
   }
 }

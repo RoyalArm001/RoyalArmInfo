@@ -4,6 +4,7 @@ import { isAdmin } from "../../../../lib/admin-auth";
 import { callMainDb, isMainDbConfigured } from "../../../../lib/main-db";
 import { notifyAppUsers } from "../../../../lib/push";
 import { getRedis } from "../../../../lib/redis";
+import { verifySameOriginMutation } from "../../../../lib/security";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,6 +42,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  if (!verifySameOriginMutation(request)) {
+    return NextResponse.json({ error: "Forbidden origin" }, { status: 403 });
+  }
   if (!isAdmin(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }

@@ -18,6 +18,7 @@ import { TeacherMessage, UserProgressData } from '../lib/types';
 import { evaluateWithRuleBasedTeacher, selectNextCurriculumQuestion } from '../lib/teacher-engine';
 import { startSpeechRecognition } from '../lib/speech';
 import { isAtOrBelowLevel } from '../lib/learning-path';
+import ClaudeTeacherPanel from './ClaudeTeacherPanel';
 
 interface TeacherViewProps {
   progress: UserProgressData;
@@ -53,6 +54,7 @@ export default function TeacherView({
     : storedQuestion;
 
   const [inputText, setInputText] = useState<string>('');
+  const [teacherMode, setTeacherMode] = useState<'claude' | 'structured'>('claude');
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [providerLabel, setProviderLabel] = useState<string>(
     'Պատրաստի հարցաշար և կանոններով ստուգում'
@@ -176,6 +178,36 @@ export default function TeacherView({
         </div>
       </div>
 
+      {/* Mode Switcher: Claude AI Teacher vs Structured Rule-Based Curriculum */}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => setTeacherMode('claude')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition ${
+            teacherMode === 'claude'
+              ? 'bg-emerald-600 text-white shadow-sm'
+              : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+          }`}
+        >
+          Claude AI Անհատական Ուսուցիչ
+        </button>
+        <button
+          type="button"
+          onClick={() => setTeacherMode('structured')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition ${
+            teacherMode === 'structured'
+              ? 'bg-purple-600 text-white shadow-sm'
+              : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+          }`}
+        >
+          Պատրաստի հարցաշար և կանոններով ստուգում
+        </button>
+      </div>
+
+      {teacherMode === 'claude' ? (
+        <ClaudeTeacherPanel level={progress.level} onSpeak={onSpeak} />
+      ) : (
+      <>
       {/* Current Active Question Banner (Always 1 question at a time) */}
       <motion.div
         key={activeQuestion.id}
@@ -337,6 +369,8 @@ export default function TeacherView({
           </button>
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 }

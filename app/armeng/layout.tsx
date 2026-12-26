@@ -124,7 +124,7 @@ export default function ArmEngLayout({ children }: { children: ReactNode }) {
     <div lang="hy" className="armeng-root bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}
       />
       {children}
     </div>

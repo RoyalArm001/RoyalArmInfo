@@ -61,7 +61,10 @@ if (!hash_equals($expectedToken, trim($m[1]))) {
     respond(401, ['ok' => false, 'error' => 'Unauthorized']);
 }
 
-$raw = file_get_contents('php://input');
+$raw = file_get_contents('php://input', false, null, 0, 2097153);
+if ($raw === false || strlen($raw) > 2097152) {
+    respond(413, ['ok' => false, 'error' => 'Payload too large']);
+}
 $input = json_decode($raw ?: '{}', true);
 if (!is_array($input) || empty($input['action']) || !is_string($input['action'])) {
     respond(400, ['ok' => false, 'error' => 'Invalid request']);
@@ -976,6 +979,503 @@ try {
                 $pdo->exec('DELETE FROM rate_limits');
             }
             respond(200, ['ok' => true]);
+
+        // ---------- Migration 002: HayLingo Auth/Curriculum & Claude AI Gateway ----------
+        case 'db.migrate_v3':
+            $v3Ddls = [
+                "CREATE TABLE IF NOT EXISTS haylingo_profiles (
+                  user_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+                  display_name VARCHAR(120) NOT NULL DEFAULT '',
+                  email_verified TINYINT(1) NOT NULL DEFAULT 0,
+                  email_verified_at BIGINT DEFAULT NULL,
+                  suspended TINYINT(1) NOT NULL DEFAULT 0,
+                  failed_login_attempts INT NOT NULL DEFAULT 0,
+                  locked_until BIGINT DEFAULT NULL,
+                  target_level VARCHAR(8) NOT NULL DEFAULT 'A1',
+                  preferred_lang VARCHAR(8) NOT NULL DEFAULT 'hy',
+                  daily_goal_minutes INT NOT NULL DEFAULT 15,
+                  updated_at BIGINT NOT NULL DEFAULT 0,
+                  INDEX idx_hlp_suspended (suspended),
+                  INDEX idx_hlp_verified (email_verified)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+                "CREATE TABLE IF NOT EXISTS haylingo_sessions (
+                  session_id VARCHAR(64) NOT NULL PRIMARY KEY,
+                  user_id BIGINT UNSIGNED NOT NULL,
+                  ip VARCHAR(64) NOT NULL DEFAULT '',
+                  user_agent VARCHAR(255) NOT NULL DEFAULT '',
+                  created_at BIGINT NOT NULL,
+                  last_seen_at BIGINT NOT NULL,
+                  expires_at BIGINT NOT NULL,
+                  revoked_at BIGINT DEFAULT NULL,
+                  INDEX idx_hls_user (user_id, revoked_at),
+                  INDEX idx_hls_exp (expires_at)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+                "CREATE TABLE IF NOT EXISTS haylingo_auth_tokens (
+                  token_hash CHAR(64) NOT NULL PRIMARY KEY,
+                  user_id BIGINT UNSIGNED NOT NULL,
+                  email VARCHAR(191) NOT NULL,
+                  token_type VARCHAR(32) NOT NULL,
+                  expires_at BIGINT NOT NULL,
+                  used_at BIGINT DEFAULT NULL,
+                  created_ip VARCHAR(64) NOT NULL DEFAULT '',
+                  created_at BIGINT NOT NULL,
+                  INDEX idx_hlat_user_type (user_id, token_type),
+                  INDEX idx_hlat_exp (expires_at)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+                "CREATE TABLE IF NOT EXISTS haylingo_vocabulary (
+                  id VARCHAR(64) NOT NULL PRIMARY KEY,
+                  word VARCHAR(120) NOT NULL,
+                  armenian VARCHAR(255) NOT NULL,
+                  russian VARCHAR(255) NOT NULL DEFAULT '',
+                  pronunciation VARCHAR(180) NOT NULL DEFAULT '',
+                  ipa VARCHAR(120) NOT NULL DEFAULT '',
+                  example_en VARCHAR(400) NOT NULL DEFAULT '',
+                  example_hy VARCHAR(400) NOT NULL DEFAULT '',
+                  example_ru VARCHAR(400) NOT NULL DEFAULT '',
+                  level VARCHAR(8) NOT NULL DEFAULT 'A1',
+                  category VARCHAR(64) NOT NULL DEFAULT 'Vocabulary',
+                  audio_url VARCHAR(500) NOT NULL DEFAULT '',
+                  created_at VARCHAR(40) NOT NULL,
+                  updated_at VARCHAR(40) NOT NULL,
+                  UNIQUE KEY uq_hlv_word_level (word, level),
+                  INDEX idx_hlv_level_cat (level, category),
+                  INDEX idx_hlv_cat (category)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+                "CREATE TABLE IF NOT EXISTS haylingo_lessons (
+                  id VARCHAR(64) NOT NULL PRIMARY KEY,
+                  slug VARCHAR(120) NOT NULL UNIQUE,
+                  title_en VARCHAR(200) NOT NULL,
+                  title_hy VARCHAR(200) NOT NULL,
+                  title_ru VARCHAR(200) NOT NULL DEFAULT '',
+                  section VARCHAR(64) NOT NULL DEFAULT 'Daily Lessons',
+                  level VARCHAR(8) NOT NULL DEFAULT 'A1',
+                  summary_hy VARCHAR(500) NOT NULL DEFAULT '',
+                  content_json MEDIUMTEXT NOT NULL,
+                  sort_order INT NOT NULL DEFAULT 0,
+                  published TINYINT(1) NOT NULL DEFAULT 1,
+                  created_at VARCHAR(40) NOT NULL,
+                  updated_at VARCHAR(40) NOT NULL,
+                  INDEX idx_hll_level_sec (level, section, published),
+                  INDEX idx_hll_sort (sort_order)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+                "CREATE TABLE IF NOT EXISTS haylingo_ai_conversations (
+                  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                  user_id VARCHAR(64) NOT NULL DEFAULT '',
+                  guest_id VARCHAR(64) NOT NULL DEFAULT '',
+                  mode VARCHAR(40) NOT NULL DEFAULT 'tutor',
+                  level VARCHAR(8) NOT NULL DEFAULT 'A1',
+                  prompt TEXT NOT NULL,
+                  response TEXT NOT NULL,
+                  tokens_in INT NOT NULL DEFAULT 0,
+                  tokens_out INT NOT NULL DEFAULT 0,
+                  model VARCHAR(80) NOT NULL DEFAULT '',
+                  created_at VARCHAR(40) NOT NULL,
+                  INDEX idx_hlai_user (user_id, created_at),
+                  INDEX idx_hlai_guest (guest_id, created_at)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+                "CREATE TABLE IF NOT EXISTS claude_ai_tasks (
+                  id VARCHAR(64) NOT NULL PRIMARY KEY,
+                  actor VARCHAR(120) NOT NULL,
+                  app_id VARCHAR(64) NOT NULL DEFAULT 'control',
+                  title VARCHAR(200) NOT NULL,
+                  prompt TEXT NOT NULL,
+                  status VARCHAR(32) NOT NULL DEFAULT 'pending',
+                  model VARCHAR(80) NOT NULL DEFAULT '',
+                  requested_tools_json TEXT NOT NULL,
+                  tool_calls_json MEDIUMTEXT NOT NULL,
+                  result_text MEDIUMTEXT,
+                  error_text VARCHAR(500) NOT NULL DEFAULT '',
+                  approved_by VARCHAR(120) NOT NULL DEFAULT '',
+                  approved_at VARCHAR(40) DEFAULT NULL,
+                  tokens_in INT NOT NULL DEFAULT 0,
+                  tokens_out INT NOT NULL DEFAULT 0,
+                  cost_usd DECIMAL(10,6) NOT NULL DEFAULT 0.000000,
+                  created_at VARCHAR(40) NOT NULL,
+                  updated_at VARCHAR(40) NOT NULL,
+                  INDEX idx_cait_status (status, created_at),
+                  INDEX idx_cait_app (app_id, created_at)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+                "CREATE TABLE IF NOT EXISTS claude_ai_usage (
+                  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                  app_id VARCHAR(64) NOT NULL,
+                  actor VARCHAR(120) NOT NULL DEFAULT '',
+                  model VARCHAR(80) NOT NULL,
+                  endpoint VARCHAR(80) NOT NULL,
+                  tokens_in INT NOT NULL DEFAULT 0,
+                  tokens_out INT NOT NULL DEFAULT 0,
+                  cost_usd DECIMAL(10,6) NOT NULL DEFAULT 0.000000,
+                  latency_ms INT NOT NULL DEFAULT 0,
+                  status VARCHAR(24) NOT NULL DEFAULT 'ok',
+                  error_code VARCHAR(64) NOT NULL DEFAULT '',
+                  created_at VARCHAR(40) NOT NULL,
+                  INDEX idx_caiu_time (created_at),
+                  INDEX idx_caiu_app (app_id, created_at)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+                "CREATE TABLE IF NOT EXISTS claude_ai_security_logs (
+                  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                  event_type VARCHAR(80) NOT NULL,
+                  severity VARCHAR(16) NOT NULL DEFAULT 'medium',
+                  app_id VARCHAR(64) NOT NULL DEFAULT '',
+                  actor VARCHAR(120) NOT NULL DEFAULT '',
+                  ip VARCHAR(64) NOT NULL DEFAULT '',
+                  details VARCHAR(500) NOT NULL DEFAULT '',
+                  created_at VARCHAR(40) NOT NULL,
+                  INDEX idx_cais_time (created_at),
+                  INDEX idx_cais_sev (severity)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+            ];
+            foreach ($v3Ddls as $sql) {
+                $pdo->exec($sql);
+            }
+            respond(200, ['ok' => true, 'migrated' => count($v3Ddls)]);
+
+        case 'haylingo.profile.get':
+            $uid = (int)($p['userId'] ?? 0);
+            if ($uid <= 0) respond(400, ['ok' => false, 'error' => 'Invalid userId']);
+            $stmt = $pdo->prepare('SELECT * FROM haylingo_profiles WHERE user_id = ? LIMIT 1');
+            $stmt->execute([$uid]);
+            respond(200, ['ok' => true, 'profile' => $stmt->fetch() ?: null]);
+
+        case 'haylingo.profile.upsert':
+            $uid = (int)($p['userId'] ?? 0);
+            if ($uid <= 0) respond(400, ['ok' => false, 'error' => 'Invalid userId']);
+            $now = (int)($p['now'] ?? (time() * 1000));
+            $pdo->prepare(
+                'INSERT INTO haylingo_profiles (user_id, display_name, email_verified, email_verified_at, suspended, failed_login_attempts, locked_until, target_level, preferred_lang, daily_goal_minutes, updated_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 ON DUPLICATE KEY UPDATE
+                  display_name = COALESCE(VALUES(display_name), display_name),
+                  email_verified = VALUES(email_verified),
+                  email_verified_at = COALESCE(VALUES(email_verified_at), email_verified_at),
+                  suspended = VALUES(suspended),
+                  failed_login_attempts = VALUES(failed_login_attempts),
+                  locked_until = VALUES(locked_until),
+                  target_level = VALUES(target_level),
+                  preferred_lang = VALUES(preferred_lang),
+                  daily_goal_minutes = VALUES(daily_goal_minutes),
+                  updated_at = VALUES(updated_at)'
+            )->execute([
+                $uid,
+                substr(trim((string)($p['displayName'] ?? '')), 0, 120),
+                !empty($p['emailVerified']) ? 1 : 0,
+                isset($p['emailVerifiedAt']) && $p['emailVerifiedAt'] ? (int)$p['emailVerifiedAt'] : null,
+                !empty($p['suspended']) ? 1 : 0,
+                max(0, (int)($p['failedLoginAttempts'] ?? 0)),
+                isset($p['lockedUntil']) && $p['lockedUntil'] ? (int)$p['lockedUntil'] : null,
+                substr((string)($p['targetLevel'] ?? 'A1'), 0, 8),
+                substr((string)($p['preferredLang'] ?? 'hy'), 0, 8),
+                max(5, min(240, (int)($p['dailyGoalMinutes'] ?? 15))),
+                $now,
+            ]);
+            respond(200, ['ok' => true]);
+
+        case 'haylingo.sessions.create':
+            $sid = substr((string)($p['sessionId'] ?? ''), 0, 64);
+            $uid = (int)($p['userId'] ?? 0);
+            if ($sid === '' || $uid <= 0) respond(400, ['ok' => false, 'error' => 'Invalid session']);
+            $now = (int)($p['now'] ?? (time() * 1000));
+            $exp = (int)($p['expiresAt'] ?? ($now + 2592000000));
+            $pdo->prepare(
+                'INSERT INTO haylingo_sessions (session_id, user_id, ip, user_agent, created_at, last_seen_at, expires_at, revoked_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, NULL)'
+            )->execute([$sid, $uid, substr((string)($p['ip'] ?? ''), 0, 64), substr((string)($p['userAgent'] ?? ''), 0, 255), $now, $now, $exp]);
+            respond(200, ['ok' => true]);
+
+        case 'haylingo.sessions.verify':
+            $sid = substr((string)($p['sessionId'] ?? ''), 0, 64);
+            $stmt = $pdo->prepare('SELECT session_id, user_id, expires_at, revoked_at FROM haylingo_sessions WHERE session_id = ? LIMIT 1');
+            $stmt->execute([$sid]);
+            $row = $stmt->fetch();
+            if (!$row) respond(200, ['ok' => true, 'found' => false, 'valid' => false]);
+            $now = time() * 1000;
+            $valid = empty($row['revoked_at']) && (int)$row['expires_at'] > $now;
+            if ($valid) {
+                $pdo->prepare('UPDATE haylingo_sessions SET last_seen_at = ? WHERE session_id = ?')->execute([$now, $sid]);
+            }
+            respond(200, ['ok' => true, 'found' => true, 'valid' => $valid]);
+
+        case 'haylingo.sessions.revoke':
+            $sid = substr((string)($p['sessionId'] ?? ''), 0, 64);
+            $uid = (int)($p['userId'] ?? 0);
+            $now = time() * 1000;
+            if (!empty($p['allForUser']) && $uid > 0) {
+                $pdo->prepare('UPDATE haylingo_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL')->execute([$now, $uid]);
+                respond(200, ['ok' => true]);
+            }
+            if ($sid !== '') {
+                $pdo->prepare('UPDATE haylingo_sessions SET revoked_at = ? WHERE session_id = ?')->execute([$now, $sid]);
+            }
+            respond(200, ['ok' => true]);
+
+        case 'haylingo.tokens.create':
+            $hash = substr((string)($p['tokenHash'] ?? ''), 0, 64);
+            $uid = (int)($p['userId'] ?? 0);
+            if (strlen($hash) !== 64 || $uid <= 0) respond(400, ['ok' => false, 'error' => 'Invalid token']);
+            $now = (int)($p['now'] ?? (time() * 1000));
+            $exp = (int)($p['expiresAt'] ?? ($now + 3600000));
+            $pdo->prepare(
+                'INSERT INTO haylingo_auth_tokens (token_hash, user_id, email, token_type, expires_at, used_at, created_ip, created_at)
+                 VALUES (?, ?, ?, ?, ?, NULL, ?, ?)'
+            )->execute([$hash, $uid, substr(strtolower(trim((string)($p['email'] ?? ''))), 0, 191), substr((string)($p['tokenType'] ?? 'verify'), 0, 32), $exp, substr((string)($p['ip'] ?? ''), 0, 64), $now]);
+            respond(200, ['ok' => true]);
+
+        case 'haylingo.tokens.consume':
+            $hash = substr((string)($p['tokenHash'] ?? ''), 0, 64);
+            $type = substr((string)($p['tokenType'] ?? ''), 0, 32);
+            if (strlen($hash) !== 64) respond(400, ['ok' => false, 'error' => 'Invalid token']);
+            $stmt = $pdo->prepare('SELECT token_hash, user_id, email, token_type, expires_at, used_at FROM haylingo_auth_tokens WHERE token_hash = ? AND token_type = ? LIMIT 1');
+            $stmt->execute([$hash, $type]);
+            $row = $stmt->fetch();
+            $now = time() * 1000;
+            if (!$row || !empty($row['used_at']) || (int)$row['expires_at'] < $now) {
+                respond(200, ['ok' => true, 'valid' => false]);
+            }
+            $pdo->prepare('UPDATE haylingo_auth_tokens SET used_at = ? WHERE token_hash = ?')->execute([$now, $hash]);
+            respond(200, ['ok' => true, 'valid' => true, 'userId' => (string)$row['user_id'], 'email' => (string)$row['email']]);
+
+        case 'haylingo.update_password':
+            $uid = (int)($p['userId'] ?? 0);
+            $salt = (string)($p['salt'] ?? '');
+            $hash = (string)($p['hash'] ?? '');
+            if ($uid <= 0 || $salt === '' || $hash === '') respond(400, ['ok' => false, 'error' => 'Invalid password payload']);
+            $pdo->prepare('UPDATE haylingo_users SET salt = ?, hash = ? WHERE id = ?')->execute([$salt, $hash, $uid]);
+            $pdo->prepare('UPDATE haylingo_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL')->execute([time() * 1000, $uid]);
+            respond(200, ['ok' => true]);
+
+        case 'haylingo.vocab.list':
+            $level = trim((string)($p['level'] ?? ''));
+            $cat = trim((string)($p['category'] ?? ''));
+            $q = trim((string)($p['q'] ?? ''));
+            $limit = max(1, min(500, (int)($p['limit'] ?? 100)));
+            $offset = max(0, (int)($p['offset'] ?? 0));
+            $where = [];
+            $args = [];
+            if ($level !== '') { $where[] = 'level = ?'; $args[] = $level; }
+            if ($cat !== '') { $where[] = 'category = ?'; $args[] = $cat; }
+            if ($q !== '') { $where[] = '(word LIKE ? OR armenian LIKE ? OR russian LIKE ?)'; $like = '%' . $q . '%'; $args[] = $like; $args[] = $like; $args[] = $like; }
+            $w = $where ? (' WHERE ' . implode(' AND ', $where)) : '';
+            $cntStmt = $pdo->prepare('SELECT COUNT(*) AS c FROM haylingo_vocabulary' . $w);
+            $cntStmt->execute($args);
+            $total = (int)($cntStmt->fetch()['c'] ?? 0);
+            $stmt = $pdo->prepare('SELECT * FROM haylingo_vocabulary' . $w . ' ORDER BY level ASC, word ASC LIMIT ' . $limit . ' OFFSET ' . $offset);
+            $stmt->execute($args);
+            respond(200, ['ok' => true, 'total' => $total, 'items' => $stmt->fetchAll()]);
+
+        case 'haylingo.vocab.upsert_batch':
+            $items = is_array($p['items'] ?? null) ? $p['items'] : [];
+            $now = gmdate('c');
+            $stmt = $pdo->prepare(
+                'INSERT INTO haylingo_vocabulary (id, word, armenian, russian, pronunciation, ipa, example_en, example_hy, example_ru, level, category, audio_url, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 ON DUPLICATE KEY UPDATE
+                  armenian = VALUES(armenian), russian = VALUES(russian), pronunciation = VALUES(pronunciation),
+                  ipa = VALUES(ipa), example_en = VALUES(example_en), example_hy = VALUES(example_hy),
+                  example_ru = VALUES(example_ru), category = VALUES(category), audio_url = VALUES(audio_url), updated_at = VALUES(updated_at)'
+            );
+            $saved = 0;
+            foreach (array_slice($items, 0, 300) as $it) {
+                $id = substr(trim((string)($it['id'] ?? '')), 0, 64);
+                $word = substr(trim((string)($it['word'] ?? '')), 0, 120);
+                $arm = substr(trim((string)($it['armenian'] ?? '')), 0, 255);
+                if ($id === '' || $word === '' || $arm === '') continue;
+                $stmt->execute([
+                    $id, $word, $arm,
+                    substr(trim((string)($it['russian'] ?? '')), 0, 255),
+                    substr(trim((string)($it['pronunciation'] ?? '')), 0, 180),
+                    substr(trim((string)($it['ipa'] ?? '')), 0, 120),
+                    substr(trim((string)($it['exampleEn'] ?? '')), 0, 400),
+                    substr(trim((string)($it['exampleHy'] ?? '')), 0, 400),
+                    substr(trim((string)($it['exampleRu'] ?? '')), 0, 400),
+                    substr(trim((string)($it['level'] ?? 'A1')), 0, 8),
+                    substr(trim((string)($it['category'] ?? 'Vocabulary')), 0, 64),
+                    substr(trim((string)($it['audioUrl'] ?? '')), 0, 500),
+                    $now, $now,
+                ]);
+                $saved++;
+            }
+            respond(200, ['ok' => true, 'saved' => $saved]);
+
+        case 'haylingo.vocab.delete':
+            $id = substr(trim((string)($p['id'] ?? '')), 0, 64);
+            if ($id === '') respond(400, ['ok' => false, 'error' => 'Invalid id']);
+            $pdo->prepare('DELETE FROM haylingo_vocabulary WHERE id = ?')->execute([$id]);
+            respond(200, ['ok' => true, 'id' => $id]);
+
+        case 'haylingo.lessons.list':
+            $level = trim((string)($p['level'] ?? ''));
+            $sec = trim((string)($p['section'] ?? ''));
+            $limit = max(1, min(300, (int)($p['limit'] ?? 100)));
+            $where = [];
+            $args = [];
+            if ($level !== '') { $where[] = 'level = ?'; $args[] = $level; }
+            if ($sec !== '') { $where[] = 'section = ?'; $args[] = $sec; }
+            $w = $where ? (' WHERE ' . implode(' AND ', $where)) : '';
+            $stmt = $pdo->prepare('SELECT * FROM haylingo_lessons' . $w . ' ORDER BY sort_order ASC, level ASC LIMIT ' . $limit);
+            $stmt->execute($args);
+            respond(200, ['ok' => true, 'lessons' => $stmt->fetchAll()]);
+
+        case 'haylingo.lessons.upsert':
+            $id = substr(trim((string)($p['id'] ?? '')), 0, 64);
+            $slug = substr(trim((string)($p['slug'] ?? $id)), 0, 120);
+            if ($id === '' || $slug === '') respond(400, ['ok' => false, 'error' => 'Invalid lesson']);
+            $now = gmdate('c');
+            $pdo->prepare(
+                'INSERT INTO haylingo_lessons (id, slug, title_en, title_hy, title_ru, section, level, summary_hy, content_json, sort_order, published, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 ON DUPLICATE KEY UPDATE
+                  title_en = VALUES(title_en), title_hy = VALUES(title_hy), title_ru = VALUES(title_ru),
+                  section = VALUES(section), level = VALUES(level), summary_hy = VALUES(summary_hy),
+                  content_json = VALUES(content_json), sort_order = VALUES(sort_order), published = VALUES(published), updated_at = VALUES(updated_at)'
+            )->execute([
+                $id, $slug,
+                substr(trim((string)($p['titleEn'] ?? '')), 0, 200),
+                substr(trim((string)($p['titleHy'] ?? '')), 0, 200),
+                substr(trim((string)($p['titleRu'] ?? '')), 0, 200),
+                substr(trim((string)($p['section'] ?? 'Daily Lessons')), 0, 64),
+                substr(trim((string)($p['level'] ?? 'A1')), 0, 8),
+                substr(trim((string)($p['summaryHy'] ?? '')), 0, 500),
+                json_encode($p['content'] ?? new stdClass(), JSON_UNESCAPED_UNICODE),
+                (int)($p['sortOrder'] ?? 0),
+                array_key_exists('published', $p) ? (!empty($p['published']) ? 1 : 0) : 1,
+                $now, $now,
+            ]);
+            respond(200, ['ok' => true, 'id' => $id]);
+
+        case 'haylingo.ai.log':
+            $pdo->prepare(
+                'INSERT INTO haylingo_ai_conversations (user_id, guest_id, mode, level, prompt, response, tokens_in, tokens_out, model, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            )->execute([
+                substr((string)($p['userId'] ?? ''), 0, 64),
+                substr((string)($p['guestId'] ?? ''), 0, 64),
+                substr((string)($p['mode'] ?? 'tutor'), 0, 40),
+                substr((string)($p['level'] ?? 'A1'), 0, 8),
+                substr((string)($p['prompt'] ?? ''), 0, 4000),
+                substr((string)($p['response'] ?? ''), 0, 8000),
+                max(0, (int)($p['tokensIn'] ?? 0)),
+                max(0, (int)($p['tokensOut'] ?? 0)),
+                substr((string)($p['model'] ?? ''), 0, 80),
+                gmdate('c'),
+            ]);
+            respond(200, ['ok' => true]);
+
+        case 'haylingo.ai.history':
+            $uid = trim((string)($p['userId'] ?? ''));
+            $gid = trim((string)($p['guestId'] ?? ''));
+            $limit = max(1, min(100, (int)($p['limit'] ?? 30)));
+            if ($uid !== '') {
+                $stmt = $pdo->prepare('SELECT id, mode, level, prompt, response, tokens_in, tokens_out, model, created_at FROM haylingo_ai_conversations WHERE user_id = ? ORDER BY id DESC LIMIT ' . $limit);
+                $stmt->execute([$uid]);
+            } elseif ($gid !== '') {
+                $stmt = $pdo->prepare('SELECT id, mode, level, prompt, response, tokens_in, tokens_out, model, created_at FROM haylingo_ai_conversations WHERE guest_id = ? ORDER BY id DESC LIMIT ' . $limit);
+                $stmt->execute([$gid]);
+            } else {
+                respond(200, ['ok' => true, 'history' => []]);
+            }
+            respond(200, ['ok' => true, 'history' => $stmt->fetchAll()]);
+
+        case 'claude.tasks.upsert':
+            $id = substr(trim((string)($p['id'] ?? '')), 0, 64);
+            if ($id === '') respond(400, ['ok' => false, 'error' => 'Invalid task id']);
+            $now = gmdate('c');
+            $pdo->prepare(
+                'INSERT INTO claude_ai_tasks (id, actor, app_id, title, prompt, status, model, requested_tools_json, tool_calls_json, result_text, error_text, approved_by, approved_at, tokens_in, tokens_out, cost_usd, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 ON DUPLICATE KEY UPDATE
+                  status = VALUES(status), model = VALUES(model), tool_calls_json = VALUES(tool_calls_json),
+                  result_text = VALUES(result_text), error_text = VALUES(error_text),
+                  approved_by = COALESCE(NULLIF(VALUES(approved_by), \'\'), approved_by),
+                  approved_at = COALESCE(VALUES(approved_at), approved_at),
+                  tokens_in = VALUES(tokens_in), tokens_out = VALUES(tokens_out), cost_usd = VALUES(cost_usd), updated_at = VALUES(updated_at)'
+            )->execute([
+                $id,
+                substr((string)($p['actor'] ?? 'admin'), 0, 120),
+                substr((string)($p['appId'] ?? 'control'), 0, 64),
+                substr((string)($p['title'] ?? 'Task'), 0, 200),
+                substr((string)($p['prompt'] ?? ''), 0, 8000),
+                substr((string)($p['status'] ?? 'pending'), 0, 32),
+                substr((string)($p['model'] ?? ''), 0, 80),
+                json_encode(is_array($p['requestedTools'] ?? null) ? $p['requestedTools'] : [], JSON_UNESCAPED_UNICODE),
+                json_encode(is_array($p['toolCalls'] ?? null) ? $p['toolCalls'] : [], JSON_UNESCAPED_UNICODE),
+                isset($p['resultText']) ? substr((string)$p['resultText'], 0, 32000) : null,
+                substr((string)($p['errorText'] ?? ''), 0, 500),
+                substr((string)($p['approvedBy'] ?? ''), 0, 120),
+                isset($p['approvedAt']) && $p['approvedAt'] ? substr((string)$p['approvedAt'], 0, 40) : null,
+                max(0, (int)($p['tokensIn'] ?? 0)),
+                max(0, (int)($p['tokensOut'] ?? 0)),
+                (float)($p['costUsd'] ?? 0),
+                substr((string)($p['createdAt'] ?? $now), 0, 40),
+                $now,
+            ]);
+            respond(200, ['ok' => true, 'id' => $id]);
+
+        case 'claude.tasks.list':
+            $status = trim((string)($p['status'] ?? ''));
+            $limit = max(1, min(200, (int)($p['limit'] ?? 80)));
+            if ($status !== '') {
+                $stmt = $pdo->prepare('SELECT * FROM claude_ai_tasks WHERE status = ? ORDER BY created_at DESC LIMIT ' . $limit);
+                $stmt->execute([$status]);
+            } else {
+                $stmt = $pdo->query('SELECT * FROM claude_ai_tasks ORDER BY created_at DESC LIMIT ' . $limit);
+            }
+            respond(200, ['ok' => true, 'tasks' => $stmt->fetchAll()]);
+
+        case 'claude.tasks.get':
+            $id = substr(trim((string)($p['id'] ?? '')), 0, 64);
+            $stmt = $pdo->prepare('SELECT * FROM claude_ai_tasks WHERE id = ? LIMIT 1');
+            $stmt->execute([$id]);
+            respond(200, ['ok' => true, 'task' => $stmt->fetch() ?: null]);
+
+        case 'claude.usage.add':
+            $pdo->prepare(
+                'INSERT INTO claude_ai_usage (app_id, actor, model, endpoint, tokens_in, tokens_out, cost_usd, latency_ms, status, error_code, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            )->execute([
+                substr((string)($p['appId'] ?? 'unknown'), 0, 64),
+                substr((string)($p['actor'] ?? ''), 0, 120),
+                substr((string)($p['model'] ?? ''), 0, 80),
+                substr((string)($p['endpoint'] ?? ''), 0, 80),
+                max(0, (int)($p['tokensIn'] ?? 0)),
+                max(0, (int)($p['tokensOut'] ?? 0)),
+                (float)($p['costUsd'] ?? 0),
+                max(0, (int)($p['latencyMs'] ?? 0)),
+                substr((string)($p['status'] ?? 'ok'), 0, 24),
+                substr((string)($p['errorCode'] ?? ''), 0, 64),
+                gmdate('c'),
+            ]);
+            respond(200, ['ok' => true]);
+
+        case 'claude.usage.summary':
+            $sinceDay = gmdate('Y-m-d\T00:00:00\Z');
+            $sinceMonth = gmdate('Y-m-01\T00:00:00\Z');
+            $dStmt = $pdo->prepare('SELECT COUNT(*) AS reqs, COALESCE(SUM(tokens_in),0) AS tin, COALESCE(SUM(tokens_out),0) AS tout, COALESCE(SUM(cost_usd),0) AS cost FROM claude_ai_usage WHERE created_at >= ?');
+            $dStmt->execute([$sinceDay]);
+            $day = $dStmt->fetch();
+            $mStmt = $pdo->prepare('SELECT COUNT(*) AS reqs, COALESCE(SUM(tokens_in),0) AS tin, COALESCE(SUM(tokens_out),0) AS tout, COALESCE(SUM(cost_usd),0) AS cost FROM claude_ai_usage WHERE created_at >= ?');
+            $mStmt->execute([$sinceMonth]);
+            $month = $mStmt->fetch();
+            $recent = $pdo->query('SELECT id, app_id, actor, model, endpoint, tokens_in, tokens_out, cost_usd, latency_ms, status, error_code, created_at FROM claude_ai_usage ORDER BY id DESC LIMIT 100')->fetchAll();
+            respond(200, ['ok' => true, 'today' => $day, 'month' => $month, 'recent' => $recent]);
+
+        case 'claude.security.add':
+            $pdo->prepare(
+                'INSERT INTO claude_ai_security_logs (event_type, severity, app_id, actor, ip, details, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?)'
+            )->execute([
+                substr((string)($p['eventType'] ?? 'ai_event'), 0, 80),
+                substr((string)($p['severity'] ?? 'medium'), 0, 16),
+                substr((string)($p['appId'] ?? ''), 0, 64),
+                substr((string)($p['actor'] ?? ''), 0, 120),
+                substr((string)($p['ip'] ?? ''), 0, 64),
+                substr((string)($p['details'] ?? ''), 0, 500),
+                gmdate('c'),
+            ]);
+            respond(200, ['ok' => true]);
+
+        case 'claude.security.list':
+            $limit = max(1, min(300, (int)($p['limit'] ?? 100)));
+            $rows = $pdo->query('SELECT id, event_type, severity, app_id, actor, ip, details, created_at FROM claude_ai_security_logs ORDER BY id DESC LIMIT ' . $limit)->fetchAll();
+            respond(200, ['ok' => true, 'logs' => $rows]);
 
         default:
             respond(400, ['ok' => false, 'error' => 'Unknown action']);
