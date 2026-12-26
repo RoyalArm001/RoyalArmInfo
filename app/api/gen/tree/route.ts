@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getGenSessionUserId } from "../../../../lib/gen-auth";
+import { validateAndNormalizeTree } from "../../../../lib/gen-tree";
 import { callMainDb, isMainDbConfigured } from "../../../../lib/main-db";
+import { verifySameOriginMutation } from "../../../../lib/security";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,6 +35,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  if (!verifySameOriginMutation(request)) {
+    return NextResponse.json({ ok: false, error: "Forbidden origin" }, { status: 403 });
+  }
   if (!isMainDbConfigured()) {
     return NextResponse.json({ ok: false, error: "Database not configured" }, { status: 503 });
   }
@@ -48,7 +53,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "Invalid body" }, { status: 400 });
   }
   if (raw.length > MAX_BYTES) {
-    return NextResponse.json({ ok: false, error: "Payload too large" }, { status: 413 });
+    return NextResponse.json({ ok: false, error: "Payload too large (max 2MB)" }, { status: 413 });
   }
 
   let body: Record<string, unknown>;
@@ -58,21 +63,26 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "Invalid JSON" }, { status: 400 });
   }
 
-  // A second tab can change the HttpOnly session while the first is editing.
+  // Prevent cross-tab / cross-account overwrites
   if (body.userId !== userId) {
     return NextResponse.json({ ok: false, error: "Account changed" }, { status: 409 });
   }
 
-  const people = Array.isArray(body.people) ? body.people : null;
-  const branches = Array.isArray(body.branches) ? body.branches : null;
-  if (!people || !branches) {
+  const rawPeople = Array.isArray(body.people) ? body.people : null;
+  const rawBranches = Array.isArray(body.branches) ? body.branches : null;
+  if (!rawPeople || !rawBranches) {
     return NextResponse.json({ ok: false, error: "Expected people and branches arrays" }, { status: 400 });
   }
+
+  const { people, branches } = validateAndNormalizeTree(rawPeople, rawBranches);
 
   try {
     const now = Date.now();
     await callMainDb("genealogy.save_tree", { userId, people, branches, updatedAt: now });
-    return NextResponse.json({ ok: true, updatedAt: now }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json(
+      { ok: true, updatedAt: now, peopleCount: people.length, branchesCount: branches.length },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   } catch {
     return NextResponse.json({ ok: false, error: "Failed to save tree" }, { status: 500 });
   }

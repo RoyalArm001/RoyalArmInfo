@@ -6,11 +6,15 @@ import {
   verifyGenPassword,
 } from "../../../../../lib/gen-auth";
 import { callMainDb, isMainDbConfigured } from "../../../../../lib/main-db";
+import { verifySameOriginMutation } from "../../../../../lib/security";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
+  if (!verifySameOriginMutation(request)) {
+    return NextResponse.json({ ok: false, error: "Անթույլատրելի հարցման աղբյուր։" }, { status: 403 });
+  }
   if (!isMainDbConfigured()) {
     return NextResponse.json(
       { ok: false, error: "Հիմնական բազան դեռ կարգավորված չէ սերվերում (MAIN_DB_API_URL / MAIN_DB_API_TOKEN)։" },

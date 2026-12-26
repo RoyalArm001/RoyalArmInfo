@@ -1,12 +1,12 @@
 {
   "name": "RoyalArm GEN — Տոհմածառ",
   "short_name": "RoyalArm GEN",
-  "description": "Family Tree application scoped under /gen/",
+  "description": "Private interactive family tree platform on gen.royalarm.uk",
   "start_url": "/gen/index.html",
   "scope": "/gen/",
   "display": "standalone",
-  "background_color": "#0b1220",
-  "theme_color": "#0b1220",
+  "background_color": "#061416",
+  "theme_color": "#0a2326",
   "icons": [
     {
       "src": "/gen/img/icons/icon-192.png",

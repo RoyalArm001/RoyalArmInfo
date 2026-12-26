@@ -27,11 +27,19 @@ main{width:min(990px,100%);display:grid;grid-template-columns:1fr 1.06fr;border:
 p{margin:7px 0 0;color:var(--muted)}
 .cover p{color:#c5dcd5;max-width:31ch}
 .content{align-self:center;padding:38px clamp(30px,4vw,54px);min-width:0}
+.top-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:14px}
+.lang-bar{display:inline-flex;gap:4px;background:#081a1d;border:1px solid #2a4749;border-radius:10px;padding:3px}
+.lang-bar button{border:0;background:transparent;color:var(--muted);padding:4px 9px;border-radius:7px;font-size:12px;font-weight:700}
+.lang-bar button.is-active{background:#234441;color:#b8ffdd}
 nav{display:flex;padding:4px;border:1px solid #2a4749;background:#081a1d;border-radius:13px;gap:4px}
 nav a{flex:1;text-align:center;padding:10px 4px;font-size:14px;font-weight:600;color:var(--muted);border-radius:9px}
 nav a[aria-current]{background:#234441;color:#b8ffdd;box-shadow:0 1px 4px #0003}
-h1{margin:26px 0 18px;font-size:clamp(23px,2.35vw,29px);letter-spacing:-.5px;line-height:1.3}
-[data-view=register] #login-form,[data-view=login] #register-form{display:none}
+h1{margin:22px 0 16px;font-size:clamp(23px,2.35vw,29px);letter-spacing:-.5px;line-height:1.3}
+#register-form,#login-form,#forgot-form,#reset-form{display:none}
+[data-view=register] #register-form{display:block}
+[data-view=login] #login-form{display:block}
+[data-view=forgot] #forgot-form{display:block}
+[data-view=reset] #reset-form{display:block}
 label{display:block;font-size:14px;font-weight:500;margin:13px 0 5px}
 input{display:block;width:100%;min-height:46px;background:#091b1f;border:1px solid #385659;border-radius:10px;padding:10px 13px;font-size:16px;color:#fff}
 input::placeholder{color:#849c9e;font-size:14px}
@@ -47,7 +55,9 @@ small{display:block;font-size:12px;margin-top:4px;color:var(--muted)}
 .submit:disabled{opacity:.65;cursor:wait}
 .submit:after{content:"→";font-size:21px;font-weight:400}
 #notice:not(:empty){font-size:14px;line-height:1.5;color:#ffd1bf;background:#452c2c;padding:12px;border-radius:10px;margin-top:14px}
-form p{text-align:center;margin-top:17px;font-size:14px}
+#notice.ok{color:#c9ffdf;background:#133d2e}
+form p{text-align:center;margin-top:15px;font-size:14px}
+.sub-links{display:flex;justify-content:space-between;gap:10px;margin-top:14px;font-size:13px}
 @media(max-width:740px){
  body{padding:14px}
  main{max-width:480px;display:block;border-radius:19px}
@@ -57,7 +67,7 @@ form p{text-align:center;margin-top:17px;font-size:14px}
  .tree{width:135px;position:absolute;right:0;top:-6px;margin:0;opacity:.62;z-index:-1}
  .brand{font-size:14px;gap:7px}.brand svg{width:26px;height:26px}
  .content{padding:20px clamp(15px,5vw,26px) 24px}
- h1{margin:18px 0 12px}label{margin-top:10px}
+ h1{margin:16px 0 12px}label{margin-top:10px}
 }
 </style>
 </head>
@@ -104,49 +114,79 @@ form p{text-align:center;margin-top:17px;font-size:14px}
       <circle cx="200" cy="240" r="43" fill="#133f3b" stroke="#efcc88"/>
       <use href="#portrait" transform="translate(200 240) scale(1.38)"/>
     </svg>
-    <div><h2>Տոհմածառ</h2><p>Սերունդ առ սերունդ հավաքեք ձեր ընտանիքի պատմությունը։</p></div>
+    <div><h2 data-i18n="coverTitle">Տոհմածառ</h2><p data-i18n="coverSub">Սերունդ առ սերունդ հավաքեք ձեր ընտանիքի պատմությունը։</p></div>
   </section>
   <section class="content">
+    <div class="top-bar">
+      <a href="https://www.royalarm.uk/" style="font-size:12px;opacity:.85">← royalarm.uk</a>
+      <div class="lang-bar" role="group" aria-label="Language">
+        <button type="button" data-lang="hy" class="is-active">HY</button>
+        <button type="button" data-lang="en">EN</button>
+        <button type="button" data-lang="ru">RU</button>
+      </div>
+    </div>
     <nav aria-label="Հաշիվ">
-      <a href="/register" data-mode="register">Գրանցում</a>
-      <a href="/login" data-mode="login">Մուտք</a>
+      <a href="/register" data-mode="register" data-i18n="navRegister">Գրանցում</a>
+      <a href="/login" data-mode="login" data-i18n="navLogin">Մուտք</a>
     </nav>
     <form id="register-form" method="post" action="/api/gen/auth/register">
-      <h1>Ստեղծեք ձեր հաշիվը</h1>
-      <label for="fullName">Անուն և ազգանուն</label>
+      <h1 data-i18n="regTitle">Ստեղծեք ձեր հաշիվը</h1>
+      <label for="fullName" data-i18n="fullName">Անուն և ազգանուն</label>
       <input id="fullName" name="fullName" autocomplete="name" maxlength="120" required>
-      <label for="username">Օգտանուն</label>
+      <label for="username" data-i18n="username">Օգտանուն</label>
       <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[a-zA-Z0-9._&#92;-]{3,32}" maxlength="32" aria-describedby="username-tip" required>
-      <small id="username-tip">3–32 նիշ՝ լատինատառ, թվեր կամ . _ -</small>
-      <label for="email">Էլ․ փոստ</label>
+      <small id="username-tip" data-i18n="usernameTip">3–32 նիշ՝ լատինատառ, թվեր կամ . _ -</small>
+      <label for="email" data-i18n="email">Էլ․ փոստ</label>
       <input id="email" name="email" autocomplete="email" type="email" maxlength="191" required>
-      <label for="new-password">Գաղտնաբառ</label>
+      <label for="new-password" data-i18n="password">Գաղտնաբառ</label>
       <div class="pass">
-        <input id="new-password" type="password" name="password" autocomplete="new-password" minlength="6" maxlength="200" placeholder="Առնվազն 6 նիշ" required>
+        <input id="new-password" type="password" name="password" autocomplete="new-password" minlength="6" maxlength="128" placeholder="Առնվազն 6 նիշ" required>
         <button class="reveal" type="button" aria-label="Ցույց տալ գաղտնաբառը" aria-pressed="false"><svg aria-hidden="true"><use href="#eye"/></svg></button>
       </div>
-      <label for="repeat">Կրկնել գաղտնաբառը</label>
+      <label for="repeat" data-i18n="repeatPass">Կրկնել գաղտնաբառը</label>
       <input id="repeat" type="password" autocomplete="new-password" required>
-      <button class="submit" type="submit">Գրանցվել</button>
-      <p>Արդեն հաշիվ ունե՞ք։ <a href="/login">Մուտք գործել</a></p>
+      <button class="submit" type="submit" data-i18n="regBtn">Գրանցվել</button>
+      <p><span data-i18n="haveAccount">Արդեն հաշիվ ունե՞ք։</span> <a href="/login" data-i18n="navLogin">Մուտք գործել</a></p>
     </form>
     <form id="login-form" method="post" action="/api/gen/auth/login">
-      <h1>Մուտք գործեք</h1>
-      <label for="identifier">Օգտանուն կամ էլ․ փոստ</label>
+      <h1 data-i18n="loginTitle">Մուտք գործեք</h1>
+      <label for="identifier" data-i18n="identifier">Օգտանուն կամ էլ․ փոստ</label>
       <input id="identifier" name="identifier" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="191" required>
-      <label for="password">Գաղտնաբառ</label>
+      <label for="password" data-i18n="password">Գաղտնաբառ</label>
       <div class="pass">
         <input id="password" type="password" name="password" autocomplete="current-password" required>
         <button class="reveal" type="button" aria-label="Ցույց տալ գաղտնաբառը" aria-pressed="false"><svg aria-hidden="true"><use href="#eye"/></svg></button>
       </div>
-      <button class="submit" type="submit">Մուտք գործել</button>
-      <p>Հաշիվ չունե՞ք։ <a href="/register">Գրանցվել</a></p>
+      <button class="submit" type="submit" data-i18n="loginBtn">Մուտք գործել</button>
+      <div class="sub-links">
+        <a href="/forgot-password" data-i18n="forgotLink">Մոռացե՞լ եք գաղտնաբառը</a>
+        <a href="/register" data-i18n="navRegister">Գրանցվել</a>
+      </div>
+    </form>
+    <form id="forgot-form" method="post" action="/api/gen/auth/forgot-password">
+      <h1 data-i18n="forgotTitle">Գաղտնաբառի վերականգնում</h1>
+      <label for="forgot-id" data-i18n="identifier">Օգտանուն կամ էլ․ փոստ</label>
+      <input id="forgot-id" name="identifier" autocomplete="username" maxlength="191" required>
+      <button class="submit" type="submit" data-i18n="forgotBtn">Ուղարկել հղումը</button>
+      <p><a href="/login" data-i18n="backLogin">← Վերադառնալ մուտք</a></p>
+    </form>
+    <form id="reset-form" method="post" action="/api/gen/auth/reset-password">
+      <h1 data-i18n="resetTitle">Սահմանել նոր գաղտնաբառ</h1>
+      <label for="reset-token">Token</label>
+      <input id="reset-token" name="token" required>
+      <label for="reset-pass" data-i18n="newPass">Նոր գաղտնաբառ</label>
+      <div class="pass">
+        <input id="reset-pass" type="password" name="password" minlength="6" maxlength="128" autocomplete="new-password" required>
+        <button class="reveal" type="button" aria-label="Ցույց տալ գաղտնաբառը" aria-pressed="false"><svg aria-hidden="true"><use href="#eye"/></svg></button>
+      </div>
+      <button class="submit" type="submit" data-i18n="resetBtn">Թարմացնել գաղտնաբառը</button>
+      <p><a href="/login" data-i18n="backLogin">← Վերադառնալ մուտք</a></p>
     </form>
     <p role="alert" id="notice"></p>
     <noscript>Միացրեք JavaScript-ը՝ հաշիվ մուտք գործելու համար։</noscript>
   </section>
 </main>
-<script src="/gen/assets/js/modules/users.js?v=account3"></script>
-<script src="/gen/assets/js/account.js?v=3"></script>
+<script src="/gen/assets/js/modules/users.js?v=v4"></script>
+<script src="/gen/assets/js/account.js?v=v4"></script>
 </body>
 </html>

@@ -9,6 +9,10 @@ import genDesktop from "./public/gen/index.html";
 import genMobile from "./public/gen/mobile.html";
 import genStats from "./public/gen/mobile-stats.html";
 import genBackup from "./public/gen/backup.html";
+import genAbout from "./public/gen/mobile-about.html";
+import genAuthor from "./public/gen/mobile-author.html";
+import genContact from "./public/gen/mobile-contact.html";
+import genHelp from "./public/gen/mobile-help.html";
 
 const KINO_STATIC_KEYS = new Set(openFilms.map((f) => `${f.media_type}:${f.slug}`));
 
@@ -297,6 +301,32 @@ export function proxy(request) {
       });
     }
 
+    // Legacy gate.html bookmark -> redirect cleanly to modern /login
+    if (pathname === "/gate.html" || pathname === "/gen/gate.html") {
+      return NextResponse.redirect(`https://${genHostname}/login${request.nextUrl.search}`, 302);
+    }
+
+    // Serve public informational subpages cleanly (zero private data)
+    const infoMap = {
+      "/mobile-about.html": genAbout,
+      "/gen/mobile-about.html": genAbout,
+      "/mobile-author.html": genAuthor,
+      "/gen/mobile-author.html": genAuthor,
+      "/mobile-contact.html": genContact,
+      "/gen/mobile-contact.html": genContact,
+      "/mobile-help.html": genHelp,
+      "/gen/mobile-help.html": genHelp,
+    };
+    if (infoMap[pathname]) {
+      const headers = new Headers({
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "public, max-age=300",
+        "X-Robots-Tag": "noindex, nofollow",
+      });
+      applySecurityHeaders(headers, { isHttps: isHttpsRequest(request), hostname });
+      return new Response(request.method === "HEAD" ? null : infoMap[pathname], { headers });
+    }
+
     // Serve the bundled documents directly (webpack asset/source in
     // next.config.mjs). A rewrite to public/gen/index.html can otherwise
     // fall through to the portfolio's not-found page behind the tunnel.
@@ -304,9 +334,11 @@ export function proxy(request) {
     const mobile = pathname === "/mobile.html" || pathname === "/gen/mobile.html";
     const login = pathname === "/login" || pathname === "/gen/login";
     const register = pathname === "/register" || pathname === "/gen/register";
+    const forgot = pathname === "/forgot-password" || pathname === "/gen/forgot-password";
+    const reset = pathname === "/reset-password" || pathname === "/gen/reset-password";
     const stats = pathname === "/mobile-stats.html" || pathname === "/gen/mobile-stats.html";
     const backup = pathname === "/backup.html" || pathname === "/gen/backup.html";
-    if (desktop || mobile || login || register || stats || backup) {
+    if (desktop || mobile || login || register || forgot || reset || stats || backup) {
       if (request.method !== "GET" && request.method !== "HEAD") {
         return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
       }
@@ -315,6 +347,12 @@ export function proxy(request) {
       if (login) {
         html = genAccount.replace('data-view="register"', 'data-view="login"')
           .replace("<title>Գրանցում", "<title>Մուտք");
+      } else if (forgot) {
+        html = genAccount.replace('data-view="register"', 'data-view="forgot"')
+          .replace("<title>Գրանցում", "<title>Վերականգնում");
+      } else if (reset) {
+        html = genAccount.replace('data-view="register"', 'data-view="reset"')
+          .replace("<title>Գրանցում", "<title>Նոր գաղտնաբառ");
       } else if (authenticated && !register) {
         if (mobile) html = genMobile;
         else if (stats) html = genStats;

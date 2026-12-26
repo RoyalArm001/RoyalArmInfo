@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="robots" content="noindex, nofollow" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Տոհմածառ • Արագ վերականգնում</title>
+  <title>Տոհմածառ • Պահուստ և Վերականգնում</title>
   <meta name="theme-color" content="#0b1220" />
   <link rel="manifest" href="/gen/manifest.webmanifest" />
   <link rel="icon" type="image/png" href="/gen/img/LogoArm.png">
@@ -26,34 +26,41 @@
         <img class="gate-logo" src="/gen/img/LogoArm.png" alt="logo" />
         <div>
           <div class="gate-title">Տոհմածառ</div>
-          <div class="gate-sub">Արագ վերականգնում (Backup Import)</div>
+          <div class="gate-sub">Պահուստավորում և Վերականգնում (Export / Import)</div>
         </div>
       </div>
 
       <section class="gate-step" style="display:block;">
-        <p class="gate-text">Ընտրեք ձեր <b>backup .json</b> ֆայլը և սեղմեք «Վերականգնել»։</p>
-        <p class="gate-text small-note">Հաստատելուց հետո ֆայլի տվյալները կփոխարինեն ձեր հաշվի տոհմածառը։</p>
+        <div class="gate-card" style="margin-top:8px;">
+          <label class="gate-label">Ներբեռնել իմ տոհմածառի պահուստային պատճենը (.json)</label>
+          <p class="gate-text small-note">Ներբեռնվում է միայն ձեր հաշվի տոհմածառը (անձինք, կապեր, ճյուղեր, նկարներ)՝ անմիջապես MySQL բազայից։</p>
+          <div class="gate-actions" style="margin-top:10px;">
+            <button id="btn-export" class="btn primary" type="button">⬇ Ներբեռնել Backup (.json)</button>
+          </div>
+          <div class="gate-note" id="export-note" style="margin-top:8px;"></div>
+        </div>
 
-        <div class="gate-card" style="margin-top:12px;">
-          <label class="gate-label">Backup ֆայլ (.json)</label>
-          <input id="backup-file" type="file" accept="application/json" class="gate-input"/>
+        <div class="gate-card" style="margin-top:14px;">
+          <label class="gate-label">Վերականգնել պահուստային ֆայլից (.json)</label>
+          <p class="gate-text small-note">Հաստատելուց հետո ֆայլի տվյալները կստուգվեն և կփոխարինեն միայն ձեր հաշվի տոհմածառը։</p>
+          <input id="backup-file" type="file" accept="application/json,.json" class="gate-input" style="margin-top:8px;"/>
 
           <div class="gate-actions" style="margin-top:14px;">
-            <button id="btn-restore" class="btn primary">Վերականգնել</button>
-            <button id="btn-back" class="btn">Հետ</button>
+            <button id="btn-restore" class="btn primary" type="button">⬆ Վերականգնել</button>
+            <button id="btn-back" class="btn" type="button">← Հետ</button>
           </div>
 
           <div class="gate-note" id="restore-note" style="margin-top:10px;"></div>
         </div>
       </section>
 
-      <div class="gate-foot">© Տոհմածառ • Private access</div>
+      <div class="gate-foot">© RoyalArm GEN • Private access</div>
     </div>
   </div>
 
   <script src="/gen/assets/js/bg.preset.js"></script>
-  <script src="/gen/assets/js/modules/users.js?v=account3"></script>
-  <script src="/gen/assets/js/backup.page.js?v=account3"></script>
+  <script src="/gen/assets/js/modules/users.js?v=v4"></script>
+  <script src="/gen/assets/js/backup.page.js?v=v4"></script>
 
 <script>
   (function(){

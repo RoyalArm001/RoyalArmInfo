@@ -276,11 +276,45 @@ function jparse(s, fallback){ try{return JSON.parse(s);}catch{ return fallback; 
   // expose for inline fallback
   window.FTMobileUI.openMenu = ()=>openDrawer(true);
 
-  // Hard fallback for Android tap issues
-  document.addEventListener('pointerdown', (e)=>{
-    const btn = e.target && e.target.closest ? e.target.closest('[data-action="menu"]') : null;
-    if(btn){ e.preventDefault(); openDrawer(true); }
-  }, {passive:false});
+  function safeMobilePhotoUrl(raw){
+    const s = String(raw || '').trim();
+    if(!s || s.length > 240000) return '';
+    if(/^data:image\/(?:jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(s)) return s;
+    if(/^https?:\/\//i.test(s) && s.length <= 2048) return s;
+    return '';
+  }
+
+  function compressMobilePhoto(file){
+    return new Promise((resolve, reject)=>{
+      if(!file) return reject(new Error('Ֆայլ ընտրված չէ։'));
+      if(!/^image\/(jpeg|png|webp|gif)$/i.test(file.type || '')){
+        return reject(new Error('Թույլատրվում են միայն JPG, PNG, WebP կամ GIF նկարներ։'));
+      }
+      if(file.size > 8 * 1024 * 1024){
+        return reject(new Error('Նկարի չափը գերազանցում է 8MB-ը։'));
+      }
+      const reader = new FileReader();
+      reader.onerror = ()=>reject(new Error('Չհաջողվեց կարդալ ֆայլը։'));
+      reader.onload = ()=>{
+        const img = new Image();
+        img.onerror = ()=>reject(new Error('Անվավեր նկարի ֆայլ։'));
+        img.onload = ()=>{
+          const maxSide = 240;
+          const scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
+          const w = Math.max(1, Math.round((img.width || 1) * scale));
+          const h = Math.max(1, Math.round((img.height || 1) * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', 0.78));
+        };
+        img.src = String(reader.result || '');
+      };
+      reader.readAsDataURL(file);
+    });
+  }
 
   // ----- Export current database (mobile) -----
 function exportBackupMobile(){
@@ -288,13 +322,8 @@ function exportBackupMobile(){
     const DB_KEYS = {
       PEOPLE:   "ft_people_v1",
       BRANCHES: "ft_branches_v1",
-      USERS:    "ft_users_v1",
-      SESSION:  "ft_session_v1",
     };
     const PREF_KEYS = [
-      "ft_mobile_showClock",
-      "ft_mobile_showStats",
-      "ft_mobile_showHelp",
       "ft_mobile_bg_mode_v1",
       "ft_mobile_bg_anim_v1",
       "ft_mobile_color_root_v1",
@@ -313,19 +342,17 @@ function exportBackupMobile(){
 
     const backup = {
       meta: {
-        app: "tohmatsar-local",
+        app: "royalarm-gen",
         version: 1,
         exportedAt: new Date().toISOString(),
       },
       data: {
-        users: [],
         branches: jread(DB_KEYS.BRANCHES, []),
         people: jread(DB_KEYS.PEOPLE, []),
-        session: null,
-        prefs: PREF_KEYS.reduce((acc,k)=>{ 
-          const v = localStorage.getItem(k); 
-          if(v!==null) acc[k]=v; 
-          return acc; 
+        prefs: PREF_KEYS.reduce((acc,k)=>{
+          const v = localStorage.getItem(k);
+          if(v!==null) acc[k]=v;
+          return acc;
         }, {}),
       },
     };
@@ -333,7 +360,7 @@ function exportBackupMobile(){
     const blob = new Blob([JSON.stringify(backup, null, 2)], {type:"application/json"});
     const a = document.createElement("a");
     const ts = new Date().toISOString().replace(/[:.]/g,'-');
-    a.download = `tohmatsar-backup-${ts}.json`;
+    a.download = `royalarm-gen-backup-${ts}.json`;
     a.href = URL.createObjectURL(blob);
     document.body.appendChild(a);
     a.click();
@@ -606,28 +633,49 @@ document.addEventListener('click', (e)=>{
     const nameRow = document.createElement('div');
     nameRow.className = 'm-name-row';
 
-    // admin actions: centered overlay controls (+ / −)
+    // admin actions: centered overlay controls (+ / ✎ / −)
     if(isAdminOn()){
       d.classList.add('has-controls');
       const ctr = document.createElement('div');
       ctr.className = 'm-controls';
+
       const btnAdd = document.createElement('button');
       btnAdd.className = 'm-mini';
       btnAdd.type = 'button';
-      btnAdd.setAttribute('aria-label','Add child');
+      btnAdd.setAttribute('aria-label','Ավելացնել երեխա');
+      btnAdd.title = 'Ավելացնել երեխա';
       btnAdd.textContent = '+';
-      const onAdd = (ev)=>{ try{ ev.preventDefault(); }catch{}; ev.stopPropagation(); openAddModal(person.id); };
-      btnAdd.addEventListener('click', onAdd);ctr.appendChild(btnAdd);
+      btnAdd.addEventListener('click', (ev)=>{ try{ ev.preventDefault(); }catch{} ev.stopPropagation(); openAddModal(person.id); });
+      ctr.appendChild(btnAdd);
+
+      const btnEdit = document.createElement('button');
+      btnEdit.className = 'm-mini edit';
+      btnEdit.type = 'button';
+      btnEdit.setAttribute('aria-label','Խմբագրել');
+      btnEdit.title = 'Խմբագրել';
+      btnEdit.textContent = '✎';
+      btnEdit.addEventListener('click', (ev)=>{ try{ ev.preventDefault(); }catch{} ev.stopPropagation(); openEditModal(person.id); });
+      ctr.appendChild(btnEdit);
 
       const btnDel = document.createElement('button');
       btnDel.className = 'm-mini danger';
       btnDel.type = 'button';
-      btnDel.setAttribute('aria-label','Delete');
+      btnDel.setAttribute('aria-label','Ջնջել');
+      btnDel.title = 'Ջնջել';
       btnDel.textContent = '−';
-      const onDel = (ev)=>{ try{ ev.preventDefault(); }catch{}; ev.stopPropagation(); openDeleteConfirm(person.id); };
-      btnDel.addEventListener('click', onDel);ctr.appendChild(btnDel);
+      btnDel.addEventListener('click', (ev)=>{ try{ ev.preventDefault(); }catch{} ev.stopPropagation(); openDeleteConfirm(person.id); });
+      ctr.appendChild(btnDel);
 
       d.appendChild(ctr);
+    }
+
+    const safePhoto = safeMobilePhotoUrl(person.photoUrl || person.photo);
+    if(safePhoto){
+      const img = document.createElement('img');
+      img.className = 'm-node-avatar';
+      img.src = safePhoto;
+      img.alt = (person.name ? String(person.name).trim() : '');
+      nameRow.appendChild(img);
     }
 
     const name = document.createElement('div');
@@ -647,31 +695,35 @@ document.addEventListener('click', (e)=>{
     b1.className = 'm-badge';
     b1.textContent = `ծն. ${by}`;
     meta.appendChild(b1);
-    if(person.deathYear){
+    if(person.deathYear || person.deceased || person.status === 'deceased'){
       const rip = document.createElement('span');
       rip.className = 'm-badge rip';
       rip.textContent = 'RIP';
       meta.appendChild(rip);
-      const b2 = document.createElement('span');
-      b2.className = 'm-badge';
-      b2.textContent = `մահ. ${dy}`;
-      meta.appendChild(b2);
+      if(person.deathYear){
+        const b2 = document.createElement('span');
+        b2.className = 'm-badge';
+        b2.textContent = `մահ. ${dy}`;
+        meta.appendChild(b2);
+      }
+    }
+    if(person.spouse){
+      const sp = document.createElement('span');
+      sp.className = 'm-badge';
+      sp.textContent = `♥ ${String(person.spouse).trim()}`;
+      meta.appendChild(sp);
     }
     d.appendChild(meta);
     return d;
   }
 
-  function getPeople(){
-    const raw = sessionStorage.getItem(LS.PEOPLE);
-    return jparse(raw, []);
-  }
   function setPeople(arr){
     sessionStorage.setItem(LS.PEOPLE, JSON.stringify(arr||[]));
     window.FTGenSync?.scheduleSave?.();
   }
-  function byId(arr, id){ return arr.find(p=>String(p.id)===String(id)); }
+  function byId(arr, id){ return arr.find(p=>p && String(p.id)===String(id)); }
 
-  function nextId(){
+  function genMobileId(){
     return 'p_' + Math.random().toString(36).slice(2,8) + Date.now().toString(36).slice(2,6);
   }
 
@@ -679,58 +731,146 @@ document.addEventListener('click', (e)=>{
     openAddModal(parentId);
   }
 
-  
-  // ----- Mobile-friendly modals (Add / Confirm) -----
+  // ----- Mobile-friendly modals (Add / Edit / Confirm) -----
+  let _modalMode = 'add'; // 'add' | 'edit'
   let _addParentId = null;
+  let _editPersonId = null;
   let _confirmDeleteId = null;
+
+  function setMobilePhotoPreview(url){
+    const prev = $('#mAddPhotoPreview');
+    const clr = $('#mAddPhotoClear');
+    const safe = safeMobilePhotoUrl(url);
+    if(prev){
+      if(safe){ prev.src = safe; prev.style.display = 'block'; }
+      else { prev.removeAttribute('src'); prev.style.display = 'none'; }
+    }
+    if(clr){ clr.style.display = safe ? 'inline-flex' : 'none'; }
+  }
 
   function openAddModal(parentId){
     if(!isAdminOn()) { toast('Նախ մուտք գործեք։'); return; }
+    _modalMode = 'add';
     _addParentId = String(parentId||'');
+    _editPersonId = null;
     const m = $('#mAddModal');
     if(!m) return promptAddChild(_addParentId);
-    // reset fields
+    const title = $('#mAddTitle');
+    if(title) title.textContent = 'Ավելացնել երեխա';
     $('#mAddName').value = '';
     $('#mAddBirth').value = '';
     $('#mAddDeath').value = '';
     $('#mAddGender').value = 'm';
+    if($('#mAddDeceased')) $('#mAddDeceased').value = 'false';
+    if($('#mAddSpouse')) $('#mAddSpouse').value = '';
+    if($('#mAddPhoto')) $('#mAddPhoto').value = '';
+    if($('#mAddPhotoFile')) $('#mAddPhotoFile').value = '';
+    if($('#mAddNote')) $('#mAddNote').value = '';
+    setMobilePhotoPreview('');
     m.classList.add('is-open');
+    m.setAttribute('aria-hidden', 'false');
     document.body.classList.add('m-modal-open');
     setTimeout(()=>{ try{ $('#mAddName').focus(); }catch{} }, 50);
   }
+
+  function openEditModal(personId){
+    if(!isAdminOn()) { toast('Նախ մուտք գործեք։'); return; }
+    const p = byId(getPeople(), personId);
+    if(!p) return;
+    _modalMode = 'edit';
+    _editPersonId = String(p.id);
+    _addParentId = p.parentId || p.fatherId || null;
+    const m = $('#mAddModal');
+    if(!m) return;
+    const title = $('#mAddTitle');
+    if(title) title.textContent = 'Խմբագրել անձին';
+    $('#mAddName').value = p.name || '';
+    $('#mAddBirth').value = p.birthYear ?? '';
+    $('#mAddDeath').value = p.deathYear ?? '';
+    const g = String(p.gender || p.sex || 'm').toLowerCase();
+    $('#mAddGender').value = (g === 'f' || g === 'female') ? 'f' : 'm';
+    if($('#mAddDeceased')) $('#mAddDeceased').value = (p.deceased || p.deathYear || p.status === 'deceased') ? 'true' : 'false';
+    if($('#mAddSpouse')) $('#mAddSpouse').value = p.spouse || '';
+    const photoVal = p.photoUrl || p.photo || '';
+    if($('#mAddPhoto')) $('#mAddPhoto').value = photoVal;
+    if($('#mAddPhotoFile')) $('#mAddPhotoFile').value = '';
+    if($('#mAddNote')) $('#mAddNote').value = p.note || '';
+    setMobilePhotoPreview(photoVal);
+    m.classList.add('is-open');
+    m.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('m-modal-open');
+    setTimeout(()=>{ try{ $('#mAddName').focus(); }catch{} }, 50);
+  }
+
   function closeAddModal(){
     const m = $('#mAddModal');
     if(!m) return;
     m.classList.remove('is-open');
+    m.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('m-modal-open');
     _addParentId = null;
+    _editPersonId = null;
+    _modalMode = 'add';
   }
+
   function saveAddModal(){
-    if(!_addParentId) return;
     const name = ($('#mAddName').value||'').trim();
-    if(!name){ toast('Գրի անունը'); return; }
+    if(!name){ toast('Գրեք անունը'); return; }
     const by = ($('#mAddBirth').value||'').trim();
     const dy = ($('#mAddDeath').value||'').trim();
     const g = ($('#mAddGender').value||'m').trim().toLowerCase();
+    const decSel = $('#mAddDeceased') ? $('#mAddDeceased').value === 'true' : false;
+    const spouse = ($('#mAddSpouse')?.value || '').trim();
+    const photoUrl = safeMobilePhotoUrl($('#mAddPhoto')?.value || '');
+    const note = ($('#mAddNote')?.value || '').trim();
+    const byN = by !== '' && Number.isFinite(Number(by)) ? Math.round(Number(by)) : null;
+    const dyN = dy !== '' && Number.isFinite(Number(dy)) ? Math.round(Number(dy)) : null;
+    const deceased = decSel || dyN !== null;
 
     const people = getPeople();
+    if(_modalMode === 'edit' && _editPersonId){
+      const target = byId(people, _editPersonId);
+      if(!target){ closeAddModal(); return; }
+      target.name = name;
+      target.birthYear = byN;
+      target.deathYear = dyN;
+      target.deceased = deceased;
+      target.status = deceased ? 'deceased' : 'alive';
+      target.gender = (g==='f') ? 'f' : 'm';
+      target.sex = (g==='f') ? 'F' : 'M';
+      target.spouse = spouse;
+      target.photoUrl = photoUrl;
+      target.note = note;
+      setPeople(people);
+      closeAddModal();
+      toast('✅ Պահպանվեց');
+      renderFocusTree({animateIn:false});
+      return;
+    }
+
+    if(!_addParentId) return;
+    const parentObj = byId(people, _addParentId);
     const child = {
-      id: nextId(people),
+      id: genMobileId(),
       name,
       parentId: _addParentId,
       fatherId: _addParentId,
+      clan: parentObj?.clan || null,
       gender: (g==='f') ? 'f' : 'm',
+      sex: (g==='f') ? 'F' : 'M',
+      birthYear: byN,
+      deathYear: dyN,
+      deceased,
+      status: deceased ? 'deceased' : 'alive',
+      spouse,
+      photoUrl,
+      note,
     };
-    const byN = Number(by);
-    const dyN = Number(dy);
-    if(Number.isFinite(byN) && by) child.birthYear = byN;
-    if(Number.isFinite(dyN) && dy) child.deathYear = dyN;
 
     people.push(child);
     setPeople(people);
     closeAddModal();
     toast('✅ Ավելացվեց');
-    // keep focus on parent, just re-render
     renderFocusTree({animateIn:false, highlightId: child.id});
   }
 
@@ -743,12 +883,14 @@ document.addEventListener('click', (e)=>{
     if(!m) { if(confirm(`Ջնջե՞լ՝ ${label} ?`)) quickDeletePerson(_confirmDeleteId); return; }
     $('#mConfirmText').textContent = `Ջնջե՞լ՝ ${label}։`;
     m.classList.add('is-open');
+    m.setAttribute('aria-hidden', 'false');
     document.body.classList.add('m-modal-open');
   }
   function closeDeleteConfirm(){
     const m = $('#mConfirmModal');
     if(!m) return;
     m.classList.remove('is-open');
+    m.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('m-modal-open');
     _confirmDeleteId = null;
   }
@@ -758,27 +900,32 @@ document.addEventListener('click', (e)=>{
     closeDeleteConfirm();
     quickDeletePerson(id);
   }
-	function quickDeletePerson(id){
+  function quickDeletePerson(id){
     const people = getPeople();
     const p = byId(people, id);
     if(!p) return;
-    // detach children
+    const kids = getChildren(people, id);
+    if(!(p.parentId || p.fatherId) && kids.length){
+      toast('Նախ ջնջեք կամ տեղափոխեք երեխաներին։');
+      return;
+    }
+    // detach children safely from BOTH fatherId and parentId
     for(const c of people){
-      if(String(c.fatherId)===String(id)) c.fatherId = '';
+      if(String(c.fatherId||'')===String(id)) c.fatherId = p.parentId || p.fatherId || null;
+      if(String(c.parentId||'')===String(id)) c.parentId = p.parentId || p.fatherId || null;
     }
     const next = people.filter(x=>String(x.id)!==String(id));
     setPeople(next);
 
-    // if deleted was focus -> fallback to a parent/any
+    // if deleted was focus -> fallback to parent or root
     const focus = localStorage.getItem(LS.FOCUS) || '';
     if(String(focus)===String(id)){
-      const fallback = next.find(x=>x.id) || null;
+      const fallback = byId(next, p.parentId || p.fatherId) || next.find(x=>x.id) || null;
       if(fallback) localStorage.setItem(LS.FOCUS, String(fallback.id));
     }
-	    toast('🗑️ Ջնջվեց');
-	    // re-render immediately (no highlight)
-	    try{ renderFocusTree({animateIn:false}); }catch{}
-	  }
+    toast('🗑️ Ջնջվեց');
+    try{ renderFocusTree({animateIn:false}); }catch{}
+  }
 
 
   function elBubble(text, x, y, onClick){
@@ -836,6 +983,18 @@ document.addEventListener('click', (e)=>{
   return String(s).replace(/[&<>"']/g, (c)=>({
     "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
   }[c]));
+}
+
+function yearOf(v){
+  const n = Number(v);
+  return (v !== null && v !== undefined && String(v).trim() !== '' && Number.isFinite(n)) ? String(Math.round(n)) : '';
+}
+function personById(id){
+  return getPersonById(getPeople(), String(id));
+}
+function isFemale(p){
+  const g = String(p?.gender || p?.sex || '').trim().toLowerCase();
+  return g === 'f' || g === 'female';
 }
 
 function updateInfobar(person){
@@ -915,11 +1074,11 @@ function renderFocusTree(opts={}){
     if(!focus) return;
 
     // layout anchors (mobile "tree-up" feel)
-    // Focus sits lower, children grow upward (180° arc).
+    // Focus sits lower, children grow cleanly upward without overlapping the focus card.
     const cx = W/2;
-    const cy = Math.min(H-170, Math.max(170, H*0.62));
-    const parentY = Math.min(H-90, cy + 150); // parent shown below focus (when exists)
-    const childRadius = Math.min(W*0.42, 240);
+    const cy = Math.min(H - 160, Math.max(230, H * 0.64));
+    const parentY = Math.min(H - 60, cy + 165); // parent shown below focus (when exists)
+    const childRadius = Math.min(W * 0.44, 240);
 // parent
     let parent = null;
     if(focus.parentId){
@@ -964,19 +1123,17 @@ function renderFocusTree(opts={}){
         parentY-24, {active:true});
     }
 
-    // children positions around the focus (non-overlapping arc)
+    // children positions around the focus (non-overlapping upper arc)
     const n = kids.length;
     if(n){
-      // dynamic radius and minimum distance to prevent overlapping cards
-      const minDist = 132; // tuned for card width + padding
-      const baseR = Math.min(Math.min(W, H) * 0.26, 240) + Math.max(0, n-5)*10;
+      // dynamic radius and minimum distance to prevent overlapping focus or sibling cards
+      const minDist = 152;
+      const baseR = Math.max(185, Math.min(W, H) * 0.30) + Math.max(0, n - 4) * 14;
 
-      // If there is a parent, use a 250° arc that avoids the parent direction (top).
-      // Place children on an upper 180° arc (tree grows upward)
+      // Upper arc (215°..325°) keeps children cleanly ABOVE the focus card even when n=2
       let angles = [];
-      const span = 180; // upper half
-      const startA = 270 - span/2; // 180
-      const endA   = 270 + span/2; // 360
+      const span = n <= 2 ? 76 : Math.min(126, 76 + (n - 2) * 14);
+      const startA = 270 - span/2;
       if(n===1){
         angles = [270];
       }else{
@@ -1013,12 +1170,14 @@ function renderFocusTree(opts={}){
       let downX=0, downY=0, downT=0, moved=false;
       const TH=10; // px
       const onDown = (e)=>{
+        if(e.target && e.target.closest && e.target.closest('.m-controls, button')) { moved = true; return; }
         moved=false;
         const p = (e.touches && e.touches[0]) ? e.touches[0] : e;
         downX = p.clientX; downY = p.clientY;
         downT = Date.now();
       };
       const onMove = (e)=>{
+        if(moved) return;
         const p = (e.touches && e.touches[0]) ? e.touches[0] : e;
         if(Math.abs(p.clientX-downX)>TH || Math.abs(p.clientY-downY)>TH) moved=true;
       };
@@ -1027,6 +1186,7 @@ function renderFocusTree(opts={}){
         if(id) setFocus(id);
       };
       const onUp = (e)=>{
+        if(e.target && e.target.closest && e.target.closest('.m-controls, button')) return;
         // treat as tap only if not moved
         if(moved) return;
         // ignore long presses
@@ -1121,28 +1281,11 @@ function renderFocusTree(opts={}){
 
   // ----- Global wiring -----
   function wireUI(){
-    // bottom nav
-    $$('.m-nav').forEach(btn=>{
-      btn.addEventListener('click', ()=>{
-        const a = btn.getAttribute('data-action');
-        if(a==='home'){
-          // focus root
-          const people = getPeople();
-          const root = getRootId(people);
-          if(root) setFocus(root);
-        }
-        if(a==='search') openSearch(true);
-        if(a==='backup') location.href = "/gen/backup.html";
-        if(a==='menu') openDrawer(true);
-      });
-      // touch fallback
-      btn.addEventListener('touchstart', ()=>{}, {passive:false});
-    });
-
-        // robust delegation fallback (some Android WebViews miss button listeners)
+    // Single clean delegated bottom nav handler (prevents duplicate open/fire)
     document.addEventListener('click', (ev)=>{
       const b = ev.target && ev.target.closest ? ev.target.closest('.m-nav') : null;
       if(!b) return;
+      ev.preventDefault();
       const a = b.getAttribute('data-action');
       if(a==='menu') openDrawer(true);
       if(a==='search') openSearch(true);
@@ -1154,15 +1297,34 @@ function renderFocusTree(opts={}){
       }
     });
 
-
-    // pointer/touch fallback (some Android browsers miss click on fast taps)
-    document.addEventListener('pointerdown', (ev)=>{
-      const b = ev.target && ev.target.closest ? ev.target.closest('.m-nav') : null;
-      if(!b) return;
-      const a = b.getAttribute('data-action');
-      if(a==='menu') openDrawer(true);
-      if(a==='search') openSearch(true);
-    }, {passive:false});
+    // Photo file upload inside mobile Add/Edit modal
+    const photoFile = $('#mAddPhotoFile');
+    if(photoFile){
+      photoFile.addEventListener('change', async ()=>{
+        const f = photoFile.files && photoFile.files[0];
+        if(!f) return;
+        try{
+          const dataUrl = await compressMobilePhoto(f);
+          if($('#mAddPhoto')) $('#mAddPhoto').value = dataUrl;
+          setMobilePhotoPreview(dataUrl);
+          toast('Լուսանկարը պատրաստ է');
+        }catch(e){
+          toast(e?.message || 'Նկարի սխալ');
+        }
+      });
+    }
+    const photoInput = $('#mAddPhoto');
+    if(photoInput){
+      photoInput.addEventListener('input', ()=>setMobilePhotoPreview(photoInput.value));
+    }
+    const photoClear = $('#mAddPhotoClear');
+    if(photoClear){
+      photoClear.addEventListener('click', ()=>{
+        if($('#mAddPhoto')) $('#mAddPhoto').value = '';
+        if($('#mAddPhotoFile')) $('#mAddPhotoFile').value = '';
+        setMobilePhotoPreview('');
+      });
+    }
 // dim close
     const dim = $('.m-dim');
     if(dim){
@@ -1177,7 +1339,7 @@ function renderFocusTree(opts={}){
       if(act==='close-menu') openDrawer(false);
       if(act==='add-child'){
         const pid = e.target && e.target.getAttribute ? e.target.getAttribute('data-id') : null;
-        if(pid) promptAddChild(pid);
+        if(pid) openAddModal(pid);
         return;
       }
 

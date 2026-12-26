@@ -305,12 +305,14 @@ html.demo [data-action="login"]{
   display:none !important;
 }
 
-/* === HARD HIDE: Panel photo row (requested) === */
-#panel-photo,
-#panel-photo-k,
-#panel-photo-img,
-#panel-photo-link{
-  display:none !important;
+/* Panel photo row displays dynamically via panel.ui.js when a safe photo exists */
+#panel-photo img.panel-photo-thumb{
+  width:64px;
+  height:64px;
+  border-radius:50%;
+  object-fit:cover;
+  border:2px solid #55C9A5;
+  display:block;
 }
 
 

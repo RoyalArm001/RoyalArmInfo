@@ -24,18 +24,28 @@
     listActive: function () { return []; },
     getUser: function () { return null; },
     async authenticate(identifier, password) {
-      const data = await apiJson("/api/gen/auth/login", {
+      return apiJson("/api/gen/auth/login", {
         method: "POST",
         body: JSON.stringify({ identifier, password }),
       });
-      return data;
     },
     async register({ username, email, fullName, password }) {
-      const data = await apiJson("/api/gen/auth/register", {
+      return apiJson("/api/gen/auth/register", {
         method: "POST",
         body: JSON.stringify({ username, email, fullName, password }),
       });
-      return data;
+    },
+    async forgotPassword(identifier) {
+      return apiJson("/api/gen/auth/forgot-password", {
+        method: "POST",
+        body: JSON.stringify({ identifier }),
+      });
+    },
+    async resetPassword(token, password) {
+      return apiJson("/api/gen/auth/reset-password", {
+        method: "POST",
+        body: JSON.stringify({ token, password }),
+      });
     },
     async logout() {
       return apiJson("/api/gen/auth/logout", { method: "POST" });
@@ -50,6 +60,15 @@
       return await apiJson("/api/gen/tree", {
         method: "POST",
         body: JSON.stringify({ people, branches, userId }),
+      });
+    },
+    async exportBackup() {
+      return await apiJson("/api/gen/backup", { method: "GET" });
+    },
+    async restoreBackup(backup) {
+      return await apiJson("/api/gen/backup", {
+        method: "POST",
+        body: JSON.stringify({ backup }),
       });
     },
   };

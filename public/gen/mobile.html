@@ -12,12 +12,12 @@
 
   <!-- CSS -->
   <!-- cache-bust to avoid stale SW/cache on mobile -->
-  <link rel="stylesheet" href="/gen/assets/css/base.css?v=97112" />
-  <link rel="stylesheet" href="/gen/assets/css/tree.css?v=97112" />
-  <link rel="stylesheet" href="/gen/assets/css/ui.css?v=97112" />
-  <link rel="stylesheet" href="/gen/assets/css/mobile.app.css?v=97112" />
-  <link rel="stylesheet" href="/gen/assets/css/bg.presets.css?v=98112" />
-  <link rel="stylesheet" href="/gen/assets/css/anim.effects.css?v=98112" />
+  <link rel="stylesheet" href="/gen/assets/css/base.css?v=v4" />
+  <link rel="stylesheet" href="/gen/assets/css/tree.css?v=v4" />
+  <link rel="stylesheet" href="/gen/assets/css/ui.css?v=v4" />
+  <link rel="stylesheet" href="/gen/assets/css/mobile.app.css?v=v4" />
+  <link rel="stylesheet" href="/gen/assets/css/bg.presets.css?v=v4" />
+  <link rel="stylesheet" href="/gen/assets/css/anim.effects.css?v=v4" />
   <style>
     html[data-loading] body > :not(#account-loading){display:none!important}
     #account-loading{position:fixed;inset:0;z-index:999999;display:grid;place-content:center;text-align:center;gap:16px;padding:24px;background:#0a2326;color:#e2fff0;font:16px/1.55 sans-serif}
@@ -127,16 +127,16 @@
 
     <div class="m-export-wrap" style="margin-top:12px;">
       <button class="m-mini-btn" id="m-auth-btn" type="button" style="width:100%;margin-bottom:8px;">Դուրս գալ</button>
-      <button class="m-mini-btn" type="button" data-action="export" style="width:100%;">Export</button>
+      <button class="m-mini-btn" type="button" data-action="export" style="width:100%;margin-bottom:8px;">Պահուստային պատճեն (Export)</button>
+      <a class="m-mini-btn" href="/?desktop=1" style="display:block;width:100%;text-align:center;text-decoration:none;box-sizing:border-box;">Desktop տեսք</a>
     </div>
-
-
-</div>
 </section>
-<div class="m-mini-row">
-  <a class="m-mini-btn" href="/gen/mobile-help.html">Օգնություն</a>
-  <a class="m-mini-btn" href="/gen/mobile-author.html">Հեղինակ</a>
+<div class="m-mini-row" style="flex-wrap:wrap;gap:8px;padding:0 14px 16px;">
   <a class="m-mini-btn" href="/gen/mobile-stats.html">Ցուցակ</a>
+  <a class="m-mini-btn" href="/gen/mobile-help.html">Օգնություն</a>
+  <a class="m-mini-btn" href="/gen/mobile-about.html">Մասին</a>
+  <a class="m-mini-btn" href="/gen/mobile-author.html">Հեղինակ</a>
+  <a class="m-mini-btn" href="/gen/mobile-contact.html">Կապ</a>
 </div>
 </aside>
 
@@ -242,38 +242,62 @@
 </script>
 
 <!-- JS -->
-<script src="/gen/assets/js/modules/users.js?v=account3"></script>
-<script src="/gen/assets/js/modules/users-ui.js?v=account4"></script>
-<script src="/gen/assets/js/mobile.app.js?v=account3"></script>
+<script src="/gen/assets/js/modules/users.js?v=v4"></script>
+<script src="/gen/assets/js/modules/users-ui.js?v=v4"></script>
+<script src="/gen/assets/js/mobile.app.js?v=v4"></script>
 
-  <!-- Add Child Modal -->
+  <!-- Add / Edit Person Modal -->
   <div id="mAddModal" class="m-modal" aria-hidden="true">
     <div class="m-modal-dim" onclick="window.MOB_CLOSE_ADD && window.MOB_CLOSE_ADD()"></div>
-    <div class="m-modal-sheet" role="dialog" aria-modal="true">
-      <h3>Ավելացնել երեխա</h3>
+    <div class="m-modal-sheet" role="dialog" aria-modal="true" style="max-height:86vh;overflow:auto;">
+      <h3 id="mAddTitle">Ավելացնել երեխա</h3>
       <div class="m-form">
         <div>
-          <label>Անուն</label>
+          <label for="mAddName">Անուն</label>
           <input id="mAddName" type="text" placeholder="օր․ Ստեփան Մարտիրոսյան" />
         </div>
         <div class="row">
           <div style="flex:1">
-            <label>Ծն․ տարեթիվ</label>
+            <label for="mAddBirth">Ծն․ տարեթիվ</label>
             <input id="mAddBirth" inputmode="numeric" placeholder="օր․ 1880" />
           </div>
           <div style="flex:1">
-            <label>Մահ․ տարեթիվ</label>
+            <label for="mAddDeath">Մահ․ տարեթիվ</label>
             <input id="mAddDeath" inputmode="numeric" placeholder="դատարկ՝ եթե ողջ" />
           </div>
         </div>
         <div class="row">
           <div style="flex:1">
-            <label>Սեռ</label>
+            <label for="mAddGender">Սեռ</label>
             <select id="mAddGender">
               <option value="m">Տղամարդ</option>
               <option value="f">Կին</option>
             </select>
           </div>
+          <div style="flex:1">
+            <label for="mAddDeceased">Կարգավիճակ</label>
+            <select id="mAddDeceased">
+              <option value="false">Կենդանի</option>
+              <option value="true">RIP</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="mAddSpouse">Ամուսին / Կին</label>
+          <input id="mAddSpouse" type="text" placeholder="օր․ Աննա (ըստ ցանկության)" />
+        </div>
+        <div>
+          <label for="mAddPhotoFile">Լուսանկար (վերբեռնել կամ URL)</label>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;">
+            <img id="mAddPhotoPreview" alt="" style="display:none;width:44px;height:44px;border-radius:10px;object-fit:cover;border:1px solid rgba(15,23,42,.15);" />
+            <input id="mAddPhotoFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" style="flex:1;min-width:160px;" />
+            <button id="mAddPhotoClear" class="m-btn" type="button" style="display:none;padding:6px 10px;">Ջնջել</button>
+          </div>
+          <input id="mAddPhoto" type="text" placeholder="https://... (ըստ ցանկության)" style="margin-top:6px;" />
+        </div>
+        <div>
+          <label for="mAddNote">Նշում</label>
+          <textarea id="mAddNote" rows="2" placeholder="զբաղմունք, քաղաք, կարևոր տվյալներ"></textarea>
         </div>
         <div class="actions">
           <button class="m-btn" type="button" onclick="window.MOB_CLOSE_ADD && window.MOB_CLOSE_ADD()">Չեղարկել</button>

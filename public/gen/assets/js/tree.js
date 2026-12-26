@@ -513,6 +513,7 @@ g.setAttribute("transform", `translate(${SHIFT.x + p.__x},${SHIFT.y + p.__y})`);
           circle.setAttribute("fill-opacity", "0");
           circle.setAttribute("stroke", "rgba(255,255,255,0.55)");
           circle.setAttribute("stroke-width", "1.6");
+          circle.style.pointerEvents = "all";
         } catch (e) {
           // fallback stays as color
         }

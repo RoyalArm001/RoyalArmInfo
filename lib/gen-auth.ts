@@ -30,7 +30,7 @@ export function hashGenPassword(password: string): { salt: string; hash: string 
 }
 
 export function verifyGenPassword(password: string, salt: string, storedHash: string): boolean {
-  if (!password || !salt || !storedHash) return false;
+  if (!password || !salt || !storedHash || password.length > 128) return false;
   let iters = PBKDF2_LEGACY_ITERS;
   let hex = storedHash;
   if (storedHash.startsWith("v3:")) {

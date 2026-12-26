@@ -24,7 +24,7 @@
 
   function isDead(p){
     if(!p) return false;
-    if(p.isDead===true || p.dead===true) return true;
+    if(p.deceased===true || p.isDead===true || p.dead===true || p.status==='deceased') return true;
     if(p.deathYear!=null && String(p.deathYear).trim()!=='') return true;
     if(p.deathDate!=null && String(p.deathDate).trim()!=='') return true;
     return false;

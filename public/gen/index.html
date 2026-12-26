@@ -3,36 +3,27 @@
 <head>
   <meta charset="UTF-8">
   <meta name="robots" content="noindex, nofollow" />
-     <link rel="icon" type="image/png" href="/gen/img/LogoArm.png">
-
+  <link rel="icon" type="image/png" href="/gen/img/LogoArm.png">
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
-
-
   <title>Տոհմածառ</title>
   <meta name="theme-color" content="#0b1220" />
   <link rel="manifest" href="/gen/manifest.webmanifest" />
-<!-- CSS (order important) -->
-<link rel="stylesheet" href="/gen/assets/css/base.css">
-<link rel="stylesheet" href="/gen/assets/css/ui.css">
-  <link rel="stylesheet" href="/gen/assets/css/anim.effects.css">
-  <link rel="stylesheet" href="/gen/assets/css/bg.presets.css">
-<link rel="stylesheet" href="/gen/assets/css/tree.css">
-<link rel="stylesheet" href="/gen/assets/css/splash.css">
-<link rel="stylesheet" href="/gen/assets/css/themes/theme.colorful.css">
-<link rel="stylesheet" href="/gen/assets/css/overrides.css">
-
-<!-- UI polish + Mobile tree-only -->
-<link rel="stylesheet" href="/gen/assets/css/ui.comfort.css">
-<link rel="stylesheet" href="/gen/assets/css/mobile.treeonly.css">
-
-  <link rel="icon" type="image/png" href="/gen/img/LogoArm.png">
-
-<link rel="stylesheet" href="/gen/assets/css/mobile.ui.css">
+  <!-- CSS (order important) -->
+  <link rel="stylesheet" href="/gen/assets/css/base.css?v=v4">
+  <link rel="stylesheet" href="/gen/assets/css/ui.css?v=v4">
+  <link rel="stylesheet" href="/gen/assets/css/anim.effects.css?v=v4">
+  <link rel="stylesheet" href="/gen/assets/css/bg.presets.css?v=v4">
+  <link rel="stylesheet" href="/gen/assets/css/tree.css?v=v4">
+  <link rel="stylesheet" href="/gen/assets/css/splash.css?v=v4">
+  <link rel="stylesheet" href="/gen/assets/css/themes/theme.colorful.css?v=v4">
+  <link rel="stylesheet" href="/gen/assets/css/overrides.css?v=v4">
+  <link rel="stylesheet" href="/gen/assets/css/ui.comfort.css?v=v4">
+  <link rel="stylesheet" href="/gen/assets/css/mobile.treeonly.css?v=v4">
+  <link rel="stylesheet" href="/gen/assets/css/mobile.ui.css?v=v4">
   <link rel="apple-touch-icon" href="/gen/img/icons/icon-192.png" />
 
   <script>
   (function () {
-    // Mobile should never stay on index (desktop-only). Redirect to mobile.html.
     const qs = new URLSearchParams(location.search);
     if (qs.get('desktop') === '1') {
       try { localStorage.setItem('ft_force_desktop_v1', '1'); } catch (e) {}
@@ -51,12 +42,22 @@
   })();
   </script>
 
-
-
   <style>
     html[data-loading] body > :not(#account-loading){display:none!important}
     #account-loading{position:fixed;inset:0;z-index:999999;display:grid;place-content:center;text-align:center;gap:16px;padding:24px;background:#0a2326;color:#e2fff0;font:16px/1.55 sans-serif}
     #account-loading a{color:#87e8c2}
+    body.gen-light{background:#f1f5f9!important;color:#0f172a!important}
+    body.gen-light #title-banner,body.gen-light #legend,body.gen-light #panel,body.gen-light #controls button,body.gen-light #controls select{background:rgba(255,255,255,.92)!important;color:#0f172a!important;border-color:rgba(15,23,42,.16)!important}
+    #controls{flex-wrap:nowrap;align-items:center;gap:6px;max-width:calc(100vw - 36px);overflow-x:auto}
+    #controls button{height:38px;padding:0 11px;flex:0 0 auto;white-space:nowrap}
+    #controls select{width:auto!important;flex:0 0 auto;height:38px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(15,23,42,.78);color:#fff;padding:0 10px;font-size:12px;font-weight:700;cursor:pointer}
+    body > #gm-open{bottom:74px!important}
+    .photo-upload-row{display:flex;align-items:center;gap:10px;margin-top:6px;flex-wrap:wrap}
+    .photo-thumb{width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid #55C9A5;display:none}
+    .panel-photo-thumb{width:64px;height:64px;border-radius:50%;object-fit:cover;border:2px solid #55C9A5;display:block}
+    .search-list{max-height:320px;overflow-y:auto;display:grid;gap:6px;margin-top:10px}
+    .search-item{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;padding:9px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(15,23,42,.65);color:#f8fafc;cursor:pointer}
+    .search-item:hover{border-color:#55C9A5;background:rgba(85,201,165,.14)}
   </style>
   <link rel="stylesheet" href="/gen/assets/css/mcp.css?v=1">
   <script defer src="/gen/assets/js/mcp.js?v=1"></script>
@@ -75,10 +76,7 @@
           </feMerge>
         </filter>
       </defs>
-
-      <!-- viewport is pan/zoom target -->
       <g id="tree-viewport">
-        <!-- tree-group is content -->
         <g id="tree-group"></g>
       </g>
     </svg>
@@ -86,7 +84,7 @@
 
   <!-- UI -->
   <div id="title-banner">
-    <div class="title">Տոհմածառ</div>
+    <div class="title" data-gen-i18n="title">Տոհմածառ</div>
     <div class="subtitle" id="title-subtitle">—</div>
     <div class="title-clock" id="title-clock">--:--</div>
   </div>
@@ -98,8 +96,19 @@
   <div id="controls">
     <button id="zoom-in" title="Մոտեցնել">+</button>
     <button id="zoom-out" title="Հեռացնել">−</button>
-    <button id="reset-view" title="Reset">⟲</button>
-    <button id="btn-logout" title="Դուրս գալ">Դուրս գալ</button>
+    <button id="reset-view" title="Կենտրոնացնել">⟲</button>
+    <button id="btn-fullscreen" title="Ամբողջ էկրան">⛶</button>
+    <button id="btn-search" title="Փնտրել">🔎</button>
+    <button id="btn-stats" title="Վիճակագրություն">📊</button>
+    <button id="btn-backup" title="Պահուստ և վերականգնում">💾</button>
+    <button id="btn-users" title="Կարգավորումներ">⚙</button>
+    <button id="btn-theme" title="Մուգ / Բաց թեմա">☀</button>
+    <select id="lang-select" aria-label="Language">
+      <option value="hy">HY</option>
+      <option value="en">EN</option>
+      <option value="ru">RU</option>
+    </select>
+    <button id="btn-logout" title="Դուրս գալ" data-gen-i18n="logout">Դուրս գալ</button>
   </div>
 
   <button type="button" class="gm-launch" id="gm-open" aria-haspopup="dialog">
@@ -107,50 +116,54 @@
     <span><strong>Claude AI / MCP</strong><small>Հասանելիություն, դերեր, աշխատակիցների իրավունքներ, ախտորոշում և MCP ստուդիա</small></span>
     <span aria-hidden="true">→</span>
   </button>
-  <!-- INFO PANEL (guest/admin) -->
+
+  <!-- INFO PANEL -->
   <div id="panel" class="hidden">
     <div class="panel-head">
       <div id="panel-name">—</div>
       <button id="panel-close" title="Փակել">✕</button>
     </div>
     <div class="kv">
-      <div class="k">Ազգ</div><div class="v" id="panel-branch">—</div>
+      <div class="k">Ազգ / Ճյուղ</div><div class="v" id="panel-branch">—</div>
       <div class="k">Ծնող</div><div class="v" id="panel-parent">—</div>
+      <div class="k" id="panel-spouse-k" style="display:none;">Ամուսին</div><div class="v" id="panel-spouse" style="display:none;">—</div>
       <div class="k">Տարի</div><div class="v" id="panel-years">—</div>
+      <div class="k">Կարգավիճակ</div><div class="v" id="panel-status">—</div>
       <div class="k" id="panel-photo-k" style="display:none;">Նկար</div>
       <div class="v" id="panel-photo" style="display:none;"></div>
       <div class="k">Սոց․</div><div class="v"><a id="panel-social-link" href="#" style="font-size:12px;opacity:.8;word-break:break-all;">—</a></div>
       <div class="k">Նշում</div><div class="v" id="panel-note">—</div>
     </div>
 
-    <div class="panel-actions">
-      <button id="btn-add-child">+ Ավելացնել</button>
+    <div class="panel-actions" style="flex-wrap:wrap">
+      <button id="btn-add-child">+ Երեխա</button>
+      <button id="btn-add-parent" style="display:none">+ Ծնող</button>
       <button id="btn-edit">Խմբագրել</button>
       <button id="btn-delete" class="danger">Ջնջել</button>
     </div>
   </div>
 
-  <!-- EDIT MODAL -->
+  <!-- EDIT / ADD PERSON MODAL -->
   <div class="modal hidden" id="editModal">
     <div class="modal-card">
-      <div class="modal-title" id="m-title">Edit</div>
+      <div class="modal-title" id="m-title">Խմբագրել</div>
 
       <div class="grid two">
-        <label style="grid-column:1/-1;">Անուն
-          <input id="m-name"/>
+        <label style="grid-column:1/-1;">Անուն և ազգանուն
+          <input id="m-name" maxlength="160"/>
         </label>
 
         <label>Ծնված (տարի)
-          <input id="m-birth" type="number" placeholder="օր. 1902"/>
+          <input id="m-birth" type="number" placeholder="օր. 1952"/>
         </label>
         <label>Մահ (տարի)
-          <input id="m-death" type="number" placeholder="օր. 1980"/>
+          <input id="m-death" type="number" placeholder="օր. 2020"/>
         </label>
 
         <label>Կարգավիճակ
           <select id="m-deceased">
             <option value="false">Կենդանի</option>
-            <option value="true">RIP</option>
+            <option value="true">Մահացած (RIP)</option>
           </select>
         </label>
 
@@ -162,18 +175,31 @@
           </select>
         </label>
 
-        <label>Photo URL
-          <input id="m-photo" placeholder="https://..."/>
+        <label style="grid-column:1/-1;">Ամուսին / Կին (ըստ ցանկության)
+          <input id="m-spouse" placeholder="օր. Անահիտ" maxlength="160"/>
         </label>
-        <label>Social URL
+
+        <label style="grid-column:1/-1;display:none" id="m-parent-select-wrap">Ծնող (ազգակցական կապ)
+          <select id="m-parent-select"></select>
+        </label>
+
+        <label style="grid-column:1/-1;">Նկար (ֆայլ կամ URL)
+          <input id="m-photo" placeholder="https://... կամ վերբեռնեք նկար ստորև"/>
+          <div class="photo-upload-row">
+            <input id="m-photo-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" />
+            <img id="m-photo-preview" class="photo-thumb" alt="Photo preview" />
+            <button type="button" id="m-photo-clear" style="display:none;font-size:12px">Հեռացնել նկարը</button>
+          </div>
+        </label>
+
+        <label style="grid-column:1/-1;">Սոց․ հղում (URL)
           <input id="m-social" placeholder="https://..."/>
         </label>
 
-        <label style="grid-column:1/-1;">Նշում
+        <label style="grid-column:1/-1;">Նշում / Կենսագրություն
           <textarea id="m-note" placeholder="օր․ զբաղմունք, քաղաք, կարևոր տվյալներ"></textarea>
         </label>
 
-        <!-- Optional name for the new branch -->
         <label style="grid-column:1/-1;" id="m-branch-wrap">Ճյուղի անուն (ըստ ցանկության)
           <input id="m-branch" placeholder="օր. Ստեփանյան"/>
         </label>
@@ -182,58 +208,70 @@
       </div>
 
       <div class="actions">
-        <button id="m-cancel">Չեղարկել</button>
-        <button id="m-set-root" style="display:none">ՍԱՐՔԵԼ ԳԼՈՒԽ</button>
-        <button id="m-save" class="primary">Պահել</button>
+        <button id="m-cancel" type="button">Չեղարկել</button>
+        <button id="m-set-root" type="button" style="display:none">ՍԱՐՔԵԼ ԳԼՈՒԽ</button>
+        <button id="m-save" type="button" class="primary">Պահել</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DESKTOP SEARCH MODAL -->
+  <div class="modal hidden" id="searchModal">
+    <div class="modal-card">
+      <div class="modal-title">Փնտրել տոհմածառում</div>
+      <input id="d-search-input" type="search" placeholder="Գրեք անուն, ազգանուն կամ նշում…" autocomplete="off" />
+      <div id="d-search-results" class="search-list"></div>
+      <div class="actions">
+        <button id="d-search-close" type="button">Փակել</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS & BACKUP MODAL (restored legacy usersModal container) -->
+  <div class="modal hidden" id="usersModal">
+    <div class="modal-card" style="max-width:680px;width:95vw;max-height:88vh;overflow-y:auto">
+      <div class="modal-title">Կարգավորումներ</div>
+      <div class="modal-sub">Գույներ / Կարգավորումներ / Պահուստ / Օգնություն / Հեղինակ</div>
+      <div class="actions">
+        <button id="u-close" type="button">Փակել</button>
       </div>
     </div>
   </div>
 
   <div id="toast" class="hidden"></div>
-<script src="/gen/assets/js/store.js?v=account3"></script>
 
-<script src="/gen/assets/js/modules/users.js?v=account3"></script>
-<script src="/gen/assets/js/modules/users-ui.js?v=account4"></script>
+  <script src="/gen/assets/js/store.js?v=v4"></script>
+  <script src="/gen/assets/js/modules/users.js?v=v4"></script>
+  <script src="/gen/assets/js/modules/users-ui.js?v=v4"></script>
+  <script src="/gen/assets/js/core/autobackup.js?v=v4"></script>
+  <script src="/gen/assets/js/modules/title.banner.js?v=v4"></script>
+  <script src="/gen/assets/js/ui/title.clock.ui.js?v=v4"></script>
+  <script src="/gen/assets/js/ui/toast.ui.js?v=v4"></script>
+  <script src="/gen/assets/js/core/app.state.js?v=v4"></script>
+  <script src="/gen/assets/js/core/app.permissions.js?v=v4"></script>
+  <script src="/gen/assets/js/ui/panel.ui.js?v=v4"></script>
+  <script src="/gen/assets/js/ui/legend.ui.js?v=v4"></script>
+  <script src="/gen/assets/js/modals/person.modal.js?v=v4"></script>
+  <script src="/gen/assets/js/modules/settings-ui.js?v=v4"></script>
+  <script src="/gen/assets/js/tree.js?v=v4"></script>
+  <script src="/gen/assets/js/interaction.js?v=v4"></script>
+  <script src="/gen/assets/js/mobile.treeonly.js?v=v4"></script>
+  <script src="/gen/assets/js/mobile.center.js?v=v4"></script>
+  <script src="/gen/assets/js/core/app.boot.js?v=v4"></script>
+  <script src="/gen/assets/js/bg.preset.js?v=v4"></script>
+  <script src="/gen/assets/js/app.js?v=v4"></script>
+  <script src="/gen/assets/js/ui/modal.behavior.js?v=v4"></script>
+  <script src="/gen/assets/js/ui/mobile.header.js?v=v4"></script>
+  <script src="/gen/assets/js/ui/mobile.menu.js?v=v4"></script>
 
-
-<script src="/gen/assets/js/modules/title.banner.js?v=account3"></script>
-
-<script src="/gen/assets/js/ui/toast.ui.js?v=account3"></script>
-
-<script src="/gen/assets/js/core/app.state.js?v=account3"></script>
-<script src="/gen/assets/js/core/app.permissions.js?v=account3"></script>
-
-<script src="/gen/assets/js/ui/panel.ui.js?v=account3"></script>
-<script src="/gen/assets/js/ui/legend.ui.js?v=account3"></script>
-
-<script src="/gen/assets/js/modals/person.modal.js?v=account3"></script>
-
-<script src="/gen/assets/js/tree.js?v=account3"></script>
-<script src="/gen/assets/js/interaction.js?v=account3"></script>
-
-<!-- Mobile helpers (tree-only + center button) -->
-<script src="/gen/assets/js/mobile.treeonly.js?v=account3"></script>
-<script src="/gen/assets/js/mobile.center.js?v=account3"></script>
-
-<script src="/gen/assets/js/core/app.boot.js?v=account3"></script>
-<script src="/gen/assets/js/bg.preset.js?v=account3"></script>
-<script src="/gen/assets/js/app.js?v=account3"></script>
-
-<script src="/gen/assets/js/ui/modal.behavior.js?v=account3"></script>
-<script src="/gen/assets/js/ui/mobile.header.js?v=account3"></script>
-<script src="/gen/assets/js/ui/mobile.menu.js?v=account3"></script>
-
-
-
-<script>
-  (function(){
-    if('serviceWorker' in navigator){
-      window.addEventListener('load', function(){
-        navigator.serviceWorker.register("/gen/sw.js", { scope: "/gen/" }).catch(function(){});
-      });
-    }
-  })();
-</script>
-
+  <script>
+    (function(){
+      if('serviceWorker' in navigator){
+        window.addEventListener('load', function(){
+          navigator.serviceWorker.register("/gen/sw.js", { scope: "/gen/" }).catch(function(){});
+        });
+      }
+    })();
+  </script>
 </body>
 </html>
