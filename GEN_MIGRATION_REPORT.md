@@ -149,7 +149,15 @@ Executed against the production Next.js build (`next start`) backed by an isolat
 
 ---
 
-## 7. Notes & Optional Configuration
+## 7. Deployment Status & Optional Configuration
 
-- **Automatic Password Reset Emails:** `/api/gen/auth/forgot-password` automatically sends reset links via Resend when `RESEND_API_KEY` (and optional `RESEND_FROM_EMAIL`) is configured in Cloudflare Workers Secrets. Until `RESEND_API_KEY` is added, the UI informs users honestly and administrators can reset passwords directly from `sysadmin.royalarm.uk`.
-- **Deployment Info:** Updated immediately after pushing to `origin/main` and verifying live Cloudflare Workers deployment.
+- **Git Commit (Deployed):** `5e53a91` (`main` → `https://github.com/RoyalArm001/RoyalArmInfo`)
+- **Cloudflare Workers Deployment:** `baec76bd-f6dd-4b21-a56a-f74807e7b19e` (Version `3b51e904-38f4-4ae2-9c2b-ea66d6148309`, **100% live** at `2026-12-26T22:48:50Z`)
+- **Live Production Verification (`https://gen.royalarm.uk/`):**
+  - `/`, `/login`, `/register`, `/forgot-password`, `/reset-password`, `/mobile-{help,author,about,contact}.html`, `/gen/manifest.webmanifest`, `/gen/sw.js` (`v4`) → **`HTTP 200`**
+  - `/gate.html` → **`HTTP 302` → `/login`**
+  - `/api/gen/auth/me` → **`{"ok":true,"dbConfigured":true,"user":null}`**
+  - `/api/gen/backup`, `/api/gen/tree` (unauthenticated) → **`HTTP 401`**
+  - `/gen/data/people.js` & `/mobile-author.html` → **0 legacy family names, 0 hardcoded personal phone numbers**
+  - Sibling apps (`www.royalarm.uk`, `sysadmin.royalarm.uk`, `armeng.royalarm.uk`) → **`HTTP 200`** (zero regressions)
+- **Automatic Password Reset Emails (Optional):** `/api/gen/auth/forgot-password` automatically sends reset links via Resend when `RESEND_API_KEY` (and optional `RESEND_FROM_EMAIL`) is configured in Cloudflare Workers Secrets. Until `RESEND_API_KEY` is added, the UI informs users honestly and administrators can reset passwords directly from `sysadmin.royalarm.uk`.
