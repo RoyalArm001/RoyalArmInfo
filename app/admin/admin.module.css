@@ -10,32 +10,190 @@
 }
 
 .loginPage {
+  position: relative;
   display: grid;
   place-items: center;
-  padding: 1.25rem;
+  padding: clamp(1rem, 4vw, 2.5rem);
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 14% 16%, rgba(255, 0, 79, 0.16), transparent 30rem),
+    radial-gradient(circle at 86% 84%, rgba(56, 189, 248, 0.11), transparent 32rem),
+    radial-gradient(circle at 75% 15%, rgba(85, 201, 165, 0.08), transparent 24rem),
+    #05080d;
+}
+
+.loginGridBg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 75% 75% at 50% 50%, #000 35%, transparent 100%);
+}
+
+.loginShell {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 60rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 1.6rem;
+  overflow: hidden;
+  background: rgba(10, 15, 24, 0.82);
+  backdrop-filter: blur(22px);
+  box-shadow:
+    0 36px 95px rgba(0, 0, 0, 0.58),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.loginShowcase {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: clamp(1.75rem, 4vw, 2.75rem);
+  border-right: 1px solid rgba(148, 163, 184, 0.12);
+  background:
+    linear-gradient(155deg, rgba(255, 0, 79, 0.07) 0%, rgba(10, 16, 26, 0.35) 55%, rgba(56, 189, 248, 0.05) 100%);
+}
+
+.loginStatusPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: fit-content;
+  padding: 0.35rem 0.78rem;
+  border-radius: 999px;
+  border: 1px solid rgba(85, 201, 165, 0.28);
+  background: rgba(85, 201, 165, 0.09);
+  color: #86efac;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.statusDot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: #22c55e;
+  box-shadow: 0 0 10px rgba(34, 197, 94, 0.9);
+}
+
+.loginHeroRow {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.loginLogoWrap {
+  width: 3.6rem;
+  height: 3.6rem;
+  border-radius: 1.05rem;
+  padding: 0.15rem;
+  background: linear-gradient(135deg, rgba(255, 0, 79, 0.5), rgba(103, 232, 249, 0.4));
+  box-shadow: 0 12px 28px rgba(255, 0, 79, 0.2);
+  flex-shrink: 0;
+}
+
+.loginLogoWrap img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 0.9rem;
+}
+
+.loginHeroTitle {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(1.5rem, 3vw, 1.9rem);
+  font-weight: 850;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+
+.loginHeroHost {
+  display: block;
+  margin-top: 0.25rem;
+  color: #67e8f9;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.loginHeroDesc {
+  margin: 1.15rem 0 0;
+  color: #94a3b8;
+  font-size: 0.88rem;
+  line-height: 1.65;
+  max-width: 26rem;
+}
+
+.servicePills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 1.5rem;
+}
+
+.servicePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.34rem 0.65rem;
+  border-radius: 0.55rem;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  background: rgba(7, 11, 18, 0.65);
+  color: #cbd5e1;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.69rem;
+  font-weight: 600;
+}
+
+.servicePillDot {
+  width: 0.32rem;
+  height: 0.32rem;
+  border-radius: 999px;
+  background: #55c9a5;
+}
+
+.loginSecurityStrip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+  color: #64748b;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .loginCard {
-  width: min(100%, 27.5rem);
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  border-radius: 1.5rem;
-  padding: clamp(1.5rem, 5vw, 2.5rem);
-  background: rgba(13, 18, 27, 0.94);
-  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(1.75rem, 4vw, 2.75rem);
+  background: rgba(11, 16, 25, 0.9);
 }
 
-.loginBrand {
-  display: flex;
+.loginMobileHeader {
+  display: none;
   align-items: center;
   gap: 0.75rem;
   margin-bottom: 1.25rem;
 }
 
-.loginBrand img {
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 0.85rem;
-  flex-shrink: 0;
+.loginMobileHeader img {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.75rem;
 }
 
 .adminLabel {
@@ -52,33 +210,48 @@
   color: #f8fafc;
   font-size: 0.95rem;
   font-weight: 800;
-  margin-top: 0.15rem;
+  margin-top: 0.12rem;
 }
 
-.loginCard h1 {
+.loginCard h2 {
   margin: 0;
   color: #fff;
-  font-size: clamp(1.65rem, 6vw, 2.15rem);
+  font-size: clamp(1.4rem, 3vw, 1.7rem);
   font-weight: 800;
-  line-height: 1.2;
-  letter-spacing: -0.025em;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
 }
 
-.loginCard > p:not(.message) {
-  margin: 0.75rem 0 0;
+.loginCardSub {
+  margin: 0.45rem 0 0;
   color: #94a3b8;
-  font-size: 0.88rem;
-  line-height: 1.6;
+  font-size: 0.84rem;
+  line-height: 1.55;
 }
 
 .loginCard label,
 .formField {
   display: grid;
   gap: 0.45rem;
-  margin-top: 1.15rem;
+  margin-top: 1.2rem;
   color: #cbd5e1;
   font-size: 0.78rem;
   font-weight: 700;
+}
+
+.inputWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.inputIcon {
+  position: absolute;
+  left: 0.88rem;
+  color: #64748b;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
 }
 
 .loginCard input,
@@ -87,14 +260,39 @@
 .textArea {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid #2b384d;
-  border-radius: 0.8rem;
+  border: 1px solid #263347;
+  border-radius: 0.85rem;
   outline: none;
   color: #f8fafc;
-  background: #070b12;
-  padding: 0.78rem 0.95rem;
+  background: #060a11;
+  padding: 0.82rem 0.95rem;
   font: inherit;
-  font-size: 0.88rem;
+  font-size: 0.9rem;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
+}
+
+.inputWithIcon {
+  padding-left: 2.55rem !important;
+  padding-right: 2.75rem !important;
+}
+
+.eyeBtn {
+  position: absolute;
+  right: 0.45rem;
+  width: 2.15rem;
+  height: 2.15rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: transparent;
+  color: #94a3b8;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.eyeBtn:hover {
+  color: #fff;
+  background: rgba(148, 163, 184, 0.12);
 }
 
 .loginCard input:focus,
@@ -102,7 +300,60 @@
 .selectInput:focus,
 .textArea:focus {
   border-color: #ff004f;
-  box-shadow: 0 0 0 3px rgba(255, 0, 79, 0.14);
+  background: #070c14;
+  box-shadow: 0 0 0 3px rgba(255, 0, 79, 0.16);
+}
+
+.totpToggle {
+  margin-top: 0.85rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #67e8f9;
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  width: fit-content;
+}
+
+.totpToggle:hover {
+  text-decoration: underline;
+}
+
+.stepPill,
+.stepPillOk {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  margin-bottom: 0.75rem;
+  padding: 0.28rem 0.68rem;
+  border-radius: 999px;
+  font-size: 0.67rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.stepPill {
+  color: #fda4af;
+  border: 1px solid rgba(255, 0, 79, 0.3);
+  background: rgba(255, 0, 79, 0.1);
+}
+
+.stepPillOk {
+  color: #86efac;
+  border: 1px solid rgba(34, 197, 94, 0.34);
+  background: rgba(34, 197, 94, 0.1);
+}
+
+.totpCodeInput {
+  text-align: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+  font-size: 1.55rem !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.42em;
+  padding: 0.9rem 0.8rem 0.9rem 1.2rem !important;
 }
 
 .textArea {
@@ -117,36 +368,69 @@
   gap: 0.45rem;
   min-height: 2.75rem;
   border: 0;
-  border-radius: 0.8rem;
+  border-radius: 0.85rem;
   padding: 0.65rem 1.05rem;
   color: #fff;
-  background: #ff004f;
+  background: linear-gradient(135deg, #ff004f 0%, #e11d48 100%);
+  box-shadow: 0 8px 22px rgba(255, 0, 79, 0.24);
   font: inherit;
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   font-weight: 800;
   cursor: pointer;
-  transition: opacity 150ms ease, transform 150ms ease;
+  transition: opacity 150ms ease, transform 150ms ease, box-shadow 150ms ease;
 }
 
-.primaryBtn:hover:not(:disabled) { transform: translateY(-1px); opacity: 0.94; }
-.primaryBtn:disabled { opacity: 0.55; cursor: not-allowed; }
+.primaryBtn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 26px rgba(255, 0, 79, 0.32);
+}
+
+.primaryBtn:disabled { opacity: 0.55; cursor: not-allowed; box-shadow: none; }
 
 .loginSubmit {
   width: 100%;
-  min-height: 3.1rem;
-  margin-top: 1.35rem;
+  min-height: 3.05rem;
+  margin-top: 1.25rem;
 }
 
-.installBtnInline {
-  width: 100%;
-  margin-top: 0.75rem;
-}
-
-.message {
-  min-height: 1.25rem;
-  margin: 0.8rem 0 0;
-  color: #fda4af;
+.loginAlert {
+  margin: 0.85rem 0 0;
+  border: 1px solid rgba(244, 63, 94, 0.38);
+  border-radius: 0.75rem;
+  padding: 0.62rem 0.85rem;
+  color: #fecdd3;
+  background: rgba(127, 29, 29, 0.26);
   font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.loginFooterRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+  padding-top: 1.05rem;
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+.loginBackLink {
+  color: #94a3b8;
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.loginBackLink:hover { color: #f8fafc; }
+
+@media (max-width: 860px) {
+  .loginShell {
+    grid-template-columns: 1fr;
+    max-width: 28rem;
+  }
+  .loginShowcase { display: none; }
+  .loginMobileHeader { display: flex; }
 }
 
 .secondaryBtn,

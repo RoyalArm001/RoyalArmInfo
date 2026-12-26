@@ -117,6 +117,7 @@ export async function POST(request: Request) {
     if (status === 409) {
       return NextResponse.json({ ok: false, error: "Այս օգտանունը կամ էլ․ փոստը արդեն գրանցված է։" }, { status: 409 });
     }
+    console.error("[gen/register]", err instanceof Error ? err.message : String(err));
     return NextResponse.json({ ok: false, error: "Գրանցման սխալ։ Փորձեք կրկին։" }, { status: 500 });
   }
 }

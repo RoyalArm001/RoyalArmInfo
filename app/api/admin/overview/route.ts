@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isAdmin, isAdmin2faEnabled } from "../../../../lib/admin-auth";
+import { isAdmin, isAdmin2faEnabled, isAdminUsernameConfigured } from "../../../../lib/admin-auth";
 import { ECOSYSTEM_SITES } from "../../../../lib/ecosystem";
 import openFilms from "../../../../lib/kino/open-films.json";
 import { isMainDbConfigured } from "../../../../lib/main-db";
@@ -97,6 +97,7 @@ export async function GET(request: NextRequest) {
       },
       security: {
         adminPasswordSet: Boolean(process.env.ROYALARM_IT_ADMIN_PASSWORD),
+        adminUsernameSet: isAdminUsernameConfigured(),
         adminSessionSecretSet: Boolean(process.env.ROYALARM_IT_SESSION_SECRET),
         admin2faEnabled: isAdmin2faEnabled(),
         genSessionSecretSet: Boolean(process.env.GEN_SESSION_SECRET || process.env.MAIN_DB_API_TOKEN),

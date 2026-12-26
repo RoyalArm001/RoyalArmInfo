@@ -4,7 +4,13 @@ import { callMainDb } from "./main-db";
 
 export const GEN_SESSION_COOKIE = "royalarm_gen_session";
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-const PBKDF2_ITERS = 210_000;
+// Cloudflare Workers (workerd) rejects PBKDF2 iterations > 100,000 and the
+// Free plan enforces tight per-request CPU limits (~10ms). Keep new hashes
+// parameterized (v3:<iters>:<hex>) at 10,000 SHA-512 iterations (matching
+// HayLingo) while retaining backward-compatible verification for v2/legacy.
+const PBKDF2_ITERS = 10_000;
+const PBKDF2_V2_ITERS = 210_000;
+const PBKDF2_LEGACY_ITERS = 12_000;
 
 const fallbackSecret = randomBytes(32).toString("hex");
 
@@ -20,14 +26,26 @@ function deriveSigningKey(): Buffer {
 export function hashGenPassword(password: string): { salt: string; hash: string } {
   const salt = randomBytes(16).toString("hex");
   const hash = pbkdf2Sync(password, salt, PBKDF2_ITERS, 64, "sha512").toString("hex");
-  return { salt, hash: `v2:${hash}` };
+  return { salt, hash: `v3:${PBKDF2_ITERS}:${hash}` };
 }
 
 export function verifyGenPassword(password: string, salt: string, storedHash: string): boolean {
   if (!password || !salt || !storedHash) return false;
-  const isV2 = storedHash.startsWith("v2:");
-  const hex = isV2 ? storedHash.slice(3) : storedHash;
-  const candidate = pbkdf2Sync(password, salt, isV2 ? PBKDF2_ITERS : 12_000, 64, "sha512");
+  let iters = PBKDF2_LEGACY_ITERS;
+  let hex = storedHash;
+  if (storedHash.startsWith("v3:")) {
+    const parts = storedHash.split(":");
+    const parsedIters = Number(parts[1]);
+    if (parts.length !== 3 || !Number.isInteger(parsedIters) || parsedIters < 1_000 || parsedIters > 100_000) {
+      return false;
+    }
+    iters = parsedIters;
+    hex = parts[2];
+  } else if (storedHash.startsWith("v2:")) {
+    iters = PBKDF2_V2_ITERS;
+    hex = storedHash.slice(3);
+  }
+  const candidate = pbkdf2Sync(password, salt, iters, 64, "sha512");
   const expected = Buffer.from(hex, "hex");
   return expected.length === candidate.length && timingSafeEqual(candidate, expected);
 }

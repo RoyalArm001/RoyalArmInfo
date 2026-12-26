@@ -34,6 +34,18 @@ function Icon({ name, size = 17 }) {
       return <svg {...props}><rect x="2" y="2" width="20" height="20" rx="2"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/></svg>;
     case "download":
       return <svg {...props}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>;
+    case "lock":
+      return <svg {...props}><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>;
+    case "eye":
+      return <svg {...props}><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>;
+    case "eyeOff":
+      return <svg {...props}><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>;
+    case "shield":
+      return <svg {...props}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>;
+    case "user":
+      return <svg {...props}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>;
+    case "arrowRight":
+      return <svg {...props}><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>;
     default:
       return null;
   }
@@ -125,9 +137,12 @@ function Switch({ checked, onChange, tone = "danger", label }) {
 }
 
 export default function AdminPage() {
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [totp, setTotp] = useState("");
-  const [needs2fa, setNeeds2fa] = useState(false);
+  const [authStep, setAuthStep] = useState("credentials"); // "credentials" | "totp"
+  const [challengeToken, setChallengeToken] = useState("");
 
   const [overview, setOverview] = useState(null);
   const [controls, setControls] = useState(null);
@@ -308,19 +323,38 @@ export default function AdminPage() {
     event.preventDefault();
     setLoading(true);
     try {
+      const payload =
+        authStep === "totp"
+          ? { challengeToken, totp }
+          : { username, password };
       const response = await fetch("/api/admin/login", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ password, totp: totp || undefined }),
+        body: JSON.stringify(payload),
       });
       const result = await response.json();
       if (!response.ok) {
-        if (result.requires2fa) setNeeds2fa(true);
-        notify(result.error || "Սխալ գաղտնաբառ։", true);
+        if (result.resetToPassword) {
+          setAuthStep("credentials");
+          setChallengeToken("");
+          setTotp("");
+        }
+        notify(result.error || "Սխալ տվյալներ։", true);
         return;
       }
+      if (result.step === "totp" && result.challengeToken) {
+        setChallengeToken(result.challengeToken);
+        setPassword("");
+        setTotp("");
+        setAuthStep("totp");
+        setNotice(null);
+        return;
+      }
+      setUsername("");
       setPassword("");
       setTotp("");
+      setChallengeToken("");
+      setAuthStep("credentials");
       setNotice(null);
       await load();
       runHealthProbe();
@@ -329,6 +363,13 @@ export default function AdminPage() {
     } finally {
       setLoading(false);
     }
+  }
+
+  function backToCredentials() {
+    setAuthStep("credentials");
+    setChallengeToken("");
+    setTotp("");
+    setNotice(null);
   }
 
   async function logout() {
@@ -582,41 +623,168 @@ export default function AdminPage() {
   const activeNav = NAV_ITEMS.find((n) => n.id === activeTab) || NAV_ITEMS[0];
 
   if (!authenticated) {
+    const managedHosts = [
+      "www.royalarm.uk",
+      "ai.royalarm.uk",
+      "shop.royalarm.uk",
+      "it.royalarm.uk",
+      "armeng.royalarm.uk",
+      "kinoarm.royalarm.uk",
+      "film.royalarm.uk",
+      "gen.royalarm.uk",
+      "db.royalarm.uk",
+    ];
     return (
       <main id="main-content" data-admin-page className={styles.loginPage}>
-        <form onSubmit={login} className={styles.loginCard}>
-          <div className={styles.loginBrand}>
-            <img src="/assets/sysadmin/icon-192.svg" alt="RoyalArm Control" width={44} height={44} />
+        <div className={styles.loginGridBg} aria-hidden="true" />
+        <div className={styles.loginShell}>
+          <section className={styles.loginShowcase} aria-label="RoyalArm Control">
             <div>
-              <span className={styles.adminLabel}>sysadmin.royalarm.uk</span>
-              <span className={styles.brandName}>RoyalArm Control App</span>
+              <span className={styles.loginStatusPill}>
+                <span className={styles.statusDot} aria-hidden="true" />
+                Համակարգն ակտիվ է
+              </span>
+              <div className={styles.loginHeroRow}>
+                <div className={styles.loginLogoWrap}>
+                  <img src="/assets/sysadmin/icon-192.svg" alt="RoyalArm Control" width={54} height={54} />
+                </div>
+                <div>
+                  <h1 className={styles.loginHeroTitle}>RoyalArm Control</h1>
+                  <span className={styles.loginHeroHost}>sysadmin.royalarm.uk</span>
+                </div>
+              </div>
+              <p className={styles.loginHeroDesc}>
+                Բոլոր կայքերի, հավելվածների, գրանցված օգտատերերի, հայտերի, push ծանուցումների և բազաների մեկ պաշտպանված կառավարման կենտրոն։
+              </p>
+              <div className={styles.servicePills}>
+                {managedHosts.map((host) => (
+                  <span key={host} className={styles.servicePill}>
+                    <span className={styles.servicePillDot} aria-hidden="true" />
+                    {host}
+                  </span>
+                ))}
+              </div>
             </div>
-          </div>
-          <h1>Մուտք կառավարման համակարգ</h1>
-          <p>Բոլոր կայքերի, հավելվածների, գրանցված օգտատերերի, հայտերի և բազաների մեկ միասնական կառավարման կենտրոն։</p>
-          <label>
-            <span>Գաղտնաբառ</span>
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
-          </label>
-          <label>
-            <span>2FA կոդ {needs2fa ? "(պարտադիր)" : "(եթե միացված է)"}</span>
-            <input type="text" inputMode="numeric" maxLength={6} value={totp} onChange={(e) => setTotp(e.target.value)} placeholder="123456" />
-          </label>
-          <button type="submit" className={`${styles.primaryBtn} ${styles.loginSubmit}`} disabled={loading}>
-            {loading ? "Ստուգվում է…" : "Մուտք գործել"}
-          </button>
-          {!isInstalled && (
-            <button type="button" className={`${styles.secondaryBtn} ${styles.installBtnInline}`} onClick={triggerInstall}>
-              <Icon name="download" size={15} />
-              Տեղադրել որպես App (Android / iOS / PC)
-            </button>
-          )}
-          <p className={styles.message} aria-live="polite">{notice?.text || ""}</p>
-        </form>
+            <div className={styles.loginSecurityStrip}>
+              <span>HTTPS</span>
+              <span>HMAC Session</span>
+              <span>Noindex</span>
+              <span>Audit Log</span>
+            </div>
+          </section>
+
+          <form onSubmit={login} className={styles.loginCard}>
+            <div className={styles.loginMobileHeader}>
+              <img src="/assets/sysadmin/icon-192.svg" alt="RoyalArm Control" width={40} height={40} />
+              <div>
+                <span className={styles.adminLabel}>sysadmin.royalarm.uk</span>
+                <span className={styles.brandName}>RoyalArm Control</span>
+              </div>
+            </div>
+
+            {authStep === "credentials" ? (
+              <>
+                <span className={styles.stepPill}>Քայլ 1 / 2 · Մուտքի տվյալներ</span>
+                <h2>Մուտք համակարգ</h2>
+                <p className={styles.loginCardSub}>Մուտքագրեք մուտքանունն ու գաղտնաբառը։</p>
+
+                <label>
+                  <span>Մուտքանուն (Login)</span>
+                  <div className={styles.inputWrap}>
+                    <span className={styles.inputIcon}><Icon name="user" size={16} /></span>
+                    <input
+                      type="text"
+                      className={styles.inputWithIcon}
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      autoComplete="username"
+                      placeholder="Մուտքանուն"
+                    />
+                  </div>
+                </label>
+
+                <label>
+                  <span>Գաղտնաբառ</span>
+                  <div className={styles.inputWrap}>
+                    <span className={styles.inputIcon}><Icon name="lock" size={16} /></span>
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      className={styles.inputWithIcon}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      autoComplete="current-password"
+                      placeholder="Մուտքագրեք գաղտնաբառը"
+                      required
+                    />
+                    <button
+                      type="button"
+                      className={styles.eyeBtn}
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? "Թաքցնել գաղտնաբառը" : "Ցույց տալ գաղտնաբառը"}
+                    >
+                      <Icon name={showPassword ? "eyeOff" : "eye"} size={16} />
+                    </button>
+                  </div>
+                </label>
+
+                <button type="submit" className={`${styles.primaryBtn} ${styles.loginSubmit}`} disabled={loading}>
+                  <span>{loading ? "Ստուգվում է…" : "Շարունակել"}</span>
+                  {!loading && <Icon name="arrowRight" size={16} />}
+                </button>
+              </>
+            ) : (
+              <>
+                <span className={styles.stepPillOk}>Քայլ 2 / 2 · Երկքայլ պաշտպանություն</span>
+                <h2>Մուտքագրեք 2FA կոդը</h2>
+                <p className={styles.loginCardSub}>Բացեք Authenticator հավելվածը և մուտքագրեք ընթացիկ 6-նիշանոց կոդը։</p>
+
+                <label>
+                  <span>TOTP հաստատման կոդ</span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]{6}"
+                    maxLength={6}
+                    autoFocus
+                    className={styles.totpCodeInput}
+                    value={totp}
+                    onChange={(e) => setTotp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    placeholder="••••••"
+                    autoComplete="one-time-code"
+                    required
+                  />
+                </label>
+
+                <button type="submit" className={`${styles.primaryBtn} ${styles.loginSubmit}`} disabled={loading || totp.length !== 6}>
+                  <span>{loading ? "Հաստատվում է…" : "Հաստատել մուտքը"}</span>
+                  {!loading && <Icon name="arrowRight" size={16} />}
+                </button>
+
+                <button type="button" className={styles.totpToggle} onClick={backToCredentials}>
+                  ← Վերադառնալ մուտքանվան էջ
+                </button>
+              </>
+            )}
+
+            {notice?.text ? (
+              <p className={styles.loginAlert} role="alert" aria-live="polite">{notice.text}</p>
+            ) : null}
+
+            <div className={styles.loginFooterRow}>
+              <a href="https://www.royalarm.uk/" className={styles.loginBackLink}>← royalarm.uk</a>
+              {!isInstalled && (
+                <button type="button" className={styles.secondaryBtn} onClick={triggerInstall} style={{ minHeight: "2.15rem", padding: "0.38rem 0.72rem", fontSize: "0.73rem" }}>
+                  <Icon name="download" size={14} />
+                  Տեղադրել App
+                </button>
+              )}
+            </div>
+          </form>
+        </div>
 
         {installHintOpen && (
           <div className={styles.modalBackdrop} onClick={() => setInstallHintOpen(false)}>
-            <div className={styles.modalCard} onClick={(e) => e.stopPropagation()}>
+            <div className={styles.modalCard} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
               <h3>Տեղադրել RoyalArm Control App</h3>
               <p>
                 <strong>Android (Chrome):</strong> ⋮ → «Տեղադրել հավելվածը / Add to Home screen»։<br />
@@ -764,13 +932,21 @@ export default function AdminPage() {
                 <article className={styles.card}>
                   <h2>Անվտանգության վիճակ</h2>
                   <dl className={styles.details}>
+                    <Field label="Admin մուտքանուն"><Badge ok={overview.security.adminUsernameSet} labelOk="Դրված է" labelOff="Ոչ պարտադիր" /></Field>
                     <Field label="Admin գաղտնաբառ"><Badge ok={overview.security.adminPasswordSet} labelOk="Դրված է" /></Field>
                     <Field label="Session գաղտնիք"><Badge ok={overview.security.adminSessionSecretSet} labelOk="Դրված է" /></Field>
-                    <Field label="Admin 2FA (TOTP)"><Badge ok={overview.security.admin2faEnabled} labelOk="Միացված" labelOff="Անջատված" /></Field>
+                    <Field label="Admin 2FA (TOTP)">
+                      <Badge ok={overview.security.admin2faEnabled} labelOk="Միացված" labelOff="Անջատված" />
+                    </Field>
                     <Field label="Headers & CSP"><Badge ok={overview.security.cspActive} labelOk="Ակտիվ" /></Field>
                     <Field label="GEN noindex"><Badge ok={overview.security.genNoIndex} labelOk="Պաշտպանված" /></Field>
                     <Field label="PIN gate հեռացված"><Badge ok={overview.security.pinGateRemoved} labelOk="Այո" /></Field>
                   </dl>
+                  {!overview.security.admin2faEnabled && (
+                    <p style={{ marginTop: "0.85rem", fontSize: "0.75rem", color: "#fcd34d" }}>
+                      2FA-ն միացնելու համար Cloudflare Secrets-ում ավելացրեք <code>ROYALARM_IT_ADMIN_TOTP_SECRET</code> (նույն Base32 բանալին, որն ավելացրել եք հեռախոսում)։
+                    </p>
+                  )}
                 </article>
               </div>
 
