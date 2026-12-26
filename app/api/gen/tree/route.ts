@@ -20,6 +20,7 @@ export async function GET(request: Request) {
     return NextResponse.json(
       {
         ok: true,
+        userId,
         people: Array.isArray(tree.people) ? tree.people : null,
         branches: Array.isArray(tree.branches) ? tree.branches : null,
         updatedAt: tree.updatedAt ?? null,
@@ -55,6 +56,11 @@ export async function POST(request: Request) {
     body = JSON.parse(raw) as Record<string, unknown>;
   } catch {
     return NextResponse.json({ ok: false, error: "Invalid JSON" }, { status: 400 });
+  }
+
+  // A second tab can change the HttpOnly session while the first is editing.
+  if (body.userId !== userId) {
+    return NextResponse.json({ ok: false, error: "Account changed" }, { status: 409 });
   }
 
   const people = Array.isArray(body.people) ? body.people : null;

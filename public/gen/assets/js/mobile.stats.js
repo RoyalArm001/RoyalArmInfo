@@ -53,7 +53,7 @@
   }
 
   function getPeople(){
-    const raw = localStorage.getItem(LS_PEOPLE);
+    const raw = sessionStorage.getItem(LS_PEOPLE);
     const arr = jparse(raw || '[]', []);
     if(Array.isArray(arr) && arr.length) return arr.filter(Boolean);
 
@@ -271,6 +271,9 @@
     renderClans(people);
   }
 
-  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) run(); });
-  run();
+  window.FTGenSync.ready.then(ready => {
+    if (!ready) return;
+    document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) run(); });
+    run();
+  });
 })();

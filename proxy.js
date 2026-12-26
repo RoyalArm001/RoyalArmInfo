@@ -3,8 +3,12 @@ import { robotsText } from "./lib/crawl";
 import { publisher } from "./lib/kino/ads";
 import openFilms from "./lib/kino/open-films.json";
 import { applySecurityHeaders } from "./lib/security";
+import { getGenSessionUserId } from "./lib/gen-auth";
+import genAccount from "./features/gen/account.html";
 import genDesktop from "./public/gen/index.html";
 import genMobile from "./public/gen/mobile.html";
+import genStats from "./public/gen/mobile-stats.html";
+import genBackup from "./public/gen/backup.html";
 
 const KINO_STATIC_KEYS = new Set(openFilms.map((f) => `${f.media_type}:${f.slug}`));
 
@@ -288,19 +292,34 @@ export function proxy(request) {
       });
     }
 
-    // Serve the two bundled documents directly (webpack asset/source in
+    // Serve the bundled documents directly (webpack asset/source in
     // next.config.mjs). A rewrite to public/gen/index.html can otherwise
     // fall through to the portfolio's not-found page behind the tunnel.
     const desktop = ["/", "/gen", "/gen/", "/index.html", "/gen/index.html"].includes(pathname);
     const mobile = pathname === "/mobile.html" || pathname === "/gen/mobile.html";
-    if (desktop || mobile) {
+    const login = pathname === "/login" || pathname === "/gen/login";
+    const register = pathname === "/register" || pathname === "/gen/register";
+    const stats = pathname === "/mobile-stats.html" || pathname === "/gen/mobile-stats.html";
+    const backup = pathname === "/backup.html" || pathname === "/gen/backup.html";
+    if (desktop || mobile || login || register || stats || backup) {
       if (request.method !== "GET" && request.method !== "HEAD") {
         return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
       }
-      const html = mobile ? genMobile : genDesktop;
+      const authenticated = !!getGenSessionUserId(request);
+      let html = genAccount;
+      if (login) {
+        html = genAccount.replace('data-view="register"', 'data-view="login"')
+          .replace("<title>Գրանցում", "<title>Մուտք");
+      } else if (authenticated && !register) {
+        if (mobile) html = genMobile;
+        else if (stats) html = genStats;
+        else if (backup) html = genBackup;
+        else html = genDesktop;
+      }
       const headers = new Headers({
         "Content-Type": "text/html; charset=utf-8",
-        "Cache-Control": "no-store",
+        "Cache-Control": "private, no-store",
+        Vary: "Cookie",
         "X-Robots-Tag": "noindex, nofollow",
       });
       applySecurityHeaders(headers, { isHttps: isHttpsRequest(request), hostname });

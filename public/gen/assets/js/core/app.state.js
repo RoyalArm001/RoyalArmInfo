@@ -4,9 +4,9 @@
   const BRANCHES_KEY="ft_branches_v1";
 
   const jparse=(r,f)=>{try{return JSON.parse(r);}catch{return f;}};
-  const jstore=(k,v)=>localStorage.setItem(k, JSON.stringify(v));
+  const jstore=(k,v)=>sessionStorage.setItem(k, JSON.stringify(v));
 
-  function getSession(){ return jparse(localStorage.getItem(SESSION_KEY), null); }
+  function getSession(){ return jparse(sessionStorage.getItem(SESSION_KEY), null); }
   function setPeople(arr){
     // Persist + keep in-memory FT.people in sync (some modules use fallback)
     jstore(PEOPLE_KEY, arr);
@@ -18,7 +18,7 @@
     // Mobile focus-mode override: when set, render only this subset (performance for 1000+ people)
     if(Array.isArray(window.__FT_MOBILE_PEOPLE_OVERRIDE)) return window.__FT_MOBILE_PEOPLE_OVERRIDE;
 
-    const saved=jparse(localStorage.getItem(PEOPLE_KEY), null);
+    const saved=jparse(sessionStorage.getItem(PEOPLE_KEY), null);
     if(Array.isArray(saved)){
       // sanitize legacy/demo photo URLs ("///" or embedded default avatar)
       let dirty = false;
@@ -48,7 +48,7 @@
     return JSON.parse(JSON.stringify(window.FT?.people || []));
   }
   function getBranches(){
-    const saved=jparse(localStorage.getItem(BRANCHES_KEY), null);
+    const saved=jparse(sessionStorage.getItem(BRANCHES_KEY), null);
     return Array.isArray(saved) ? saved : (window.FT?.branches || []);
   }
 

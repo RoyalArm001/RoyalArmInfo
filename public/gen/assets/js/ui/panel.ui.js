@@ -108,14 +108,24 @@
     const parent = p.parentId ? m.get(p.parentId) : null;
     const kids = (people||[]).filter(x=>x && x.parentId===p.id);
     const note = (p.note||"").trim();
-    b.innerHTML = `
-      <div class="ttl">${p.name||"—"}</div>
-      <div class="row"><span>Հայր</span><b>${parent ? (parent.name||parent.id) : "—"}</b></div>
-      <div class="row"><span>Ծն.</span><b>${p.birthYear ?? "—"}</b></div>
-      <div class="row"><span>Մահ.</span><b>${ftIsDeceased(p) ? "Այո":"Ոչ"}</b></div>
-      <div class="row"><span>Որդ.</span><b>${kids.length || "—"}</b></div>
-      ${note ? `<div class="row"><span>Նշում</span><b>${note}</b></div>` : ``}
-    `;
+    const title = document.createElement("div");
+    title.className = "ttl";
+    title.textContent = p.name || "—";
+    b.replaceChildren(title);
+    const rows = [
+      ["Հայր", parent ? (parent.name || parent.id) : "—"],
+      ["Ծն.", p.birthYear ?? "—"],
+      ["Մահ.", ftIsDeceased(p) ? "Այո" : "Ոչ"],
+      ["Որդ.", kids.length || "—"],
+    ];
+    if (note) rows.push(["Նշում", note]);
+    for (const [label, value] of rows) {
+      const row = document.createElement("div");
+      row.className = "row";
+      row.appendChild(document.createElement("span")).textContent = label;
+      row.appendChild(document.createElement("b")).textContent = value;
+      b.appendChild(row);
+    }
     b.style.left = Math.round(r.right+12)+"px";
     b.style.top  = Math.round(r.top+r.height/2-40)+"px";
     b.classList.remove("hidden");
@@ -174,7 +184,7 @@
   function setLink(el, url){
     if(!el) return;
     const u = (url||"").trim();
-    if(!u){
+    if(!/^https?:\/\//i.test(u)){
       el.textContent = "-";
       el.removeAttribute("href");
       el.style.pointerEvents="none";

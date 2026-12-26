@@ -121,15 +121,24 @@
     const kids = (people||[]).filter(x=>x && x.parentId===p.id);
 
     const note = String(p.note||"").trim();
-    b.innerHTML = `
-      <div class="ttl">${(p.name || "—")}</div>
-      <div class="row"><span>Հայր</span><b>${parent ? (parent.name || parent.id) : "—"}</b></div>
-      <div class="row"><span>Ծն.</span><b>${born}</b></div>
-      <div class="row"><span>Որդ.</span><b>${kids.length || "—"}</b></div>
-      <div class="row"><span>Մահ.</span><b>${died}</b></div>
-      ${note ? `<div class="row"><span>Նշում</span><b>${note}</b></div>` : ``}
-    `;
-
+    const title = document.createElement("div");
+    title.className = "ttl";
+    title.textContent = p.name || "—";
+    b.replaceChildren(title);
+    const rows = [
+      ["Հայր", parent ? (parent.name || parent.id) : "—"],
+      ["Ծն.", born],
+      ["Մահ.", died],
+      ["Որդ.", kids.length || "—"],
+    ];
+    if (note) rows.push(["Նշում", note]);
+    for (const [label, value] of rows) {
+      const row = document.createElement("div");
+      row.className = "row";
+      row.appendChild(document.createElement("span")).textContent = label;
+      row.appendChild(document.createElement("b")).textContent = value;
+      b.appendChild(row);
+    }
     b.style.position = "fixed";
     b.style.zIndex = "3000";
     b.style.left = Math.round(r.right + 12) + "px";

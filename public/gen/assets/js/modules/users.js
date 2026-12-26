@@ -4,11 +4,13 @@
   async function apiJson(url, opts) {
     const res = await fetch(url, Object.assign({
       credentials: "same-origin",
+      cache: "no-store",
+      signal: AbortSignal.timeout(30000),
       headers: { "Content-Type": "application/json" },
     }, opts || {}));
     const data = await res.json().catch(() => ({}));
-    if (!res.ok || data.ok === false) {
-      const err = new Error(data.error || ("HTTP " + res.status));
+    if (!res.ok || data?.ok !== true) {
+      const err = new Error(data?.error || "Սերվերի պատասխանը սխալ է։");
       err.status = res.status;
       throw err;
     }
@@ -28,27 +30,26 @@
       });
       return data;
     },
-    async register({ username, email, fullName, password, people, branches }) {
+    async register({ username, email, fullName, password }) {
       const data = await apiJson("/api/gen/auth/register", {
         method: "POST",
-        body: JSON.stringify({ username, email, fullName, password, people, branches }),
+        body: JSON.stringify({ username, email, fullName, password }),
       });
       return data;
     },
     async logout() {
-      await fetch("/api/gen/auth/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
+      return apiJson("/api/gen/auth/logout", { method: "POST" });
     },
     async me() {
-      const res = await fetch("/api/gen/auth/me", { credentials: "same-origin", cache: "no-store" });
-      return await res.json().catch(() => ({ ok: false, user: null }));
+      return apiJson("/api/gen/auth/me", { method: "GET" });
     },
     async fetchTree() {
       return await apiJson("/api/gen/tree", { method: "GET" });
     },
-    async saveTree(people, branches) {
+    async saveTree(people, branches, userId) {
       return await apiJson("/api/gen/tree", {
         method: "POST",
-        body: JSON.stringify({ people, branches }),
+        body: JSON.stringify({ people, branches, userId }),
       });
     },
   };

@@ -22,6 +22,6 @@ export async function GET(request: Request) {
     }
     return NextResponse.json({ ok: true, dbConfigured: true, user: publicGenUser(row) });
   } catch {
-    return NextResponse.json({ ok: true, dbConfigured: true, user: null });
+    return NextResponse.json({ ok: false, error: "Հնարավոր չէ ստուգել հաշիվը։" }, { status: 503 });
   }
 }

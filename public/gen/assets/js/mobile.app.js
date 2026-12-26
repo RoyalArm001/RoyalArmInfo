@@ -26,15 +26,13 @@
     BG_ANIM: 'ft_mobile_bg_anim_v1',
     COLOR_ROOT: 'ft_mobile_color_root_v1',
     COLOR_CHILD: 'ft_mobile_color_child_v1',
-    ADMIN_AUTO: 'ft_mobile_admin_autologin_v1',
   };
 
   const LIMIT_CHILDREN = 10; // show up to N children around focus (rest becomes +N bubble)
 
   
   function isAdminOn(){
-    if (localStorage.getItem('ft_session_v1')) return true;
-    return readBool(LS.ADMIN_AUTO, false);
+    return !!sessionStorage.getItem('ft_session_v1');
   }
 
   function toast(msg){
@@ -71,19 +69,19 @@ function jparse(s, fallback){ try{return JSON.parse(s);}catch{ return fallback; 
 
   // ----- Data (seed) -----
   function ensureSeed(){
-    const has = localStorage.getItem(LS.PEOPLE);
+    const has = sessionStorage.getItem(LS.PEOPLE);
     if(has && has.length>2) return;
     // Seed from data/people.js if present
     const seed = (window.FT && Array.isArray(window.FT.people)) ? window.FT.people : [];
     if(seed.length){
-      localStorage.setItem(LS.PEOPLE, jstr(seed));
+      sessionStorage.setItem(LS.PEOPLE, jstr(seed));
     } else {
-      localStorage.setItem(LS.PEOPLE, jstr([]));
+      sessionStorage.setItem(LS.PEOPLE, jstr([]));
     }
   }
 
   function getPeople(){
-    const arr = jparse(localStorage.getItem(LS.PEOPLE) || '[]', []);
+    const arr = jparse(sessionStorage.getItem(LS.PEOPLE) || '[]', []);
     const list = Array.isArray(arr) ? arr : [];
     // normalize: desktop uses fatherId, mobile uses parentId
     list.forEach(p=>{
@@ -159,7 +157,7 @@ function jparse(s, fallback){ try{return JSON.parse(s);}catch{ return fallback; 
 
     child._createdAt = Date.now();
     people.push(child);
-    try{ localStorage.setItem(LS.PEOPLE, jstr(people)); }catch{}
+    setPeople(people);
     // keep focus on parent; children will appear (ensure new one is visible)
     renderFocusTree({animateIn:true, highlightId: child.id});
     // small feedback
@@ -177,7 +175,7 @@ function jparse(s, fallback){ try{return JSON.parse(s);}catch{ return fallback; 
   }
 
   function isAdmin(){
-    return readBool(LS.ADMIN_AUTO, false);
+    return isAdminOn();
   }
 
   // ----- Preferences (UI) -----
@@ -220,7 +218,6 @@ function jparse(s, fallback){ try{return JSON.parse(s);}catch{ return fallback; 
   function initSwitches(){
     const map = {
       ft_pref_anim: LS.ANIM,
-      ft_pref_admin: LS.ADMIN_AUTO,
     };
     $$('.m-switch[data-pref]').forEach(sw=>{
       const raw = sw.getAttribute('data-pref') || '';
@@ -302,12 +299,11 @@ function exportBackupMobile(){
       "ft_mobile_bg_anim_v1",
       "ft_mobile_color_root_v1",
       "ft_mobile_color_child_v1",
-      "ft_mobile_admin_autologin_v1",
       "ft_ui_animations_v1",
     ];
     const jread = (k, fallback)=>{
       try{
-        const v = localStorage.getItem(k);
+        const v = sessionStorage.getItem(k);
         if(v===null) return fallback;
         return JSON.parse(v);
       }catch(e){
@@ -322,10 +318,10 @@ function exportBackupMobile(){
         exportedAt: new Date().toISOString(),
       },
       data: {
-        users: jread(DB_KEYS.USERS, []),
+        users: [],
         branches: jread(DB_KEYS.BRANCHES, []),
         people: jread(DB_KEYS.PEOPLE, []),
-        session: jread(DB_KEYS.SESSION, null),
+        session: null,
         prefs: PREF_KEYS.reduce((acc,k)=>{ 
           const v = localStorage.getItem(k); 
           if(v!==null) acc[k]=v; 
@@ -666,11 +662,11 @@ document.addEventListener('click', (e)=>{
   }
 
   function getPeople(){
-    const raw = localStorage.getItem(LS.PEOPLE);
+    const raw = sessionStorage.getItem(LS.PEOPLE);
     return jparse(raw, []);
   }
   function setPeople(arr){
-    localStorage.setItem(LS.PEOPLE, JSON.stringify(arr||[]));
+    sessionStorage.setItem(LS.PEOPLE, JSON.stringify(arr||[]));
     window.FTGenSync?.scheduleSave?.();
   }
   function byId(arr, id){ return arr.find(p=>String(p.id)===String(id)); }
@@ -689,7 +685,7 @@ document.addEventListener('click', (e)=>{
   let _confirmDeleteId = null;
 
   function openAddModal(parentId){
-    if(!isAdminOn()) { toast('Admin-ը անջատված է'); return; }
+    if(!isAdminOn()) { toast('Նախ մուտք գործեք։'); return; }
     _addParentId = String(parentId||'');
     const m = $('#mAddModal');
     if(!m) return promptAddChild(_addParentId);
@@ -739,7 +735,7 @@ document.addEventListener('click', (e)=>{
   }
 
   function openDeleteConfirm(id){
-    if(!isAdminOn()) { toast('Admin-ը անջատված է'); return; }
+    if(!isAdminOn()) { toast('Նախ մուտք գործեք։'); return; }
     _confirmDeleteId = String(id||'');
     const p = byId(getPeople(), _confirmDeleteId);
     const label = p ? (p.name||'') : '';
@@ -1112,8 +1108,8 @@ function renderFocusTree(opts={}){
       const pn = parentName(people, p);
       const years = (p.birthYear||p.deathYear) ? `${p.birthYear||'—'}–${p.deathYear||'—'}` : '';
       row.innerHTML = `
-        <div class="m-res-n">${(p.name||'—')}${(nameCount[normalize(p.name)]>1 && pn) ? ` — ${pn}ի ${(p.gender==='F')?'դուստրը':'տղան'}` : ''}</div>
-        <div class="m-res-s">${years}${(nameCount[normalize(p.name)]>1 && pn) ? '' : (pn ? ` • Հայր՝ ${pn}` : '')}</div>
+        <div class="m-res-n">${escapeHtml(p.name||'—')}${(nameCount[normalize(p.name)]>1 && pn) ? ` — ${escapeHtml(pn)}ի ${(p.gender==='F')?'դուստրը':'տղան'}` : ''}</div>
+        <div class="m-res-s">${escapeHtml(years)}${(nameCount[normalize(p.name)]>1 && pn) ? '' : (pn ? ` • Հայր՝ ${escapeHtml(pn)}` : '')}</div>
       `;
       row.addEventListener('click', ()=>{
         openSearch(false);
@@ -1208,7 +1204,8 @@ function renderFocusTree(opts={}){
     }
   }
 
-  function boot(){
+  async function boot(){
+    if (!await window.FTGenSync.ready) return;
     ensureSeed();
     applyPrefs();
     updateColorLabels();

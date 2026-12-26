@@ -32,20 +32,15 @@
 
       <section class="gate-step" style="display:block;">
         <p class="gate-text">Ընտրեք ձեր <b>backup .json</b> ֆայլը և սեղմեք «Վերականգնել»։</p>
-        <p class="gate-text small-note">Նշում․ Import-ը չի պահանջում մուտք կամ գրանցում։ Տվյալները վերականգնվում են ձեր բրաուզերի localStorage-ում, հետո բացվում է հիմնական ծառը։</p>
+        <p class="gate-text small-note">Հաստատելուց հետո ֆայլի տվյալները կփոխարինեն ձեր հաշվի տոհմածառը։</p>
 
         <div class="gate-card" style="margin-top:12px;">
           <label class="gate-label">Backup ֆայլ (.json)</label>
           <input id="backup-file" type="file" accept="application/json" class="gate-input"/>
 
-          <label class="gate-label" style="display:flex; align-items:center; gap:10px; margin-top:10px;">
-            <input id="keep-session" type="checkbox" style="width:16px; height:16px;" />
-            <span>Պահել session-ը (եթե պետք է)</span>
-          </label>
-
           <div class="gate-actions" style="margin-top:14px;">
             <button id="btn-restore" class="btn primary">Վերականգնել</button>
-            <button id="btn-back" class="btn">Հետ (Մուտք)</button>
+            <button id="btn-back" class="btn">Հետ</button>
           </div>
 
           <div class="gate-note" id="restore-note" style="margin-top:10px;"></div>
@@ -57,13 +52,14 @@
   </div>
 
   <script src="/gen/assets/js/bg.preset.js"></script>
-  <script src="/gen/assets/js/backup.page.js"></script>
+  <script src="/gen/assets/js/modules/users.js?v=account3"></script>
+  <script src="/gen/assets/js/backup.page.js?v=account3"></script>
 
 <script>
   (function(){
     if('serviceWorker' in navigator){
       window.addEventListener('load', function(){
-        navigator.serviceWorker.register('/sw.js').catch(function(){});
+        navigator.serviceWorker.register('/gen/sw.js', { scope: '/gen/' }).catch(function(){});
       });
     }
   })();

@@ -121,11 +121,11 @@
     const mart = people.find(p=>p.parentId===null);
     const isMart = mart && parent.id===mart.id;
 
-    $("#m-title") && ($("#m-title").textContent = isMart ? "Ավելացնել Ազգ (Մարտիրոսի որդի)" : "Ավելացնել Որդի");
+    $("#m-title") && ($("#m-title").textContent = isMart ? "Ավելացնել ճյուղ" : "Ավելացնել երեխա");
     const rootBtn=$("#m-set-root");
     if(rootBtn){ rootBtn.style.display="none"; rootBtn.onclick=null; }
     const wrap=document.getElementById("m-branch-wrap");
-    if(wrap) wrap.style.display = (isMart && s.role==="admin") ? "" : "none";
+    if(wrap) wrap.style.display = (isMart && canEdit(parent)) ? "" : "none";
 
     fillForm(null, parent.id);
     openModal(true);
@@ -139,9 +139,9 @@
 
       let clan = parent.clan;
 
-      // Martiros -> new clan head
+      // The signed-in owner can add a first branch to their own root.
       if(isMart){
-        if(s.role!=="admin"){ toast("Միայն Admin-ը կարող է ազգ ստեղծել"); return; }
+
         const raw = d.clanName || d.name;
         const slug = raw.toLowerCase().replace(/\s+/g,"-").replace(/[^\u0531-\u0587a-z0-9\-]/g,"");
         if(arr.some(p=>p.parentId===mart.id && p.clan===slug)){ toast("Այս ազգը արդեն կա"); return; }
@@ -152,15 +152,15 @@
         window.FT.branches = window.FT.branches || [];
         if(!window.FT.branches.some(b=>b.clan===slug)){
           window.FT.branches.push({ clan:slug, name:raw, color:"#999999" });
-          // persist branches to localStorage so Colors tab updates immediately
+          // persist branches to sessionStorage so Colors tab updates immediately
           try{
             const BRANCHES_KEY="ft_branches_v1";
-            const saved = JSON.parse(localStorage.getItem(BRANCHES_KEY) || "null");
+            const saved = JSON.parse(sessionStorage.getItem(BRANCHES_KEY) || "null");
             const list = Array.isArray(saved) ? saved : window.FT.branches;
             if(!list.some(b=>b.clan===slug)){
               list.push({ clan:slug, name:raw, color:"#999999" });
             }
-            localStorage.setItem(BRANCHES_KEY, JSON.stringify(list));
+            sessionStorage.setItem(BRANCHES_KEY, JSON.stringify(list));
           }catch(e){}
 
         }
@@ -242,12 +242,12 @@ sex:d.sex || "",
         const root = arr.find(p=>p && p.parentId===null) || null;
         if(root && arr[idx].parentId===root.id && arr[idx].clan){
           const key = "ft_branches_v1";
-          const cur = (()=>{ try{ return JSON.parse(localStorage.getItem(key) || "[]"); }catch{ return []; } })();
+          const cur = (()=>{ try{ return JSON.parse(sessionStorage.getItem(key) || "[]"); }catch{ return []; } })();
           if(Array.isArray(cur)){
             const clan = String(arr[idx].clan);
             const bidx = cur.findIndex(b=>b && String(b.clan)===clan);
             if(bidx>=0){ cur[bidx].name = arr[idx].name; }
-            localStorage.setItem(key, JSON.stringify(cur));
+            sessionStorage.setItem(key, JSON.stringify(cur));
           }
         }
       } catch(e){}

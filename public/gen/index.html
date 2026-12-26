@@ -1,15 +1,13 @@
 <!doctype html>
-<html lang="hy">
+<html lang="hy" data-loading>
 <head>
   <meta charset="UTF-8">
   <meta name="robots" content="noindex, nofollow" />
      <link rel="icon" type="image/png" href="/gen/img/LogoArm.png">
 
-  <!-- No mandatory PIN gate: open directly, optional account registration via MySQL -->
-
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
 
-  <!-- Direct entry: no PIN code required -->
+
   <title>Տոհմածառ</title>
   <meta name="theme-color" content="#0b1220" />
   <link rel="manifest" href="/gen/manifest.webmanifest" />
@@ -53,10 +51,16 @@
   })();
   </script>
 
-  <script>/* No PIN gate required */</script>
 
+
+  <style>
+    html[data-loading] body > :not(#account-loading){display:none!important}
+    #account-loading{position:fixed;inset:0;z-index:999999;display:grid;place-content:center;text-align:center;gap:16px;padding:24px;background:#0a2326;color:#e2fff0;font:16px/1.55 sans-serif}
+    #account-loading a{color:#87e8c2}
+  </style>
 </head>
 <body>
+<div id="account-loading" role="status">Բացվում է ձեր տոհմածառը… <a href="/login">Մուտք</a></div>
 <!-- TREE (CORE IDs) -->
   <div id="tree-container">
     <svg id="tree-svg" xmlns="http://www.w3.org/2000/svg">
@@ -93,10 +97,7 @@
     <button id="zoom-in" title="Մոտեցնել">+</button>
     <button id="zoom-out" title="Հեռացնել">−</button>
     <button id="reset-view" title="Reset">⟲</button>
-    <button id="btn-login" title="Մուտք">Մուտք</button>
-    <button id="btn-logout" title="Դուրս գալ" style="display:none;">Դուրս</button>
-    <button id="btn-users" title="Կարգարումներ" style="display:none;">Կարգարումներ</button>
-    <button id="btn-exit-demo" title="Դեմոյից դուրս գալ" style="display:none;">Սկսել գրանցվել</button>
+    <button id="btn-logout" title="Դուրս գալ">Դուրս գալ</button>
   </div>
 
   <!-- INFO PANEL (guest/admin) -->
@@ -119,51 +120,6 @@
       <button id="btn-add-child">+ Ավելացնել</button>
       <button id="btn-edit">Խմբագրել</button>
       <button id="btn-delete" class="danger">Ջնջել</button>
-    </div>
-  </div>
-
-  <!-- LOGIN MODAL -->
-  <div class="modal hidden" id="login" style="background:rgba(2,6,23,0.74);backdrop-filter:blur(8px);">
-    <div class="modal-card" style="max-width:520px;background:#0f172a;border:1px solid rgba(255,255,255,0.16);box-shadow:0 24px 60px rgba(0,0,0,0.6);">
-      <div class="login-hero" style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
-        <div class="login-icon" aria-hidden="true" style="width:44px;height:44px;border-radius:16px;background:rgba(255,255,255,.08);display:grid;place-items:center;border:1px solid rgba(255,255,255,.16);box-shadow:0 12px 26px rgba(0,0,0,.28);">
-          <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Cdefs%3E%3CradialGradient id='g' cx='35%25' cy='30%25'%3E%3Cstop offset='0' stop-color='%2322d3ee' stop-opacity='.75'/%3E%3Cstop offset='1' stop-color='%230b1220'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='128' height='128' rx='32' fill='url(%23g)'/%3E%3Ccircle cx='64' cy='52' r='22' fill='rgba(255,255,255,.92)'/%3E%3Cpath d='M26 114c6-22 22-34 38-34s32 12 38 34' fill='rgba(255,255,255,.88)'/%3E%3C/svg%3E" style="width:28px;height:28px;border-radius:10px;" alt="" />
-        </div>
-        <div>
-          <div class="modal-title" style="margin:0;">Մուտք / Գրանցում</div>
-          <div class="modal-sub" id="auth-subtitle" style="margin:4px 0 0 0;">Մուտք գործեք Ձեր տոհմածառը խմբագրելու և պահպանելու համար։</div>
-        </div>
-      </div>
-
-      <div class="actions" style="margin:8px 0 12px 0;justify-content:flex-start;gap:8px;">
-        <button type="button" id="auth-tab-login" class="primary">Մուտք</button>
-        <button type="button" id="auth-tab-register">Գրանցում</button>
-      </div>
-
-      <form id="login-form" data-mode="login"><div class="grid one">
-        <label><span id="auth-user-label">Օգտանուն կամ էլ․ փոստ</span>
-          <input id="login-user" autocomplete="username" required/>
-        </label>
-        <div id="auth-register-fields" style="display:none;gap:10px;" class="grid one">
-          <label>Էլ․ փոստ (Email)
-            <input id="reg-email" type="email" autocomplete="email" placeholder="you@example.com"/>
-          </label>
-          <label>Անուն Ազգանուն
-            <input id="reg-fullname" type="text" autocomplete="name"/>
-          </label>
-        </div>
-        <label>Գաղտնաբառ (Password)
-          <input id="login-pass" type="password" autocomplete="current-password" required minlength="6"/>
-        </label>
-      </div>
-      <div id="auth-status" style="display:none;margin-top:10px;font-size:13px;"></div>
-
-      <div class="actions">
-        <button type="submit" id="login-enter" class="primary">Մուտք</button>
-        <button type="button" id="login-cancel">Փակել</button>
-      </div>
-      </form>
-
     </div>
   </div>
 
@@ -210,8 +166,8 @@
           <textarea id="m-note" placeholder="օր․ զբաղմունք, քաղաք, կարևոր տվյալներ"></textarea>
         </label>
 
-        <!-- Only shown when adding Martiros direct son (new clan) -->
-        <label style="grid-column:1/-1;" id="m-branch-wrap">Ազգի անուն (միայն Մարտիրոսի որդու համար)
+        <!-- Optional name for the new branch -->
+        <label style="grid-column:1/-1;" id="m-branch-wrap">Ճյուղի անուն (ըստ ցանկության)
           <input id="m-branch" placeholder="օր. Ստեփանյան"/>
         </label>
 
@@ -226,88 +182,41 @@
     </div>
   </div>
 
-  <!-- USERS MODAL (MODULE) -->
-  <div class="modal hidden" id="usersModal">
-    <div class="modal-card" style="max-width:740px;">
-      <div class="modal-title">Users (Admin only)</div>
-      <div class="modal-sub">Ջնջել = Disabled (ինֆոն չի կորում)</div>
-
-      <div class="grid one">
-        <label>Users list
-          <select id="u-list"></select>
-        </label>
-
-        <div class="row">
-          <button id="u-disable" class="danger">Disable</button>
-          <button id="u-enable">Enable</button>
-        </div>
-
-        <hr class="sep"/>
-
-        <label>Նոր Operator Username
-          <input id="u-new-username" placeholder="օր. operator1"/>
-        </label>
-        <label>Password
-          <input id="u-new-pass" type="password"/>
-        </label>
-  <!-- Cloud account modal managed by /api/gen/auth/* (no PIN required) -->
-        <label>Allowed Clan
-          <select id="u-new-clan"></select>
-        </label>
-
-        <button id="u-add" class="primary">Add Operator</button>
-      </div>
-
-      <div class="actions">
-        <button id="u-close">Փակել</button>
-      </div>
-    </div>
-  </div>
-
   <div id="toast" class="hidden"></div>
-<!-- JS: ONLY loader (avoid double-init bugs) -->
+<script src="/gen/assets/js/store.js?v=account3"></script>
 
-  <!-- NOTE: App scripts are explicitly loaded (loader disabled) -->
+<script src="/gen/assets/js/modules/users.js?v=account3"></script>
+<script src="/gen/assets/js/modules/users-ui.js?v=account3"></script>
 
 
-<!-- JS (mobile-first): explicit load (NO loader) -->
-<script src="/gen/data/people.js"></script>
-<script src="/gen/data/branches.js"></script>
+<script src="/gen/assets/js/modules/title.banner.js?v=account3"></script>
 
-<script src="/gen/assets/js/store.js"></script>
+<script src="/gen/assets/js/ui/toast.ui.js?v=account3"></script>
 
-<script src="/gen/assets/js/modules/users.js"></script>
-<script src="/gen/assets/js/modules/users-ui.js"></script>
-<script src="/gen/assets/js/modules/settings-ui.js"></script>
-<script src="/gen/assets/js/modules/splash.js"></script>
-<script src="/gen/assets/js/modules/title.banner.js"></script>
+<script src="/gen/assets/js/core/app.state.js?v=account3"></script>
+<script src="/gen/assets/js/core/app.permissions.js?v=account3"></script>
 
-<script src="/gen/assets/js/ui/toast.ui.js"></script>
+<script src="/gen/assets/js/ui/panel.ui.js?v=account3"></script>
+<script src="/gen/assets/js/ui/legend.ui.js?v=account3"></script>
 
-<script src="/gen/assets/js/core/app.state.js"></script>
-<script src="/gen/assets/js/core/app.permissions.js"></script>
+<script src="/gen/assets/js/modals/person.modal.js?v=account3"></script>
 
-<script src="/gen/assets/js/ui/panel.ui.js"></script>
-<script src="/gen/assets/js/ui/legend.ui.js"></script>
-
-<script src="/gen/assets/js/modals/person.modal.js"></script>
-
-<script src="/gen/assets/js/tree.js"></script>
-<script src="/gen/assets/js/interaction.js"></script>
+<script src="/gen/assets/js/tree.js?v=account3"></script>
+<script src="/gen/assets/js/interaction.js?v=account3"></script>
 
 <!-- Mobile helpers (tree-only + center button) -->
-<script src="/gen/assets/js/mobile.treeonly.js"></script>
-<script src="/gen/assets/js/mobile.center.js"></script>
+<script src="/gen/assets/js/mobile.treeonly.js?v=account3"></script>
+<script src="/gen/assets/js/mobile.center.js?v=account3"></script>
 
-<script src="/gen/assets/js/core/app.boot.js"></script>
-<script src="/gen/assets/js/bg.preset.js"></script>
-<script src="/gen/assets/js/app.js"></script>
+<script src="/gen/assets/js/core/app.boot.js?v=account3"></script>
+<script src="/gen/assets/js/bg.preset.js?v=account3"></script>
+<script src="/gen/assets/js/app.js?v=account3"></script>
 
-<script src="/gen/assets/js/ui/modal.behavior.js"></script>
-<script src="/gen/assets/js/ui/mobile.header.js"></script>
-<script src="/gen/assets/js/ui/mobile.menu.js"></script>
+<script src="/gen/assets/js/ui/modal.behavior.js?v=account3"></script>
+<script src="/gen/assets/js/ui/mobile.header.js?v=account3"></script>
+<script src="/gen/assets/js/ui/mobile.menu.js?v=account3"></script>
 
-<script>/* PIN gate removed */</script>
+
 
 <script>
   (function(){

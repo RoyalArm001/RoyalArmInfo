@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="hy">
+<html lang="hy" data-loading>
 <head>
   <meta charset="UTF-8" />
   <meta name="robots" content="noindex, nofollow" />
@@ -44,8 +44,14 @@
 </style>
   <link rel="stylesheet" href="/gen/assets/css/bg.presets.css?v=98112" />
   <link rel="stylesheet" href="/gen/assets/css/mobile.pages.css" />
+  <style>
+    html[data-loading] body > :not(#account-loading){display:none!important}
+    #account-loading{position:fixed;inset:0;z-index:999999;display:grid;place-content:center;text-align:center;gap:16px;padding:24px;background:#0a2326;color:#e2fff0;font:16px/1.55 sans-serif}
+    #account-loading a{color:#87e8c2}
+  </style>
 </head>
 <body class="ft-mobile bg-light bg-anim1">
+<div id="account-loading" role="status">Բացվում է ձեր տոհմածառը… <a href="/login">Մուտք</a></div>
   <div class="st-top">
     <button class="st-back" type="button" onclick="history.back()">← Վերադառնալ</button>
     <div>
@@ -79,7 +85,8 @@
 
   </main>
 
-  <script src="/gen/assets/js/loader.mobile.js"></script>
-  <script src="/gen/assets/js/mobile.stats.js?v=9751"></script>
+  <script src="/gen/assets/js/modules/users.js?v=account3"></script>
+  <script src="/gen/assets/js/modules/users-ui.js?v=account3"></script>
+  <script src="/gen/assets/js/mobile.stats.js?v=account3"></script>
 </body>
 </html>

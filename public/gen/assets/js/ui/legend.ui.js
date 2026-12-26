@@ -97,11 +97,13 @@
       div.className = "legend-item";
       div.innerHTML = `
         <div class="legend-left">
-          <span class="dot" style="background:${c.color}"></span>
-          <span>${c.name}</span>
+          <span class="dot"></span>
+          <span class="clan-name"></span>
         </div>
         <div class="counts">${c.living}/${c.all}</div>
       `;
+      div.querySelector(".dot").style.backgroundColor = c.color;
+      div.querySelector(".clan-name").textContent = c.name;
       list.appendChild(div);
     }
   
