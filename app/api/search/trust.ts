@@ -32,13 +32,14 @@ const TIERS: [number, string][] = [
   ],
   [
     82,
-    // Encyclopedias, archives and official vendor documentation.
-    "wikipedia.org wikimedia.org wikidata.org archive.org gutenberg.org openlibrary.org " +
-      "learn.microsoft.com support.microsoft.com support.apple.com developer.apple.com developer.android.com support.google.com developers.google.com web.dev docs.python.org nodejs.org react.dev nextjs.org kubernetes.io docs.docker.com postgresql.org git-scm.com docs.github.com rust-lang.org go.dev typescriptlang.org php.net docs.oracle.com developers.cloudflare.com kernel.org debian.org ubuntu.com wiki.archlinux.org redhat.com help.mikrotik.com cisco.com",
+    // Encyclopedias, archives, maps and official vendor documentation.
+    "wikipedia.org wikimedia.org wikidata.org archive.org gutenberg.org openlibrary.org openstreetmap.org crossref.org " +
+      "learn.microsoft.com support.microsoft.com support.apple.com apple.com developer.apple.com developer.android.com support.google.com developers.google.com web.dev docs.python.org python.org nodejs.org react.dev nextjs.org kubernetes.io docs.docker.com docker.com postgresql.org git-scm.com docs.github.com rust-lang.org go.dev typescriptlang.org php.net docs.oracle.com developers.cloudflare.com cloudflare.com kernel.org debian.org ubuntu.com wiki.archlinux.org redhat.com " +
+      "help.mikrotik.com mikrotik.com cisco.com openwrt.org forum.openwrt.org ui.com fortinet.com proxmox.com truenas.com tailscale.com samsung.com gsmarena.com chevrolet.com gm.com",
   ],
   [
     78,
-    "news.am panarmenian.net wiktionary.org imdb.com",
+    "news.am panarmenian.net wiktionary.org imdb.com themoviedb.org tvmaze.com ifixit.com repairpal.com obd-codes.com autozone.com mob.am zigzag.am vega.am eldorado.am",
   ],
   [
     74,
@@ -68,6 +69,8 @@ export function trustOf(url: string): number {
   }
   if (u.protocol !== "https:") return 0;
   const host = u.hostname.toLowerCase().replace(/^www\./, "");
+  // Keep private genealogy records strictly excluded from public search.
+  if (host === "gen.royalarm.uk" || host.endsWith(".gen.royalarm.uk")) return 0;
   if (OFFICIAL.test(host)) return 97;
   const parts = host.split(".");
   for (let i = 0; i < parts.length - 1; i++) {

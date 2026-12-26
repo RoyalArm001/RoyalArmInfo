@@ -7,7 +7,7 @@ import { useKino } from "./KinoProvider";
 import MovieShelf from "./MovieShelf";
 
 export default function HomeClient({ catalog }: { catalog: HomeCatalog }) {
-  const { basePath, lang, history } = useKino();
+  const { basePath, lang, history, favorites } = useKino();
 
   const L =
     lang === "en"
@@ -19,6 +19,11 @@ export default function HomeClient({ catalog }: { catalog: HomeCatalog }) {
           hyDub: "Armenian Audio",
           armenian: "Armenian Cinema Archive",
           russian: "Russian Audio",
+          popularHy: "Popular in Armenia",
+          kids: "Children’s Collection",
+          docs: "Documentaries",
+          kdrama: "Korean Dramas",
+          favs: "Favorites",
           series: "TV Series",
           cartoons: "Cartoons & Animation",
           dramas: "Dramas",
@@ -36,6 +41,11 @@ export default function HomeClient({ catalog }: { catalog: HomeCatalog }) {
             hyDub: "На армянском",
             armenian: "Армянское кино",
             russian: "На русском",
+            popularHy: "Популярное в Армении",
+            kids: "Детская коллекция",
+            docs: "Документальные",
+            kdrama: "Корейские дорамы",
+            favs: "Избранное",
             series: "Сериалы",
             cartoons: "Мультфильмы",
             dramas: "Драмы",
@@ -52,6 +62,11 @@ export default function HomeClient({ catalog }: { catalog: HomeCatalog }) {
             hyDub: "Հայերեն թարգմանությամբ",
             armenian: "Հայկական ֆիլմեր",
             russian: "Ռուսերեն ֆիլմեր",
+            popularHy: "Հայաստանում հայտնի",
+            kids: "Մանկական հավաքածու",
+            docs: "Վավերագրական",
+            kdrama: "Կորեական դրամաներ",
+            favs: "Ընտրյալներ",
             series: "Սերիալներ",
             cartoons: "Մուլտֆիլմեր",
             dramas: "Դրամաներ",
@@ -89,6 +104,51 @@ export default function HomeClient({ catalog }: { catalog: HomeCatalog }) {
     genres: [],
     created_at: h.updated_at,
   }));
+
+  const favoriteItems: MediaCard[] = favorites.slice(0, 12).map((f) => ({
+    id: typeof f.id === "number" ? f.id : 0,
+    media_type: f.media_type,
+    slug: f.slug,
+    title_hy: f.title_hy,
+    title_en: f.title_en,
+    title_ru: f.title_ru ?? null,
+    original_title: null,
+    description_hy: "",
+    description_en: "",
+    poster_url: f.poster_url,
+    backdrop_url: f.poster_url,
+    release_year: f.release_year,
+    country: null,
+    duration_min: null,
+    age_rating: null,
+    imdb_rating: null,
+    tmdb_rating: null,
+    rating: f.rating,
+    category: f.media_type === "series" ? "series" : "movie",
+    languages: ["hy"],
+    best_quality: "HD",
+    views: 0,
+    is_featured: false,
+    is_playable: true,
+    genres: [],
+    created_at: "",
+  }));
+
+  const pool = [...catalog.latest, ...catalog.topRated, ...catalog.cartoons, ...catalog.series, ...catalog.armenianCinema];
+  const dedupe = (arr: MediaCard[]) => {
+    const s = new Set<string>();
+    return arr.filter((x) => (s.has(x.slug) ? false : (s.add(x.slug), true)));
+  };
+  const kidsItems = dedupe(
+    pool.filter((x) => x.category === "cartoon" || ["G", "PG", "0+", "6+"].includes(String(x.age_rating || "")) || x.genres?.some((g) => ["animation", "family"].includes(g.slug))),
+  ).slice(0, 12);
+  const docItems = dedupe(
+    pool.filter((x) => x.category === "documentary" || x.genres?.some((g) => g.slug === "documentary")),
+  ).slice(0, 12);
+  const kdramaItems = dedupe(
+    pool.filter((x) => /korea|կորեա|коре/i.test(String(x.country || "")) || x.genres?.some((g) => g.slug === "drama")),
+  ).slice(0, 12);
+  const popularHy = dedupe([...catalog.armenianDubbed, ...catalog.armenianCinema, ...catalog.top10]).slice(0, 12);
 
   return (
     <>
@@ -143,12 +203,17 @@ export default function HomeClient({ catalog }: { catalog: HomeCatalog }) {
         </section>
 
         {continueItems.length > 0 && <MovieShelf title={L.cont} items={continueItems} moreHref="/history" />}
+        {favoriteItems.length > 0 && <MovieShelf title={L.favs} items={favoriteItems} moreHref="/favorites" />}
         <MovieShelf title={L.latest} items={catalog.latest} moreHref="/latest" />
         <MovieShelf title={L.top10} items={catalog.top10} moreHref="/top" top10 />
+        {popularHy.length > 0 && <MovieShelf title={L.popularHy} items={popularHy} moreHref="/trending" />}
         <MovieShelf title={L.most} items={catalog.mostViewed} moreHref="/trending" />
         <MovieShelf title={L.hyDub} items={catalog.armenianDubbed} moreHref="/armenian" />
         <MovieShelf title={L.cartoons} items={catalog.cartoons} moreHref="/cartoons" />
+        {kidsItems.length > 0 && <MovieShelf title={L.kids} items={kidsItems} moreHref="/search?age=6%2B" />}
         <MovieShelf title={L.anime} items={catalog.anime} moreHref="/anime" />
+        {docItems.length > 0 && <MovieShelf title={L.docs} items={docItems} moreHref="/genre/documentary" />}
+        {kdramaItems.length > 0 && <MovieShelf title={L.kdrama} items={kdramaItems} moreHref="/genre/drama" />}
         <MovieShelf title={L.armenian} items={catalog.armenianCinema} moreHref="/armenian" />
         <MovieShelf title={L.russian} items={catalog.russianMovies} moreHref="/movies" />
         <MovieShelf title={L.series} items={catalog.series} moreHref="/series" />

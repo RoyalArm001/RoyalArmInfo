@@ -5,7 +5,9 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  Camera,
   Check,
+  Clapperboard,
   Cloud,
   CloudFog,
   CloudLightning,
@@ -17,6 +19,7 @@ import {
   Compass,
   Copy,
   Download,
+  Droplets,
   ExternalLink,
   FlaskConical,
   Globe,
@@ -24,18 +27,22 @@ import {
   Layers,
   LocateFixed,
   MapPin,
-  Mountain,
-  Droplets,
+  Mic,
+  MicOff,
   Moon,
+  Mountain,
   Newspaper,
   PackageSearch,
   Search,
   ShieldCheck,
+  ShoppingBag,
+  SlidersHorizontal,
+  Sparkles,
   Sun,
+  Video,
   Wind,
   X,
 } from "lucide-react";
-import { InstallEventCapture, MobileInstallGuide, mobileText, useSearchInstall } from "./mobile-install";
 import AppLauncher from "./app-launcher";
 import { autocorrect, suggestFuzzyCorrection } from "./fixes";
 import {
@@ -49,6 +56,7 @@ import {
   type Lang,
   type SearchKind as Kind,
 } from "./i18n";
+import { InstallEventCapture, MobileInstallGuide, mobileText, useSearchInstall } from "./mobile-install";
 import Sky, { Scene } from "./sky";
 import { cities, useWeather } from "./use-weather";
 import s from "./search.module.css";
@@ -65,6 +73,7 @@ type Hit = {
   thumb?: string;
   official?: boolean;
 };
+
 type Panel = {
   title: string;
   description?: string;
@@ -73,8 +82,36 @@ type Panel = {
   url: string;
   website?: string;
 };
+
+type WeatherCard = {
+  city: string;
+  temp: number;
+  feels: number | null;
+  wind: number | null;
+  humidity: number | null;
+  scene: Scene;
+  day: boolean;
+  min: number | null;
+  max: number | null;
+};
+
+type RelatedQ = { q: string; a: string; url: string };
+
 const SCENE_IDS: Scene[] = ["clear", "partly", "rain", "snow", "storm", "fog"];
-const KIND_IDS: ("" | Kind)[] = ["", "software", "web", "ref", "science", "news", "image", "code"];
+const KIND_IDS: ("" | Kind)[] = [
+  "",
+  "image",
+  "video",
+  "news",
+  "map",
+  "shopping",
+  "software",
+  "movie",
+  "science",
+  "code",
+  "ref",
+  "web",
+];
 
 const BROWSER_NAMES: Record<BrowserId, string> = {
   chrome: "Chrome / Brave",
@@ -82,6 +119,8 @@ const BROWSER_NAMES: Record<BrowserId, string> = {
   firefox: "Firefox",
   safari: "Safari",
 };
+
+type ThemeMode = "auto" | "dark" | "light";
 
 function detectBrowser(): BrowserId {
   if (typeof navigator === "undefined") return "chrome";
@@ -114,22 +153,42 @@ function WeatherIcon({ scene, day, size = 16 }: { scene: Scene; day: boolean; si
 
 function KindIcon({ kind }: { kind: Kind }) {
   if (kind === "software") return <PackageSearch size={13} />;
+  if (kind === "movie") return <Clapperboard size={13} />;
   if (kind === "science") return <FlaskConical size={13} />;
   if (kind === "news") return <Newspaper size={13} />;
   if (kind === "code") return <Code2 size={13} />;
   if (kind === "ref") return <BookOpen size={13} />;
   if (kind === "image") return <ImageIcon size={13} />;
+  if (kind === "video") return <Video size={13} />;
+  if (kind === "map") return <MapPin size={13} />;
+  if (kind === "shopping") return <ShoppingBag size={13} />;
   return <Globe size={13} />;
+}
+
+function SiteFavicon({ host }: { host: string }) {
+  const ch = (host || "?").replace(/^www\./, "").charAt(0).toUpperCase();
+  const hue = (host || "").split("").reduce((acc, c) => acc + c.charCodeAt(0), 0) % 360;
+  return (
+    <span
+      className={s.faviconBadge}
+      style={{ background: `hsl(${hue} 58% 42%)` }}
+      aria-hidden="true"
+    >
+      {ch}
+    </span>
+  );
 }
 
 export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) {
   const [lang, setLang] = useState<Lang>(initialLang ?? "hy");
   const [langOpen, setLangOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [themeMode, setThemeMode] = useState<ThemeMode>("auto");
+  const [showWeatherPill, setShowWeatherPill] = useState(true);
   const t = SEARCH_I18N[lang];
 
   const [value, setValue] = useState("");
   const [term, setTerm] = useState("");
-  const [softwareMode, setSoftwareMode] = useState(false);
   const [rawMode, setRawMode] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [original, setOriginal] = useState("");
@@ -137,6 +196,10 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
   const [translated, setTranslated] = useState<string | null>(null);
   const [checkedSources, setCheckedSources] = useState(0);
   const [took, setTook] = useState(0);
+  const [pageNum, setPageNum] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [cacheHit, setCacheHit] = useState(false);
 
   const [options, setOptions] = useState<string[]>([]);
   const [completion, setCompletion] = useState<string | null>(null);
@@ -147,8 +210,23 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
   const [hits, setHits] = useState<Hit[]>([]);
   const [images, setImages] = useState<Hit[]>([]);
   const [panel, setPanel] = useState<Panel | null>(null);
+  const [weatherCard, setWeatherCard] = useState<WeatherCard | null>(null);
+  const [relatedSearches, setRelatedSearches] = useState<string[]>([]);
+  const [relatedQuestions, setRelatedQuestions] = useState<RelatedQ[]>([]);
   const [filter, setFilter] = useState<"" | Kind>("");
-  const [status, setStatus] = useState<"" | "loading" | "done" | "partial" | "error">("");
+  const [status, setStatus] = useState<"" | "loading" | "streaming" | "done" | "partial" | "error">("");
+
+  const [aiAvailable, setAiAvailable] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiAnswer, setAiAnswer] = useState("");
+  const [aiMeta, setAiMeta] = useState("");
+  const [aiError, setAiError] = useState("");
+  const [aiFollowUp, setAiFollowUp] = useState("");
+
+  const [voiceSupported, setVoiceSupported] = useState(false);
+  const [listening, setListening] = useState(false);
+  const recRef = useRef<any>(null);
 
   const { weather, message: wxMessage, failed: wxFailed, choice, choose } = useWeather();
   const rawPlace = weather?.city || choice.city?.name || "";
@@ -172,9 +250,8 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
   const inputRef = useRef<HTMLInputElement>(null);
   const wxRef = useRef<HTMLDivElement>(null);
   const langRef = useRef<HTMLDivElement>(null);
+  const settingsRef = useRef<HTMLDivElement>(null);
   const blurTimer = useRef<number | null>(null);
-  const softwareModeRef = useRef(false);
-  softwareModeRef.current = softwareMode;
 
   const q = value.trim();
   const clientFix = useMemo(() => {
@@ -183,8 +260,18 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
   }, [q]);
 
   const activeScene = sceneOverride ?? weather?.scene ?? "partly";
-  const activeDay = dayOverride ?? weather?.day ?? true;
-  const isDark = !activeDay || activeScene === "rain" || activeScene === "storm";
+  const activeDay =
+    themeMode === "light"
+      ? true
+      : themeMode === "dark"
+        ? false
+        : (dayOverride ?? weather?.day ?? true);
+  const isDark =
+    themeMode === "dark"
+      ? true
+      : themeMode === "light"
+        ? false
+        : !activeDay || activeScene === "rain" || activeScene === "storm";
 
   const ghostRest = useMemo(() => {
     if (!value || value.endsWith(" ")) return "";
@@ -216,6 +303,10 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
     setMenuOpen(false);
     setSearchCollapsed(false);
     setFilter(defaultFilter);
+    setPageNum(1);
+    setAiAnswer("");
+    setAiError("");
+    setAiOpen(false);
     inputRef.current?.blur();
     if (pushHistory) syncUrl(next);
     if (term === next) setAttempt((n) => n + 1);
@@ -228,17 +319,22 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
     setHits([]);
     setImages([]);
     setPanel(null);
+    setWeatherCard(null);
+    setRelatedSearches([]);
+    setRelatedQuestions([]);
     setStatus("");
     setCorrectedFrom("");
     setTranslated(null);
     setMenuOpen(false);
     setSearchCollapsed(false);
-    setSoftwareMode(false);
+    setFilter("");
+    setAiAnswer("");
+    setAiError("");
+    setAiOpen(false);
     syncUrl("");
     inputRef.current?.focus();
   }
 
-  // Collapse sticky search bar to a compact icon when scrolling down results; restore on scroll up.
   useEffect(() => {
     if (!term) {
       setSearchCollapsed(false);
@@ -264,20 +360,34 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
   useEffect(() => {
     const h = window.location.hostname;
     setLocalRoutes(/^\/ai(\/|$)/.test(window.location.pathname) && !h.startsWith("ai."));
-    if (!initialLang) {
-      setLang(detectBrowserLang());
-    }
+    if (!initialLang) setLang(detectBrowserLang());
     if (h && !h.startsWith("localhost") && !h.startsWith("127.0.0.1")) {
       setPublicOrigin(window.location.origin);
     }
     setBrowserTab(detectBrowser());
     setIsWindows(/Windows NT/i.test(navigator.userAgent));
+    setVoiceSupported(Boolean((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition));
+    try {
+      const savedTheme = localStorage.getItem("ra-search-theme") as ThemeMode | null;
+      if (savedTheme === "dark" || savedTheme === "light" || savedTheme === "auto") setThemeMode(savedTheme);
+      const savedWx = localStorage.getItem("ra-search-weather-pill");
+      if (savedWx === "0") setShowWeatherPill(false);
+    } catch {}
+
+    const onGlobalKey = (e: KeyboardEvent) => {
+      const tag = (document.activeElement?.tagName || "").toLowerCase();
+      if (e.key === "/" && tag !== "input" && tag !== "textarea" && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        setSearchCollapsed(false);
+        requestAnimationFrame(() => inputRef.current?.focus());
+      }
+    };
+    window.addEventListener("keydown", onGlobalKey);
 
     const applyFromUrl = () => {
       const sp = new URLSearchParams(window.location.search);
       const param = sp.get("q")?.trim() || "";
-      const modeParam = sp.get("mode") === "software" ? "software" : "";
-      if (modeParam) setSoftwareMode(true);
+      const modeParam = sp.get("mode") === "software" ? "software" : sp.get("mode") === "image" ? "image" : "";
       if (param) runSearch(param, false, false, modeParam);
       else {
         setTerm("");
@@ -288,56 +398,59 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
     window.addEventListener("popstate", applyFromUrl);
 
     return () => {
+      window.removeEventListener("keydown", onGlobalKey);
       window.removeEventListener("popstate", applyFromUrl);
       if (blurTimer.current) window.clearTimeout(blurTimer.current);
+      try {
+        recRef.current?.stop();
+      } catch {}
     };
   }, []);
 
   useEffect(() => {
-    if (!wxOpen) return;
-    const onDown = (e: MouseEvent) => {
-      if (wxRef.current && !wxRef.current.contains(e.target as Node)) setWxOpen(false);
+    const closeOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (wxOpen && wxRef.current && !wxRef.current.contains(target)) setWxOpen(false);
+      if (langOpen && langRef.current && !langRef.current.contains(target)) setLangOpen(false);
+      if (settingsOpen && settingsRef.current && !settingsRef.current.contains(target)) setSettingsOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setWxOpen(false);
+    const closeEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setWxOpen(false);
+        setLangOpen(false);
+        setSettingsOpen(false);
+        setSetupOpen(false);
+      }
     };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", closeOutside);
+    document.addEventListener("keydown", closeEsc);
     return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", closeOutside);
+      document.removeEventListener("keydown", closeEsc);
     };
-  }, [wxOpen]);
+  }, [wxOpen, langOpen, settingsOpen]);
 
   useEffect(() => {
     document.documentElement.lang = lang;
     document.title = t.pageTitle;
   }, [lang, t.pageTitle]);
 
-  useEffect(() => {
-    if (!langOpen) return;
-    const onDown = (e: MouseEvent) => {
-      if (langRef.current && !langRef.current.contains(e.target as Node)) setLangOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setLangOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [langOpen]);
+  function setTheme(next: ThemeMode) {
+    setThemeMode(next);
+    try {
+      localStorage.setItem("ra-search-theme", next);
+    } catch {}
+  }
 
-  useEffect(() => {
-    if (!setupOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSetupOpen(false);
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [setupOpen]);
+  function toggleWeatherPill() {
+    setShowWeatherPill((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("ra-search-weather-pill", next ? "1" : "0");
+      } catch {}
+      return next;
+    });
+  }
 
   function selectPlace(city?: (typeof cities)[number]) {
     setSceneOverride(null);
@@ -345,6 +458,36 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
     choose({ city });
   }
 
+  function toggleVoice() {
+    if (listening) {
+      try {
+        recRef.current?.stop();
+      } catch {}
+      setListening(false);
+      return;
+    }
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SR) return;
+    try {
+      const rec = new SR();
+      rec.lang = lang === "ru" ? "ru-RU" : lang === "en" ? "en-US" : "hy-AM";
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      rec.onresult = (ev: any) => {
+        const spoken = ev.results?.[0]?.[0]?.transcript || "";
+        if (spoken) runSearch(spoken, false, true, filter);
+      };
+      rec.onend = () => setListening(false);
+      rec.onerror = () => setListening(false);
+      recRef.current = rec;
+      setListening(true);
+      rec.start();
+    } catch {
+      setListening(false);
+    }
+  }
+
+  // Debounced autocomplete with AbortController
   useEffect(() => {
     setOptions([]);
     setCompletion(null);
@@ -368,13 +511,14 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
         setOptions(unique);
         setCompletion(data.completion || null);
       } catch {}
-    }, 90);
+    }, 80);
     return () => {
       window.clearTimeout(timer);
       ctrl.abort();
     };
   }, [q, clientFix, menuOpen]);
 
+  // Progressive NDJSON streaming search
   useEffect(() => {
     if (!term) return;
     const ctrl = new AbortController();
@@ -382,35 +526,122 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
     setHits([]);
     setImages([]);
     setPanel(null);
+    setWeatherCard(null);
+    setRelatedSearches([]);
+    setRelatedQuestions([]);
     setTranslated(null);
-    fetch(`/api/search?q=${encodeURIComponent(term)}${rawMode ? "&raw=1" : ""}`, {
-      signal: ctrl.signal,
-    })
-      .then(async (res) => {
-        if (!res.ok) throw new Error();
-        const data = await res.json();
-        if (ctrl.signal.aborted) return;
-        const list: Hit[] = data.hits ?? [];
-        setHits(list);
-        setImages(data.images ?? []);
-        setPanel(data.panel ?? null);
-        setTranslated(data.translated ?? null);
-        setCheckedSources(data.checked ?? 0);
-        setTook(data.took ?? 0);
-        if (softwareModeRef.current && list.some((h) => h.kind === "software")) {
-          setFilter("software");
+    setHasMore(false);
+    setCacheHit(false);
+
+    const applyPayload = (data: any) => {
+      if (data.stage === "error") {
+        setStatus("error");
+        return;
+      }
+      setHits(Array.isArray(data.hits) ? data.hits : []);
+      if (Array.isArray(data.images)) setImages(data.images);
+      if (data.panel !== undefined) setPanel(data.panel ?? null);
+      if (data.weatherCard !== undefined) setWeatherCard(data.weatherCard ?? null);
+      if (Array.isArray(data.relatedSearches)) setRelatedSearches(data.relatedSearches);
+      if (Array.isArray(data.relatedQuestions)) setRelatedQuestions(data.relatedQuestions);
+      if (data.translated !== undefined) setTranslated(data.translated ?? null);
+      if (typeof data.checked === "number") setCheckedSources(data.checked);
+      if (typeof data.took === "number") setTook(data.took);
+      if (typeof data.hasMore === "boolean") setHasMore(data.hasMore);
+      if (typeof data.cacheHit === "boolean") setCacheHit(data.cacheHit);
+      if (typeof data.aiAvailable === "boolean") setAiAvailable(data.aiAvailable);
+      if (data.corrected) {
+        setCorrectedFrom(original || term);
+        setValue(data.term);
+      }
+      setStatus(data.stage === "fast" ? "streaming" : data.partial ? "partial" : "done");
+    };
+
+    (async () => {
+      try {
+        const res = await fetch(`/api/search?stream=1&q=${encodeURIComponent(term)}${rawMode ? "&raw=1" : ""}`, {
+          signal: ctrl.signal,
+        });
+        if (!res.ok || !res.body) throw new Error();
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        while (true) {
+          const { value: chunk, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(chunk, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() ?? "";
+          for (const line of lines) {
+            if (!line.trim()) continue;
+            try {
+              applyPayload(JSON.parse(line));
+            } catch {}
+          }
         }
-        if (data.corrected) {
-          setCorrectedFrom(original || term);
-          setValue(data.term);
+        if (buffer.trim()) {
+          try {
+            applyPayload(JSON.parse(buffer));
+          } catch {}
         }
-        setStatus(data.partial ? "partial" : "done");
-      })
-      .catch(() => {
+      } catch {
         if (!ctrl.signal.aborted) setStatus("error");
-      });
+      }
+    })();
+
     return () => ctrl.abort();
   }, [term, rawMode, attempt]);
+
+  async function loadMoreResults() {
+    if (!term || loadingMore || !hasMore) return;
+    const nextPage = pageNum + 1;
+    setLoadingMore(true);
+    try {
+      const res = await fetch(`/api/search?q=${encodeURIComponent(term)}&page=${nextPage}${rawMode ? "&raw=1" : ""}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      setHits((prev) => {
+        const seen = new Set(prev.map((x) => x.url));
+        const extra = (data.hits || []).filter((x: Hit) => !seen.has(x.url));
+        return [...prev, ...extra];
+      });
+      setPageNum(nextPage);
+      setHasMore(Boolean(data.hasMore));
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
+  async function askAi(followUpText?: string) {
+    if (!term || aiLoading) return;
+    setAiOpen(true);
+    setAiLoading(true);
+    setAiError("");
+    try {
+      const res = await fetch("/api/search/ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          query: term,
+          lang,
+          followUp: followUpText || undefined,
+          sources: hits.slice(0, 8).map((h) => ({ title: h.title, url: h.url, snippet: h.snippet })),
+        }),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        setAiError(data.error || "AI պատասխանը հասանելի չէ։");
+      } else {
+        setAiAnswer(data.answer || "");
+        setAiMeta(`${data.provider} · ${data.model}`);
+        setAiFollowUp("");
+      }
+    } catch {
+      setAiError("Չհաջողվեց կապվել AI ծառայության հետ։");
+    } finally {
+      setAiLoading(false);
+    }
+  }
 
   const counts = useMemo(() => {
     const map: Record<string, number> = { "": hits.length, image: images.length };
@@ -433,9 +664,8 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
   }
 
   function openSetup() {
-    if (setup.platform) {
-      void setup.install();
-    } else {
+    if (setup.platform) void setup.install();
+    else {
       setSetupStep(0);
       setSetupOpen(true);
     }
@@ -443,8 +673,7 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
 
   function handleInputChange(nextVal: string) {
     if (nextVal.endsWith(" ") && nextVal.length > value.length) {
-      const fixed = autocorrect(nextVal.slice(0, -1)) + " ";
-      setValue(fixed);
+      setValue(autocorrect(nextVal.slice(0, -1)) + " ");
     } else {
       setValue(nextVal);
     }
@@ -458,7 +687,7 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
           className={s.searchBar}
           onSubmit={(e) => {
             e.preventDefault();
-            runSearch(options[activeIdx] ?? value, false, true, softwareMode ? "software" : "");
+            runSearch(options[activeIdx] ?? value, false, true, filter === "image" ? "image" : "");
           }}
         >
           <Search size={19} style={{ color: "var(--muted)", flexShrink: 0 }} />
@@ -473,7 +702,7 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
               ref={inputRef}
               className={s.input}
               aria-label={t.searchAria}
-              placeholder={softwareMode ? t.softwarePlaceholder : t.placeholder}
+              placeholder={t.placeholder}
               spellCheck={false}
               autoCapitalize="none"
               autoCorrect="off"
@@ -495,11 +724,7 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
                   setActiveIdx(-1);
                   return;
                 }
-                if (
-                  e.key === "ArrowRight" &&
-                  ghostRest &&
-                  inputRef.current?.selectionStart === value.length
-                ) {
+                if (e.key === "ArrowRight" && ghostRest && inputRef.current?.selectionStart === value.length) {
                   e.preventDefault();
                   setValue(value + ghostRest);
                   return;
@@ -507,10 +732,7 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
                 if (!menuOpen || !options.length) return;
                 if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                   e.preventDefault();
-                  setActiveIdx(
-                    (activeIdx + (e.key === "ArrowDown" ? 1 : options.length - 1) + options.length) %
-                      options.length,
-                  );
+                  setActiveIdx((activeIdx + (e.key === "ArrowDown" ? 1 : options.length - 1) + options.length) % options.length);
                 }
               }}
             />
@@ -528,6 +750,34 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
               <X size={18} />
             </button>
           )}
+          {voiceSupported && (
+            <button
+              type="button"
+              className={`${s.iconBtn} ${listening ? s.voiceActive : ""}`}
+              aria-label={lang === "ru" ? "Голосовой поиск" : lang === "en" ? "Voice search" : "Ձայնային որոնում"}
+              title={lang === "ru" ? "Голосовой поиск" : lang === "en" ? "Voice search" : "Ձայնային որոնում"}
+              data-voice-btn="true"
+              onClick={toggleVoice}
+            >
+              {listening ? <MicOff size={17} /> : <Mic size={17} />}
+            </button>
+          )}
+          <button
+            type="button"
+            className={s.iconBtn}
+            aria-label={lang === "ru" ? "Поиск картинок" : lang === "en" ? "Image search" : "Նկարների որոնում"}
+            title={lang === "ru" ? "Поиск картинок" : lang === "en" ? "Image search" : "Նկարների որոնում"}
+            data-image-search-btn="true"
+            onClick={() => {
+              if (q) runSearch(q, false, true, "image");
+              else {
+                setFilter("image");
+                inputRef.current?.focus();
+              }
+            }}
+          >
+            <Camera size={17} />
+          </button>
           <button className={s.goBtn} aria-label={t.submitAria}>
             <ArrowRight size={19} />
           </button>
@@ -543,7 +793,7 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
                 aria-selected={activeIdx === idx}
                 className={`${s.menuItem} ${activeIdx === idx ? s.menuSelected : ""}`}
                 onPointerDown={(e) => e.preventDefault()}
-                onClick={() => runSearch(opt, false, true, softwareMode ? "software" : "")}
+                onClick={() => runSearch(opt, false, true, filter === "image" ? "image" : "")}
               >
                 <span className={s.menuItemLeft}>
                   <Search size={14} style={{ opacity: 0.55, flexShrink: 0 }} />
@@ -570,6 +820,7 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
       data-scene={activeScene}
       data-day={String(activeDay)}
       data-dark={String(isDark)}
+      data-theme={themeMode}
     >
       <InstallEventCapture />
       <Sky scene={activeScene} day={activeDay} />
@@ -583,158 +834,144 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
         </div>
 
         <div className={s.topGroup}>
-          <div ref={wxRef} className={s.weatherWrap}>
-            <button
-              type="button"
-              className={`${s.pill} ${s.weatherButton}`}
-              aria-expanded={wxOpen}
-              aria-controls={wxOpen ? "weather-details" : undefined}
-              onClick={() => setWxOpen((v) => !v)}
-            >
-              {weather ? <WeatherIcon scene={weather.scene} day={weather.day} /> : <MapPin size={15} />}
-              <span>{place}</span>
-              <strong>{weather ? weather.temp + "°C" : wxFailed ? "—" : "…"}</strong>
-            </button>
+          {showWeatherPill && (
+            <div ref={wxRef} className={s.weatherWrap}>
+              <button
+                type="button"
+                className={`${s.pill} ${s.weatherButton}`}
+                aria-expanded={wxOpen}
+                aria-controls={wxOpen ? "weather-details" : undefined}
+                onClick={() => setWxOpen((v) => !v)}
+              >
+                {weather ? <WeatherIcon scene={weather.scene} day={weather.day} /> : <MapPin size={15} />}
+                <span>{place}</span>
+                <strong>{weather ? weather.temp + "°C" : wxFailed ? "—" : "…"}</strong>
+              </button>
 
-            {wxOpen && (
-              <div className={s.weatherPop} id="weather-details" role="region" aria-label={t.weather.regionAria}>
-                {weather ? (
-                  <>
-                    <div className={s.wxStats}>
-                      <div>
-                        <div className={s.wxPlace}>
-                          <MapPin size={16} /> {place}
+              {wxOpen && (
+                <div className={s.weatherPop} id="weather-details" role="region" aria-label={t.weather.regionAria}>
+                  {weather ? (
+                    <>
+                      <div className={s.wxStats}>
+                        <div>
+                          <div className={s.wxPlace}>
+                            <MapPin size={16} /> {place}
+                          </div>
+                          <div className={s.wxElevation}>
+                            <Mountain size={15} />
+                            {weather.elevation == null ? t.weather.unknownElev : t.weather.elev(weather.elevation)}
+                          </div>
                         </div>
-                        <div className={s.wxElevation}>
-                          <Mountain size={15} />
-                          {weather.elevation == null
-                            ? t.weather.unknownElev
-                            : t.weather.elev(weather.elevation)}
-                        </div>
+                        <strong>{weather.temp}°C</strong>
                       </div>
-                      <strong>{weather.temp}°C</strong>
-                    </div>
-                    <div className={s.wxNow}>
-                      <span>
-                        {t.weather.scenes[weather.scene] || weather.label}
-                        {weather.feels != null && ` · ${t.weather.feels(weather.feels)}`}
-                      </span>
-                      {weather.wind != null && (
+                      <div className={s.wxNow}>
                         <span>
-                          <Wind size={14} /> {t.weather.wind(weather.wind)}
+                          {t.weather.scenes[weather.scene] || weather.label}
+                          {weather.feels != null && ` · ${t.weather.feels(weather.feels)}`}
                         </span>
-                      )}
-                      {weather.humidity != null && (
-                        <span>
-                          <Droplets size={14} /> {t.weather.humidity(weather.humidity)}
-                        </span>
-                      )}
+                        {weather.wind != null && (
+                          <span>
+                            <Wind size={14} /> {t.weather.wind(weather.wind)}
+                          </span>
+                        )}
+                        {weather.humidity != null && (
+                          <span>
+                            <Droplets size={14} /> {t.weather.humidity(weather.humidity)}
+                          </span>
+                        )}
+                      </div>
+                      <div className={s.wxDays}>
+                        {weather.days.map((d, index) => (
+                          <div key={d.date} className={s.wxDay}>
+                            <div>
+                              <b>{index ? t.weather.tomorrow : t.weather.today}</b>
+                              <time dateTime={d.date}>
+                                {d.date.slice(8)}.{d.date.slice(5, 7)}
+                              </time>
+                            </div>
+                            <div>
+                              <WeatherIcon scene={d.scene} day size={19} /> {t.weather.scenes[d.scene] || d.label}
+                            </div>
+                            <div>
+                              <span>
+                                {t.weather.min} <b>{d.min}°</b>
+                              </span>
+                              <span>
+                                {t.weather.max} <b>{d.max}°</b>
+                              </span>
+                            </div>
+                            {d.rainChance != null && <span>{t.weather.rainChance(d.rainChance)}</span>}
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    !wxFailed && <div role="status">{t.weather.loading}</div>
+                  )}
+                  {wxMessage && lang === "hy" && (
+                    <div className={s.wxNote} role="status">
+                      {wxMessage}
                     </div>
-                    <div className={s.wxDays}>
-                      {weather.days.map((d, index) => (
-                        <div key={d.date} className={s.wxDay}>
-                          <div>
-                            <b>{index ? t.weather.tomorrow : t.weather.today}</b>
-                            <time dateTime={d.date}>
-                              {d.date.slice(8)}.{d.date.slice(5, 7)}
-                            </time>
-                          </div>
-                          <div>
-                            <WeatherIcon scene={d.scene} day size={19} /> {t.weather.scenes[d.scene] || d.label}
-                          </div>
-                          <div>
-                            <span>
-                              {t.weather.min} <b>{d.min}°</b>
-                            </span>
-                            <span>
-                              {t.weather.max} <b>{d.max}°</b>
-                            </span>
-                          </div>
-                          {d.rainChance != null && <span>{t.weather.rainChance(d.rainChance)}</span>}
-                        </div>
-                      ))}
-                    </div>
-                  </>
-                ) : (
-                  !wxFailed && <div role="status">{t.weather.loading}</div>
-                )}
-                {wxMessage && lang === "hy" && (
-                  <div className={s.wxNote} role="status">
-                    {wxMessage}
-                  </div>
-                )}
-
-                <div className={s.wxGrid}>
-                  <button
-                    type="button"
-                    className={s.wxChip}
-                    onClick={() => selectPlace()}
-                    aria-pressed={!choice.city && weather?.source === "coordinates"}
-                  >
-                    <LocateFixed size={12} /> {t.weather.myLocation}
-                  </button>
-                  {cities.map((c) => (
-                    <button
-                      type="button"
-                      key={c.name}
-                      className={s.wxChip}
-                      aria-pressed={choice.city?.name === c.name}
-                      onClick={() => selectPlace(c)}
-                    >
-                      <MapPin size={11} /> {localizeCity(c.name, lang)}
-                    </button>
-                  ))}
-                </div>
-
-                <details className={s.wxAppearance}>
-                  <summary>{t.weather.bgSettings}</summary>
+                  )}
                   <div className={s.wxGrid}>
                     <button
                       type="button"
                       className={s.wxChip}
-                      aria-pressed={sceneOverride == null && dayOverride == null}
-                      onClick={() => {
-                        setSceneOverride(null);
-                        setDayOverride(null);
-                      }}
+                      onClick={() => selectPlace()}
+                      aria-pressed={!choice.city && weather?.source === "coordinates"}
                     >
-                      {t.weather.autoWeather}
+                      <LocateFixed size={12} /> {t.weather.myLocation}
                     </button>
-                    {SCENE_IDS.map((scId) => (
+                    {cities.map((c) => (
                       <button
                         type="button"
-                        key={scId}
+                        key={c.name}
                         className={s.wxChip}
-                        aria-pressed={sceneOverride === scId}
-                        onClick={() => setSceneOverride(scId)}
+                        aria-pressed={choice.city?.name === c.name}
+                        onClick={() => selectPlace(c)}
                       >
-                        {t.weather.scenes[scId]}
+                        <MapPin size={11} /> {localizeCity(c.name, lang)}
                       </button>
                     ))}
-                    <button
-                      type="button"
-                      className={s.wxChip}
-                      aria-pressed={!activeDay}
-                      onClick={() => setDayOverride((v) => !(v ?? weather?.day ?? true))}
-                    >
-                      {activeDay ? t.weather.day : t.weather.night}
-                    </button>
                   </div>
-                </details>
-                <div className={s.wxNote}>
-                  {t.weather.srcWeather}{" "}
-                  <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
-                    Open-Meteo
-                  </a>
-                  {" · "}
-                  {t.weather.srcLocation}{" "}
-                  <a href="https://www.bigdatacloud.com/" target="_blank" rel="noreferrer">
-                    BigDataCloud
-                  </a>
+                  <details className={s.wxAppearance}>
+                    <summary>{t.weather.bgSettings}</summary>
+                    <div className={s.wxGrid}>
+                      <button
+                        type="button"
+                        className={s.wxChip}
+                        aria-pressed={sceneOverride == null && dayOverride == null}
+                        onClick={() => {
+                          setSceneOverride(null);
+                          setDayOverride(null);
+                        }}
+                      >
+                        {t.weather.autoWeather}
+                      </button>
+                      {SCENE_IDS.map((scId) => (
+                        <button
+                          type="button"
+                          key={scId}
+                          className={s.wxChip}
+                          aria-pressed={sceneOverride === scId}
+                          onClick={() => setSceneOverride(scId)}
+                        >
+                          {t.weather.scenes[scId]}
+                        </button>
+                      ))}
+                    </div>
+                  </details>
+                  <div className={s.wxNote}>
+                    {t.weather.srcWeather}{" "}
+                    <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>
+                    {" · "}
+                    {t.weather.srcLocation}{" "}
+                    <a href="https://www.bigdatacloud.com/" target="_blank" rel="noreferrer">BigDataCloud</a>
+                  </div>
                 </div>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+          )}
 
           {!(setup.platform && setup.installed) && (
             <button
@@ -749,6 +986,51 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
             </button>
           )}
 
+          <div ref={settingsRef} className={s.langWrap}>
+            <button
+              type="button"
+              className={`${s.pill} ${s.iconPill}`}
+              aria-expanded={settingsOpen}
+              aria-label={lang === "ru" ? "Настройки" : lang === "en" ? "Settings" : "Կարգավորումներ"}
+              data-settings-btn="true"
+              onClick={() => setSettingsOpen((v) => !v)}
+            >
+              <SlidersHorizontal size={15} />
+            </button>
+            {settingsOpen && (
+              <div className={s.settingsPop} role="dialog" aria-label="Search settings">
+                <div className={s.settingsLabel}>
+                  {lang === "ru" ? "Тема" : lang === "en" ? "Theme" : "Թեմա"}
+                </div>
+                <div className={s.wxGrid}>
+                  {(["auto", "light", "dark"] as ThemeMode[]).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      className={s.wxChip}
+                      aria-pressed={themeMode === m}
+                      onClick={() => setTheme(m)}
+                    >
+                      {m === "auto"
+                        ? (lang === "ru" ? "Авто" : lang === "en" ? "Auto" : "Ավտո")
+                        : m === "light"
+                          ? (lang === "ru" ? "Светлая" : lang === "en" ? "Light" : "Բաց")
+                          : (lang === "ru" ? "Тёмная" : lang === "en" ? "Dark" : "Մուգ")}
+                    </button>
+                  ))}
+                </div>
+                <div className={s.settingsLabel}>
+                  {lang === "ru" ? "Виджет погоды" : lang === "en" ? "Weather widget" : "Եղանակի վիջեթ"}
+                </div>
+                <button type="button" className={s.wxChip} aria-pressed={showWeatherPill} onClick={toggleWeatherPill}>
+                  {showWeatherPill
+                    ? (lang === "ru" ? "Показывать" : lang === "en" ? "Visible" : "Ցուցադրել")
+                    : (lang === "ru" ? "Скрыт" : lang === "en" ? "Hidden" : "Թաքցնել")}
+                </button>
+              </div>
+            )}
+          </div>
+
           <div ref={langRef} className={s.langWrap}>
             <button
               type="button"
@@ -762,27 +1044,24 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
             </button>
             {langOpen && (
               <div className={s.langMenu} role="menu" aria-label={t.langAria}>
-                {SUPPORTED_LANGS.map((code) => {
-                  const href = `${langPrefix}/${code}${term ? `?q=${encodeURIComponent(term)}` : ""}`;
-                  return (
-                    <a
-                      key={code}
-                      href={href}
-                      role="menuitem"
-                      className={`${s.langOption} ${lang === code ? s.langOptionActive : ""}`}
-                      onClick={() => {
-                        try {
-                          localStorage.setItem(LANG_STORAGE_KEY, code);
-                        } catch {}
-                        setLang(code);
-                        setLangOpen(false);
-                      }}
-                    >
-                      <span>{LANG_META[code].native}</span>
-                      <span>{LANG_META[code].short}</span>
-                    </a>
-                  );
-                })}
+                {SUPPORTED_LANGS.map((code) => (
+                  <a
+                    key={code}
+                    href={`${langPrefix}/${code}${term ? `?q=${encodeURIComponent(term)}` : ""}`}
+                    role="menuitem"
+                    className={`${s.langOption} ${lang === code ? s.langOptionActive : ""}`}
+                    onClick={() => {
+                      try {
+                        localStorage.setItem(LANG_STORAGE_KEY, code);
+                      } catch {}
+                      setLang(code);
+                      setLangOpen(false);
+                    }}
+                  >
+                    <span>{LANG_META[code].native}</span>
+                    <span>{LANG_META[code].short}</span>
+                  </a>
+                ))}
               </div>
             )}
           </div>
@@ -798,12 +1077,11 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
               <button type="button" className={s.brandBtn} onClick={resetHome}>
                 <Compass size={42} style={{ color: "var(--accent)" }} />
                 <span>
-                  <span className={s.brandAccent}>{t.quick.search}</span>
+                  RoyalArm <span className={s.brandAccent}>{t.quick.search}</span>
                 </span>
               </button>
             </h1>
             <p className={s.subtitle}>{t.subtitle}</p>
-
             {renderSearchBox()}
           </div>
         ) : (
@@ -835,7 +1113,13 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
             </div>
 
             <div className={s.tabs} role="tablist" aria-label={t.results.tabsAria}>
-              {KIND_IDS.filter((id) => id === "" || (counts[id] ?? 0) > 0).map((id) => (
+              {KIND_IDS.filter((id) => {
+                if (id === "") return true;
+                if (["image", "video", "news", "map", "shopping", "software", "movie", "science"].includes(id)) {
+                  return true;
+                }
+                return (counts[id] ?? 0) > 0;
+              }).map((id) => (
                 <button
                   key={id || "all"}
                   type="button"
@@ -850,10 +1134,13 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
             </div>
 
             <div className={s.metaBanner} role="status">
-              {status === "loading" && <span>{t.results.loading}</span>}
+              {(status === "loading" || status === "streaming") && <span>{t.results.loading}</span>}
               {status === "error" && <span>{t.results.error}</span>}
               {(status === "done" || status === "partial") && (
-                <span>{t.results.summary(hits.length, checkedSources, (took / 1000).toFixed(2))}</span>
+                <span>
+                  {t.results.summary(hits.length, checkedSources, (took / 1000).toFixed(2))}
+                  {cacheHit ? " · cache" : ""}
+                </span>
               )}
               {correctedFrom && correctedFrom.toLowerCase() !== term.toLowerCase() && (
                 <span>
@@ -867,25 +1154,84 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
               <a href={`${translateHref}?q=${encodeURIComponent(term)}`} className={s.inlineLink}>
                 {t.results.translateLink}
               </a>
+              <button type="button" className={s.aiTrigger} onClick={() => askAi()} disabled={!hits.length}>
+                <Sparkles size={13} /> {lang === "ru" ? "AI ответ" : lang === "en" ? "AI Summary" : "AI ամփոփում"}
+              </button>
             </div>
+
+            {weatherCard && !filter && (
+              <div className={s.weatherInstant} aria-label="Weather instant result">
+                <WeatherIcon scene={weatherCard.scene} day={weatherCard.day} size={34} />
+                <div>
+                  <strong>
+                    {weatherCard.city} · {weatherCard.temp}°C
+                  </strong>
+                  <div className={s.weatherInstantSub}>
+                    {weatherCard.min != null && weatherCard.max != null && `${weatherCard.min}° / ${weatherCard.max}° · `}
+                    {weatherCard.feels != null && `${t.weather.feels(weatherCard.feels)} · `}
+                    {weatherCard.wind != null && `${t.weather.wind(weatherCard.wind)} · `}
+                    {weatherCard.humidity != null && t.weather.humidity(weatherCard.humidity)}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {aiOpen && (
+              <section className={s.aiBox} aria-label="AI grounded summary">
+                <div className={s.aiHead}>
+                  <span>
+                    <Sparkles size={15} /> {lang === "ru" ? "AI ответ по найденным источникам" : lang === "en" ? "Grounded AI Summary" : "AI ամփոփում (ըստ աղբյուրների)"}
+                    {aiMeta && <small> · {aiMeta}</small>}
+                  </span>
+                  <button type="button" className={s.iconBtn} onClick={() => setAiOpen(false)} aria-label="Close AI">
+                    <X size={16} />
+                  </button>
+                </div>
+                {aiLoading && <p className={s.aiText}>{lang === "ru" ? "Анализируем источники…" : lang === "en" ? "Analyzing retrieved sources…" : "Վերլուծում ենք աղբյուրները…"}</p>}
+                {aiError && <p className={s.aiNote}>{aiError}</p>}
+                {aiAnswer && <p className={s.aiText}>{aiAnswer}</p>}
+                {aiAvailable && (
+                  <form
+                    className={s.aiFollowForm}
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (aiFollowUp.trim()) askAi(aiFollowUp.trim());
+                    }}
+                  >
+                    <input
+                      value={aiFollowUp}
+                      onChange={(e) => setAiFollowUp(e.target.value)}
+                      placeholder={lang === "ru" ? "Уточнить вопрос…" : lang === "en" ? "Ask a follow-up…" : "Հարցրեք ավելի մանրամասն…"}
+                    />
+                    <button type="submit" className={s.primaryBtn} disabled={aiLoading}>
+                      <ArrowRight size={14} />
+                    </button>
+                  </form>
+                )}
+              </section>
+            )}
 
             <div className={`${s.resultsGrid} ${panel ? "" : s.resultsGridFull}`}>
               <div className={s.hitList}>
                 {filter === "image" ? (
-                  <div className={s.imageStrip}>
-                    {images.map((img) => (
-                      <a
-                        key={img.url + img.thumb}
-                        href={img.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={s.imageCard}
-                      >
-                        <img src={img.thumb} alt={img.title} loading="lazy" />
-                        <span>{img.title}</span>
-                      </a>
-                    ))}
-                  </div>
+                  images.length > 0 ? (
+                    <div className={s.imageStrip}>
+                      {images.map((img) => (
+                        <a
+                          key={img.url + img.thumb}
+                          href={img.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={s.imageCard}
+                        >
+                          <img src={img.thumb} alt={img.title} loading="lazy" />
+                          <span>{img.title}</span>
+                        </a>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className={s.card}>{t.results.empty}</div>
+                  )
                 ) : (
                   <>
                     {!filter && images.length >= 2 && (
@@ -908,12 +1254,12 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
                     {visibleHits.map((h) => (
                       <article key={h.url} className={s.card}>
                         <div className={s.cardRow}>
-                          {h.thumb && h.kind === "software" && (
+                          {h.thumb && (h.kind === "software" || h.kind === "movie") && (
                             <img src={h.thumb} alt="" className={s.cardThumb} loading="lazy" />
                           )}
                           <div className={s.cardBody}>
                             <div className={s.cardMeta}>
-                              <KindIcon kind={h.kind} />
+                              <SiteFavicon host={h.host} />
                               <span>{h.host}</span>
                               <span className={s.trustBadge}>
                                 <ShieldCheck size={12} /> {h.trust}%
@@ -930,8 +1276,51 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
                       </article>
                     ))}
 
-                    {status !== "loading" && status !== "error" && visibleHits.length === 0 && (
+                    {status !== "loading" && status !== "streaming" && status !== "error" && visibleHits.length === 0 && (
                       <div className={s.card}>{t.results.empty}</div>
+                    )}
+
+                    {!filter && hasMore && (
+                      <div className={s.loadMoreWrap}>
+                        <button type="button" className={s.pill} onClick={loadMoreResults} disabled={loadingMore}>
+                          {loadingMore
+                            ? (lang === "ru" ? "Загрузка…" : lang === "en" ? "Loading…" : "Բեռնում…")
+                            : (lang === "ru" ? "Показать ещё" : lang === "en" ? "Load more results" : "Բեռնել ավելին")}
+                        </button>
+                      </div>
+                    )}
+
+                    {!filter && relatedQuestions.length > 0 && (
+                      <section className={s.relatedSection}>
+                        <h3>{lang === "ru" ? "Похожие вопросы" : lang === "en" ? "People also ask" : "Հարակից հարցեր"}</h3>
+                        {relatedQuestions.map((rq) => (
+                          <details key={rq.q} className={s.relatedQ}>
+                            <summary>{rq.q}</summary>
+                            <p>{rq.a}</p>
+                            <a href={rq.url} target="_blank" rel="noopener noreferrer" className={s.inlineLink}>
+                              {rq.url.replace(/^https?:\/\//, "").slice(0, 60)} ↗
+                            </a>
+                          </details>
+                        ))}
+                      </section>
+                    )}
+
+                    {!filter && relatedSearches.length > 0 && (
+                      <section className={s.relatedSection}>
+                        <h3>{lang === "ru" ? "Похожие запросы" : lang === "en" ? "Related searches" : "Հարակից որոնումներ"}</h3>
+                        <div className={s.relatedChips}>
+                          {relatedSearches.map((rs) => (
+                            <button
+                              key={rs}
+                              type="button"
+                              className={s.wxChip}
+                              onClick={() => runSearch(rs)}
+                            >
+                              <Search size={12} /> {rs}
+                            </button>
+                          ))}
+                        </div>
+                      </section>
                     )}
                   </>
                 )}
@@ -939,7 +1328,7 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
 
               {panel && (
                 <aside className={s.panel} aria-label={t.results.panelAria}>
-                  {panel.image && <img src={panel.image} alt={panel.title} className={s.panelImg} />}
+                  {panel.image && <img src={panel.image} alt={panel.title} className={s.panelImg} loading="lazy" />}
                   <div>
                     <h2 className={s.panelTitle}>{panel.title}</h2>
                     {panel.description && <p className={s.panelSub}>{panel.description}</p>}
@@ -972,10 +1361,7 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
           const showWindows = isWindows && browserTab !== "safari" && step < 2;
           const installerUrl = "/api/search/windows?lang=" + lang;
           const extensionUrl = "/downloads/RoyalArm-Search-NewTab-Extension.zip";
-          const extPage =
-            browserTab === "edge"
-              ? "edge://extensions"
-              : "chrome://extensions";
+          const extPage = browserTab === "edge" ? "edge://extensions" : "chrome://extensions";
           const settingsStartup =
             browserTab === "edge"
               ? "edge://settings/startHomeNTP"
@@ -996,12 +1382,7 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
                   <h2 id="setup-title">
                     <BrowserBadgeIcon size={20} /> {t.wizard.title}
                   </h2>
-                  <button
-                    type="button"
-                    className={s.iconBtn}
-                    aria-label={t.wizard.close}
-                    onClick={() => setSetupOpen(false)}
-                  >
+                  <button type="button" className={s.iconBtn} aria-label={t.wizard.close} onClick={() => setSetupOpen(false)}>
                     <X size={20} />
                   </button>
                 </div>
@@ -1025,27 +1406,18 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
 
                 {showWindows && (
                   <section className={s.windowsSetup} aria-labelledby="windows-setup-title">
-                    <h3 id="windows-setup-title">
-                      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                        <path d="M0 0h7.3v7.3H0zM8.7 0H16v7.3H8.7zM0 8.7h7.3V16H0zm8.7 0H16V16H8.7z" />
-                      </svg>
-                      {t.wizard.windows.title}
-                    </h3>
+                    <h3 id="windows-setup-title">{t.wizard.windows.title}</h3>
                     <p>
                       {lang === "en"
-                        ? `To make Ctrl+T and "+" open RoyalArm Search instantly in Chrome, Edge, or Brave: click Install RoyalArm Search, extract the ZIP, open ${extPage}, enable Developer mode, and click Load unpacked.`
+                        ? `To make Ctrl+T and "+" open RoyalArm Search in Chrome, Edge, or Brave: extract the ZIP, open ${extPage}, enable Developer mode, and click Load unpacked.`
                         : lang === "ru"
-                          ? `Чтобы Ctrl+T и кнопка «+» мгновенно открывали RoyalArm Search в Chrome, Edge или Brave: нажмите «Установить RoyalArm Search», распакуйте ZIP, откройте ${extPage}, включите режим разработчика и нажмите «Загрузить распакованное».`
-                          : `Որպեսզի Ctrl+T-ը և «+» կոճակը ակնթարթորեն բացեն RoyalArm Search-ը Chrome, Edge կամ Brave բրաուզերներում՝ սեղմեք «Տեղադրել RoyalArm Search», բացեք ZIP արխիվը, մտեք ${extPage}, միացրեք Developer mode-ը և սեղմեք Load unpacked։`}
+                          ? `Чтобы Ctrl+T и «+» открывали RoyalArm Search в Chrome, Edge или Brave: распакуйте ZIP, откройте ${extPage}, включите режим разработчика и нажмите «Загрузить распакованное».`
+                          : `Որպեսզի Ctrl+T-ը և «+»-ը բացեն RoyalArm Search-ը Chrome, Edge կամ Brave-ում՝ բացեք ZIP-ը, մտեք ${extPage}, միացրեք Developer mode և սեղմեք Load unpacked։`}
                     </p>
                     <div className={s.windowsActions}>
                       <a className={s.primaryBtn} href={extensionUrl} download="RoyalArm-Search-NewTab-Extension.zip">
                         <Download size={16} />{" "}
-                        {lang === "en"
-                          ? "Install RoyalArm Search"
-                          : lang === "ru"
-                            ? "Установить RoyalArm Search"
-                            : "Տեղադրել RoyalArm Search"}
+                        {lang === "en" ? "Install RoyalArm Search" : lang === "ru" ? "Установить RoyalArm Search" : "Տեղադրել RoyalArm Search"}
                       </a>
                       <a href={installerUrl} download="Search-Setup.cmd">
                         <Download size={15} /> {t.wizard.windows.download}
@@ -1054,13 +1426,6 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
                         <Code2 size={15} /> {t.wizard.windows.preview}
                       </a>
                     </div>
-                    <p>
-                      {lang === "en"
-                        ? "Default search engine setup is a separate optional user-approved step (Step 3). No browser policies or registry settings are modified."
-                        : lang === "ru"
-                          ? "Поиск по умолчанию в адресной строке настраивается отдельно по желанию (Шаг 3). Политики браузера и реестр Windows не изменяются."
-                          : "Հասցեագոտու հիմնական որոնիչը կարգավորվում է առանձին՝ ըստ Ձեր ցանկության (Քայլ 3)։ Բրաուզերի քաղաքականություններն ու Windows ռեեստրը չեն փոխվում։"}
-                    </p>
                   </section>
                 )}
 
@@ -1074,13 +1439,17 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
                         <button type="button" className={s.primaryBtn} onClick={setup.install}>
                           <Download size={16} /> {t.wizard.installBtn}
                         </button>
-                      ) : browserTab === "safari" ? (
-                        <p>
-                          <b>{t.wizard.safariHintPrefix}</b> Share → <b>{t.wizard.safariHintAction}</b>
-                        </p>
                       ) : (
                         <p>
-                          {t.wizard.menuHintPrefix} <b>Install page as app</b> / <b>Add to Home Screen</b>
+                          {browserTab === "safari" ? (
+                            <>
+                              <b>{t.wizard.safariHintPrefix}</b> Share → <b>{t.wizard.safariHintAction}</b>
+                            </>
+                          ) : (
+                            <>
+                              {t.wizard.menuHintPrefix} <b>Install page as app</b> / <b>Add to Home Screen</b>
+                            </>
+                          )}
                         </p>
                       )}
                     </div>
@@ -1090,23 +1459,6 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
                     <div className={s.modalBox}>
                       <span className={s.stepBadge}>{t.wizard.stepOf(2, totalSteps)}</span>
                       <h3>{browserTab === "safari" ? t.wizard.step2SafariTitle : t.wizard.step2Title}</h3>
-                      {showWindows && <strong className={s.manualLabel}>{t.wizard.windows.manual}</strong>}
-                      {browserTab === "safari" ? (
-                        <ol>
-                          <li>{t.wizard.step2SafariLi1}</li>
-                          <li>{t.wizard.step2SafariLi2}</li>
-                        </ol>
-                      ) : (
-                        <ol>
-                          <li>
-                            {t.wizard.step2Li1Prefix} <code>{settingsStartup}</code> {t.wizard.step2Li1Suffix}
-                          </li>
-                          <li>
-                            {t.wizard.step2Li2Prefix} <b>Open a specific page</b> / <b>Custom URL</b>
-                          </li>
-                          <li>{t.wizard.step2Li3}</li>
-                        </ol>
-                      )}
                       <div className={s.copyRow}>
                         <code>{homeUrl}</code>
                         <button type="button" className={s.pill} onClick={() => copyValue("home", homeUrl)}>
@@ -1117,11 +1469,7 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
                       {browserTab !== "safari" && (
                         <div className={s.copyRow}>
                           <code>{settingsStartup}</code>
-                          <button
-                            type="button"
-                            className={s.pill}
-                            onClick={() => copyValue("startup", settingsStartup)}
-                          >
+                          <button type="button" className={s.pill} onClick={() => copyValue("startup", settingsStartup)}>
                             {copiedKey === "startup" ? <Check size={14} /> : <Copy size={14} />}
                             {copiedKey === "startup" ? t.wizard.copied : t.wizard.copy}
                           </button>
@@ -1133,34 +1481,7 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
                   {step === 2 && browserTab !== "safari" && (
                     <div className={s.modalBox}>
                       <span className={s.stepBadge}>{t.wizard.stepOf(3, totalSteps)}</span>
-                      <h3>
-                        {lang === "en"
-                          ? `${t.wizard.step3Title} (Optional)`
-                          : lang === "ru"
-                            ? `${t.wizard.step3Title} (по желанию)`
-                            : `${t.wizard.step3Title} (ըստ ցանկության)`}
-                      </h3>
-                      {browserTab === "firefox" ? (
-                        <ol>
-                          <li>{t.wizard.step3FfLi1}</li>
-                          <li>
-                            {t.wizard.step3FfLi2Prefix} <code>{settingsSearch}</code> {t.wizard.step3FfLi2Mid}{" "}
-                            <b>Search</b>
-                          </li>
-                        </ol>
-                      ) : (
-                        <ol>
-                          <li>
-                            {t.wizard.step2Li1Prefix} <code>{settingsSearch}</code> {t.wizard.step2Li1Suffix}
-                          </li>
-                          <li>
-                            <b>Site search</b> → <b>Add</b> → {t.wizard.step3CrLi2}
-                          </li>
-                          <li>
-                            {t.wizard.step3CrLi3} <b>Make default</b>
-                          </li>
-                        </ol>
-                      )}
+                      <h3>{t.wizard.step3Title}</h3>
                       <div className={s.copyRow}>
                         <code>{searchTemplate}</code>
                         <button type="button" className={s.pill} onClick={() => copyValue("tpl", searchTemplate)}>
@@ -1184,28 +1505,21 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
                     type="button"
                     className={s.pill}
                     disabled={step === 0}
-                    style={{ opacity: step === 0 ? 0.45 : 1 }}
                     onClick={() => setSetupStep((n) => Math.max(0, n - 1))}
                   >
                     <ArrowLeft size={14} /> {t.wizard.prev}
                   </button>
-
                   <div className={s.wizardDots} aria-hidden="true">
                     {Array.from({ length: totalSteps }, (_, i) => (
                       <span key={i} className={`${s.wizardDot} ${i === step ? s.wizardDotActive : ""}`} />
                     ))}
                   </div>
-
                   {isLast ? (
                     <button type="button" className={s.primaryBtn} onClick={() => setSetupOpen(false)}>
                       <Check size={14} /> {t.wizard.done}
                     </button>
                   ) : (
-                    <button
-                      type="button"
-                      className={s.primaryBtn}
-                      onClick={() => setSetupStep((n) => Math.min(totalSteps - 1, n + 1))}
-                    >
+                    <button type="button" className={s.primaryBtn} onClick={() => setSetupStep((n) => Math.min(totalSteps - 1, n + 1))}>
                       {t.wizard.next} <ArrowRight size={14} />
                     </button>
                   )}
@@ -1214,7 +1528,6 @@ export default function RoyalArmSearch({ initialLang }: { initialLang?: Lang }) 
             </div>
           );
         })()}
-
     </main>
   );
 }

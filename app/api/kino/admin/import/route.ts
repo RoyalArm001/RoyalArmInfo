@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest } from "next/server";
 import { isKinoAdmin } from "../../../../../lib/kino/auth";
-import { importByImdbId, importByTmdbId, runAutoSync, runHealthCheck } from "../../../../../lib/kino/importer";
+import { importByImdbId, importByTmdbId, runAutoSync, runCatalogHygiene, runHealthCheck } from "../../../../../lib/kino/importer";
 
 function hasCronSecret(req: NextRequest): boolean {
   const configured = process.env.KINO_SYNC_SECRET;
@@ -46,6 +46,10 @@ export async function POST(req: NextRequest) {
   if (action === "health") {
     const res = await runHealthCheck(40);
     return Response.json({ ok: true, ...res });
+  }
+  if (action === "hygiene") {
+    const res = runCatalogHygiene();
+    return Response.json(res);
   }
   const res = await runAutoSync(b?.provider_slug ? String(b.provider_slug) : undefined);
   return Response.json(res);

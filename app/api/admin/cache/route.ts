@@ -1,0 +1,17 @@
+import { NextRequest, NextResponse } from "next/server";
+import { isAdmin } from "../../../../lib/admin-auth";
+import { clearSearchCache } from "../../../../lib/search/cache";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function POST(request: NextRequest) {
+  if (!isAdmin(request)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const cleared = clearSearchCache();
+  return NextResponse.json(
+    { ok: true, cleared },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}

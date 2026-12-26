@@ -1,6 +1,6 @@
 export type Lang = "hy" | "en" | "ru";
 export type MediaType = "movie" | "series";
-export type MovieCategory = "movie" | "cartoon" | "anime" | "armenian";
+export type MovieCategory = "movie" | "cartoon" | "anime" | "armenian" | "documentary";
 export type SourceType = "embed" | "hls" | "mp4";
 
 export interface GenreRow {

@@ -2,7 +2,18 @@ import type { Scene } from "./sky";
 
 export type Lang = "hy" | "en" | "ru";
 export type BrowserId = "chrome" | "edge" | "firefox" | "safari";
-export type SearchKind = "web" | "ref" | "science" | "news" | "code" | "software" | "image";
+export type SearchKind =
+  | "web"
+  | "ref"
+  | "science"
+  | "news"
+  | "code"
+  | "software"
+  | "image"
+  | "video"
+  | "map"
+  | "shopping"
+  | "movie";
 
 export const SUPPORTED_LANGS: readonly Lang[] = ["hy", "en", "ru"] as const;
 export const LANG_STORAGE_KEY = "ra-search-lang";
@@ -88,12 +99,16 @@ export const SEARCH_I18N = {
     },
     kinds: {
       "": "Բոլորը",
+      image: "Նկարներ",
+      video: "Տեսանյութեր",
+      news: "Լուրեր",
+      map: "Քարտեզներ",
+      shopping: "Գնումներ",
       software: "Ծրագրեր",
+      movie: "Ֆիլմեր",
+      science: "Գիտություն",
       web: "Վեբ",
       ref: "Տեղեկանք",
-      science: "Գիտություն",
-      news: "Լուրեր",
-      image: "Նկարներ",
       code: "Կոդ",
     } as Record<"" | SearchKind, string>,
     results: {
@@ -221,12 +236,16 @@ export const SEARCH_I18N = {
     },
     kinds: {
       "": "All",
+      image: "Images",
+      video: "Videos",
+      news: "News",
+      map: "Maps",
+      shopping: "Shopping",
       software: "Software",
+      movie: "Movies",
+      science: "Science",
       web: "Web",
       ref: "Reference",
-      science: "Science",
-      news: "News",
-      image: "Images",
       code: "Code",
     } as Record<"" | SearchKind, string>,
     results: {
@@ -354,12 +373,16 @@ export const SEARCH_I18N = {
     },
     kinds: {
       "": "Все",
+      image: "Картинки",
+      video: "Видео",
+      news: "Новости",
+      map: "Карты",
+      shopping: "Покупки",
       software: "Программы",
+      movie: "Фильмы",
+      science: "Наука",
       web: "Веб",
       ref: "Справка",
-      science: "Наука",
-      news: "Новости",
-      image: "Картинки",
       code: "Код",
     } as Record<"" | SearchKind, string>,
     results: {

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { robotsText } from "./lib/crawl";
 import { publisher } from "./lib/kino/ads";
 import openFilms from "./lib/kino/open-films.json";
+import { applySecurityHeaders } from "./lib/security";
 
 const KINO_STATIC_KEYS = new Set(openFilms.map((f) => `${f.media_type}:${f.slug}`));
 
@@ -85,6 +86,10 @@ function createSubdomainRobotsResponse(hostname) {
   });
 }
 
+function isHttpsRequest(request) {
+  return request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() === "https" || request.url.startsWith("https://");
+}
+
 function rewritePublicPage(request, destination) {
   // Behind a TLS-terminating tunnel/proxy (x-forwarded-proto: https), Next.js 16
   // copies https: onto request.nextUrl; rewrite against the local HTTP origin so
@@ -92,10 +97,12 @@ function rewritePublicPage(request, destination) {
   if (destination.hostname === "localhost" || destination.hostname === "127.0.0.1") {
     destination.protocol = "http:";
   }
+  const hostname = getHostname(request);
   const forwarded = new Headers(request.headers);
-  forwarded.set("x-site-host", getHostname(request));
+  forwarded.set("x-site-host", hostname);
   forwarded.set("x-site-path", request.nextUrl.pathname);
   const response = NextResponse.rewrite(destination, {request: {headers: forwarded}});
+  applySecurityHeaders(response.headers, { isHttps: isHttpsRequest(request), hostname });
   // Search terms, translator input and filtered catalogues are not landing pages.
   if (["q", "text", "search"].some(key => request.nextUrl.searchParams.has(key))) {
     response.headers.set("X-Robots-Tag", "noindex, follow");
@@ -304,7 +311,9 @@ export function proxy(request) {
     return res;
   }
 
-  return NextResponse.next();
+  const finalRes = NextResponse.next();
+  applySecurityHeaders(finalRes.headers, { isHttps: isHttpsRequest(request), hostname });
+  return finalRes;
 }
 
 export const config = {

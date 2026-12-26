@@ -26,6 +26,9 @@ const E = {
   tvmaze: "aHR0cHM6Ly9hcGkudHZtYXplLmNvbS9zZWFyY2gvc2hvd3M/cT0=",
   tvmazePop: "aHR0cHM6Ly9hcGkudHZtYXplLmNvbS9zaG93cz9wYWdlPTA=",
   archive: "aHR0cHM6Ly9hcmNoaXZlLm9yZy9hZHZhbmNlZHNlYXJjaC5waHA/ZmxbXT1pZGVudGlmaWVyLHRpdGxlLHllYXIsZGVzY3JpcHRpb24sZG93bmxvYWRzJnJvd3M9MTImb3V0cHV0PWpzb24mcT0=",
+  crossref: "aHR0cHM6Ly9hcGkuY3Jvc3NyZWYub3JnL3dvcmtzP3Jvd3M9NSZzZWxlY3Q9RE9JLHRpdGxlLGNvbnRhaW5lci10aXRsZSxpc3N1ZWQsYXV0aG9yJnF1ZXJ5PQ==",
+  github: "aHR0cHM6Ly9hcGkuZ2l0aHViLmNvbS9zZWFyY2gvcmVwb3NpdG9yaWVzP3Blcl9wYWdlPTYmc29ydD1zdGFycyZxPQ==",
+  osm: "aHR0cHM6Ly9ub21pbmF0aW0ub3BlbnN0cmVldG1hcC5vcmcvc2VhcmNoP2Zvcm1hdD1qc29uJmxpbWl0PTUmcT0=",
 } as const;
 
 const decoded = new Map<string, string>();
@@ -43,6 +46,7 @@ export async function getJSON<T = any>(
 ): Promise<T> {
   const res = await fetch(url, {
     ...init,
+    cache: "no-store",
     signal: AbortSignal.timeout(timeout),
     headers: { "User-Agent": UA, Accept: "application/json", ...headers },
   });

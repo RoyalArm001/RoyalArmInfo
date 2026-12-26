@@ -118,6 +118,17 @@ const DEFAULT_PROVIDERS = [
     health_status: "needs_key",
   },
   {
+    name: "Wikidata Film Metadata (CC0)",
+    slug: "wikidata",
+    kind: "metadata",
+    base_url: "https://query.wikidata.org",
+    enabled: 1,
+    requires_key: 0,
+    env_key: null,
+    rate_limit_ms: 800,
+    health_status: "healthy",
+  },
+  {
     name: "OMDb API (IMDb Ratings & Metadata)",
     slug: "omdb",
     kind: "metadata",

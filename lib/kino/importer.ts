@@ -9,6 +9,7 @@ import { armenianWikiProvider } from "./providers/armenian";
 import { fetchOmdbByImdbId, omdbProvider } from "./providers/omdb";
 import { fetchTmdbById, tmdbProvider } from "./providers/tmdb";
 import { tvmazeProvider } from "./providers/tvmaze";
+import { wikidataProvider } from "./providers/wikidata";
 import { isSafeHttpsUrl, isSafeMediaUrl, type ImportedEpisode, type CatalogProvider, type ImportedItem } from "./providers/types";
 
 export const ALL_PROVIDERS: CatalogProvider[] = [
@@ -17,6 +18,7 @@ export const ALL_PROVIDERS: CatalogProvider[] = [
   archiveProvider,
   tvmazeProvider,
   armenianWikiProvider,
+  wikidataProvider,
   tmdbProvider,
   omdbProvider,
 ];
@@ -466,24 +468,63 @@ export async function importByImdbId(imdbId: string) {
   }
 }
 
-// Non-blocking background scheduler (runs only inside long-lived Node server).
+export function runCatalogHygiene() {
+  const db = getKinoDb();
+  const duplicateMovies = db
+    .prepare(
+      "SELECT lower(title_en) AS title, release_year, COUNT(*) AS cnt FROM movies GROUP BY lower(title_en), release_year HAVING cnt > 1 LIMIT 50",
+    )
+    .all();
+  const missingPosters = Number(
+    db.prepare("SELECT COUNT(*) AS c FROM movies WHERE poster_url IS NULL OR trim(poster_url) = ''").get()?.c ?? 0,
+  );
+  const incompleteDescriptions = Number(
+    db.prepare("SELECT COUNT(*) AS c FROM movies WHERE length(trim(COALESCE(description_hy,''))) < 20 AND length(trim(COALESCE(description_en,''))) < 20").get()?.c ?? 0,
+  );
+  const brokenSources = Number(
+    db.prepare("SELECT COUNT(*) AS c FROM video_sources WHERE status = 'broken'").get()?.c ?? 0,
+  );
+  const jobId = Number(
+    db
+      .prepare("INSERT INTO import_jobs (provider_slug, job_type, status, items_found, finished_at) VALUES ('system', 'weekly_hygiene', 'completed', ?, datetime('now'))")
+      .run(duplicateMovies.length + missingPosters + incompleteDescriptions).lastInsertRowid,
+  );
+  const summary = { duplicateMovies: duplicateMovies.length, missingPosters, incompleteDescriptions, brokenSources };
+  logJob(jobId, "info", `Weekly hygiene complete: ${JSON.stringify(summary)}`, { duplicateMovies });
+  return { ok: true, ...summary };
+}
+
+// Non-blocking 3-tier background scheduler (6h discovery, 24h refresh/health, 7d hygiene).
 export function ensureKinoScheduler() {
   if (catalogOnly || global.__kinoSchedulerStarted || process.env.NEXT_PHASE === "phase-production-build") return;
   global.__kinoSchedulerStarted = true;
+  const claim = (key: string, intervalMs: number) => {
+    const db = getKinoDb();
+    const now = Date.now();
+    const lease = db
+      .prepare(
+        `INSERT INTO settings(key,value_json) VALUES (?,?)
+         ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json WHERE CAST(value_json AS INTEGER) < ?`,
+      )
+      .run(key, String(now), now - intervalMs);
+    return lease.changes > 0;
+  };
   const tick = async () => {
     const db = getKinoDb();
     const setting = (key: string) => db.prepare("SELECT value_json FROM settings WHERE key=?").get(key)?.value_json;
     if (setting("auto_sync_enabled") === "false" || global.__kinoSyncRunning) return;
-    const interval = Math.max(1, Number(setting("sync_interval_hours")) || 6) * 3600000;
-    const now = Date.now();
-    const lease = db.prepare(`INSERT INTO settings(key,value_json) VALUES ('scheduler_last_run',?)
-      ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json WHERE CAST(value_json AS INTEGER) < ?`)
-      .run(String(now), now - interval);
-    if (!lease.changes) return;
-    await runAutoSync();
-    await runHealthCheck(60);
+    const discoveryInterval = Math.max(1, Number(setting("sync_interval_hours")) || 6) * 3_600_000;
+    if (claim("scheduler_last_run", discoveryInterval)) {
+      await runAutoSync();
+    }
+    if (claim("scheduler_last_daily_refresh", 24 * 3_600_000)) {
+      await runHealthCheck(60);
+    }
+    if (claim("scheduler_last_weekly_hygiene", 7 * 24 * 3_600_000)) {
+      runCatalogHygiene();
+    }
   };
-  const run = () => void tick().catch(err => console.error("KinoArm sync failed", err));
+  const run = () => void tick().catch((err) => console.error("KinoArm sync failed", err));
   setTimeout(run, 1500).unref();
-  setInterval(run, 60000).unref();
+  setInterval(run, 60_000).unref();
 }
