@@ -3,6 +3,8 @@ import { robotsText } from "./lib/crawl";
 import { publisher } from "./lib/kino/ads";
 import openFilms from "./lib/kino/open-films.json";
 import { applySecurityHeaders } from "./lib/security";
+import genDesktop from "./public/gen/index.html";
+import genMobile from "./public/gen/mobile.html";
 
 const KINO_STATIC_KEYS = new Set(openFilms.map((f) => `${f.media_type}:${f.slug}`));
 
@@ -286,6 +288,25 @@ export function proxy(request) {
       });
     }
 
+    // Serve the two bundled documents directly (webpack asset/source in
+    // next.config.mjs). A rewrite to public/gen/index.html can otherwise
+    // fall through to the portfolio's not-found page behind the tunnel.
+    const desktop = ["/", "/gen", "/gen/", "/index.html", "/gen/index.html"].includes(pathname);
+    const mobile = pathname === "/mobile.html" || pathname === "/gen/mobile.html";
+    if (desktop || mobile) {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
+      }
+      const html = mobile ? genMobile : genDesktop;
+      const headers = new Headers({
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex, nofollow",
+      });
+      applySecurityHeaders(headers, { isHttps: isHttpsRequest(request), hostname });
+      return new Response(request.method === "HEAD" ? null : html, { headers });
+    }
+
     if (pathname.startsWith("/gen/")) {
       const res = NextResponse.next();
       res.headers.set("X-Robots-Tag", "noindex, nofollow");
@@ -293,9 +314,7 @@ export function proxy(request) {
     }
 
     const destination = request.nextUrl.clone();
-    if (pathname === "/" || pathname === "/gen") {
-      destination.pathname = "/gen/index.html";
-    } else if (pathname === "/manifest.webmanifest") {
+    if (pathname === "/manifest.webmanifest") {
       destination.pathname = "/gen/manifest.webmanifest";
     } else if (pathname === "/sw.js") {
       destination.pathname = "/gen/sw.js";

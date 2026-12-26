@@ -49,6 +49,9 @@ const cases = [
   ["armeng.royalarm.uk", "/api/armeng/version", 200],
   ["armeng.royalarm.uk", "/api/armeng/auth/status", 200],
   ["gen.royalarm.uk", "/", 200],
+  ["gen.royalarm.uk", "/gen", 200],
+  ["gen.royalarm.uk", "/index.html", 200],
+  ["gen.royalarm.uk", "/mobile.html", 200],
   ["gen.royalarm.uk", "/gen/index.html", 200],
   ["gen.royalarm.uk", "/gen/mobile.html", 200],
   ["gen.royalarm.uk", "/gen/assets/css/base.css", 200],
@@ -87,6 +90,13 @@ for (const forwarded of [false, true]) {
     if (path.endsWith(".js")) assert.match(response.headers["content-type"], /javascript/, label);
     if (path.endsWith(".svg")) assert.match(response.headers["content-type"], /image\/svg/, label);
     const body = response.body;
+    if (host === "gen.royalarm.uk" && ["/", "/gen", "/index.html", "/gen/index.html", "/mobile.html", "/gen/mobile.html"].includes(path)) {
+      assert.match(response.headers["content-type"] || "", /^text\/html\b/i, label);
+      assert.match(response.headers["x-robots-tag"] || "", /noindex/i, label);
+      assert.ok(body.includes(path.endsWith("/mobile.html") ? 'id="mFocusTree"' : 'id="tree-container"'), label);
+      assert.ok(body.includes("/gen/assets/js/"), label);
+      assert.doesNotMatch(body, /Page not found|SERVER NOT RESPONDING/i, label);
+    }
     if (path === "/robots.txt") {
       if (host === "gen.royalarm.uk") assert.ok(body.includes("Disallow: /"), label);
       else assert.ok(body.includes(`Sitemap: https://${host}/sitemap.xml`), label);
