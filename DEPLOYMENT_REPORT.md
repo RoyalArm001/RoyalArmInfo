@@ -15,7 +15,19 @@
 | `af32ff8` | Initial installable `sysadmin.royalarm.uk` Control App | Deployed & verified |
 | `bf2a58a` | GEN Workers PBKDF2 `v3:10000` fix + 2-step Login/TOTP flow | Deployed & verified |
 | `62a50a6` | Full RoyalArm Control v2 reconstruction (21 `/api/v1/*`, RBAC, dynamic registry, 37-section UI) | Deployed & verified (Build `fae9b27a`, Deployment `c5b426ab`, 100%) |
-| *Security Hardening + HayLingo v2 + Claude AI* | OWASP/ASVS hardening (signed HayLingo sessions, CSRF, Push SSRF, CI/CD pipeline), HayLingo 9 auth/guest pages + CEFR A1–C2/SM-2, official `@anthropic-ai/sdk` Claude AI Gateway + tool approvals + HayLingo AI Teacher + Control AI/HayLingo panels + 8 reports | Pending commit/push/verify (updated immediately after Cloudflare deploy) |
+| `fbc830f` | OWASP/ASVS hardening (signed HayLingo sessions, CSRF, Push SSRF, CI/CD pipeline), HayLingo 9 auth/guest pages + CEFR A1–C2/SM-2, official `@anthropic-ai/sdk` Claude AI Gateway + tool approvals + HayLingo AI Teacher + Control AI/HayLingo panels + 8 reports | **Deployed & verified** (Build `4f386a4b`, Deployment `09daa40a`, Version `e6a645c7`, 100%) |
+
+### Live Production Verification Results (`2026-12-27`)
+- `GET http://www.royalarm.uk/` → **`301 → https://www.royalarm.uk/`** (Always Use HTTPS active)
+- `GET https://www.royalarm.uk/.env` → **`403`** (Cloudflare Custom WAF dotfile block active)
+- `GET https://sysadmin.royalarm.uk/` → **`200`** (`Strict-Transport-Security: max-age=31536000; includeSubDomains`, `X-Robots-Tag: noindex, nofollow, noarchive`)
+- `GET https://sysadmin.royalarm.uk/api/v1/ai` & `/api/v1/haylingo` → **`401`** (strict RBAC auth enforced)
+- `GET https://armeng.royalarm.uk/{login,register,guest,dashboard,forgot-password}` → **`200`**
+- `GET https://armeng.royalarm.uk/api/armeng/curriculum` → **`200`**
+- `GET https://armeng.royalarm.uk/api/armeng/ai-teacher` → **`200`** (`enabled=true`, `configured=false`, `model=claude-haiku-4-5`)
+- `GET https://armeng.royalarm.uk/api/armeng/auth/me` → **`200`** (`authenticated=false`, `guest=true`)
+- `GET https://ai.royalarm.uk/api/search/ai` → **`200`** (`claude: model=claude-sonnet-4-6, configured=false`)
+- `GET https://www.royalarm.uk/api/ecosystem-status` & `https://gen.royalarm.uk/` → **`200`**
 
 ---
 
