@@ -424,6 +424,13 @@ try {
                 'genealogy_users',
                 'genealogy_trees',
                 'admin_audit_logs',
+                'control_apps',
+                'control_admin_sessions',
+                'control_api_keys',
+                'control_incidents',
+                'control_security_events',
+                'control_user_links',
+                'control_backups',
             ];
             $counts = [];
             foreach ($tables as $t) {
@@ -508,11 +515,467 @@ try {
             respond(200, ['ok' => true]);
 
         case 'admin.audit_list':
-            $limit = max(1, min(200, (int)($p['limit'] ?? 100)));
-            $stmt = $pdo->prepare('SELECT id, created_at, action, target, details, ip FROM admin_audit_logs ORDER BY id DESC LIMIT ?');
-            $stmt->bindValue(1, $limit, PDO::PARAM_INT);
+            $limit = max(1, min(500, (int)($p['limit'] ?? 100)));
+            $offset = max(0, (int)($p['offset'] ?? 0));
+            $actionLike = trim((string)($p['action'] ?? ''));
+            if ($actionLike !== '') {
+                $stmt = $pdo->prepare(
+                    'SELECT id, created_at, action, target, details, ip
+                     FROM admin_audit_logs
+                     WHERE action LIKE ? OR target LIKE ? OR details LIKE ?
+                     ORDER BY id DESC LIMIT ? OFFSET ?'
+                );
+                $q = '%' . $actionLike . '%';
+                $stmt->bindValue(1, $q, PDO::PARAM_STR);
+                $stmt->bindValue(2, $q, PDO::PARAM_STR);
+                $stmt->bindValue(3, $q, PDO::PARAM_STR);
+                $stmt->bindValue(4, $limit, PDO::PARAM_INT);
+                $stmt->bindValue(5, $offset, PDO::PARAM_INT);
+            } else {
+                $stmt = $pdo->prepare('SELECT id, created_at, action, target, details, ip FROM admin_audit_logs ORDER BY id DESC LIMIT ? OFFSET ?');
+                $stmt->bindValue(1, $limit, PDO::PARAM_INT);
+                $stmt->bindValue(2, $offset, PDO::PARAM_INT);
+            }
             $stmt->execute();
             respond(200, ['ok' => true, 'logs' => $stmt->fetchAll()]);
+
+        case 'db.migrate_control_v2':
+            $ddls = [
+                "CREATE TABLE IF NOT EXISTS control_apps (
+                  id VARCHAR(64) NOT NULL PRIMARY KEY,
+                  name VARCHAR(160) NOT NULL,
+                  domain VARCHAR(191) NOT NULL,
+                  url VARCHAR(500) NOT NULL,
+                  health_url VARCHAR(500) NOT NULL DEFAULT '',
+                  category VARCHAR(40) NOT NULL DEFAULT 'web',
+                  repo VARCHAR(160) NOT NULL DEFAULT '',
+                  branch VARCHAR(64) NOT NULL DEFAULT 'main',
+                  public_index TINYINT(1) NOT NULL DEFAULT 1,
+                  standalone TINYINT(1) NOT NULL DEFAULT 0,
+                  enabled TINYINT(1) NOT NULL DEFAULT 1,
+                  maintenance TINYINT(1) NOT NULL DEFAULT 0,
+                  maintenance_note VARCHAR(255) NOT NULL DEFAULT '',
+                  registrations_open TINYINT(1) NOT NULL DEFAULT 1,
+                  feature_flags_json LONGTEXT NOT NULL,
+                  config_json LONGTEXT NOT NULL,
+                  created_at VARCHAR(40) NOT NULL,
+                  updated_at VARCHAR(40) NOT NULL,
+                  INDEX idx_capps_domain (domain),
+                  INDEX idx_capps_cat (category)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+                "CREATE TABLE IF NOT EXISTS control_admin_sessions (
+                  session_id VARCHAR(64) NOT NULL PRIMARY KEY,
+                  actor VARCHAR(120) NOT NULL DEFAULT 'admin',
+                  role VARCHAR(32) NOT NULL DEFAULT 'super_admin',
+                  ip VARCHAR(64) NOT NULL DEFAULT '',
+                  user_agent VARCHAR(255) NOT NULL DEFAULT '',
+                  created_at BIGINT NOT NULL,
+                  last_seen_at BIGINT NOT NULL,
+                  expires_at BIGINT NOT NULL,
+                  revoked_at BIGINT DEFAULT NULL,
+                  INDEX idx_csess_exp (expires_at),
+                  INDEX idx_csess_rev (revoked_at)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+                "CREATE TABLE IF NOT EXISTS control_api_keys (
+                  id VARCHAR(64) NOT NULL PRIMARY KEY,
+                  name VARCHAR(120) NOT NULL,
+                  key_prefix VARCHAR(24) NOT NULL,
+                  key_hash CHAR(64) NOT NULL UNIQUE,
+                  role VARCHAR(32) NOT NULL DEFAULT 'operator',
+                  scopes_json TEXT NOT NULL,
+                  created_by VARCHAR(120) NOT NULL DEFAULT 'admin',
+                  created_at BIGINT NOT NULL,
+                  last_used_at BIGINT DEFAULT NULL,
+                  expires_at BIGINT DEFAULT NULL,
+                  revoked_at BIGINT DEFAULT NULL,
+                  INDEX idx_ckeys_rev (revoked_at)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+                "CREATE TABLE IF NOT EXISTS control_incidents (
+                  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                  app_id VARCHAR(64) NOT NULL,
+                  status VARCHAR(24) NOT NULL DEFAULT 'online',
+                  http_status INT NOT NULL DEFAULT 0,
+                  latency_ms INT NOT NULL DEFAULT 0,
+                  message VARCHAR(300) NOT NULL DEFAULT '',
+                  checked_at VARCHAR(40) NOT NULL,
+                  INDEX idx_cinc_app_time (app_id, checked_at),
+                  INDEX idx_cinc_time (checked_at)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+                "CREATE TABLE IF NOT EXISTS control_security_events (
+                  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                  event_type VARCHAR(80) NOT NULL,
+                  severity VARCHAR(16) NOT NULL DEFAULT 'info',
+                  actor VARCHAR(120) NOT NULL DEFAULT '',
+                  ip VARCHAR(64) NOT NULL DEFAULT '',
+                  target VARCHAR(180) NOT NULL DEFAULT '',
+                  details VARCHAR(500) NOT NULL DEFAULT '',
+                  created_at VARCHAR(40) NOT NULL,
+                  INDEX idx_csec_time (created_at),
+                  INDEX idx_csec_sev (severity)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+                "CREATE TABLE IF NOT EXISTS control_user_links (
+                  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                  canonical_name VARCHAR(120) NOT NULL,
+                  primary_email VARCHAR(191) NOT NULL DEFAULT '',
+                  source_app VARCHAR(40) NOT NULL,
+                  source_user_id VARCHAR(64) NOT NULL,
+                  notes VARCHAR(300) NOT NULL DEFAULT '',
+                  created_at VARCHAR(40) NOT NULL,
+                  UNIQUE KEY uq_cul_src (source_app, source_user_id),
+                  INDEX idx_cul_email (primary_email)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+                "CREATE TABLE IF NOT EXISTS control_backups (
+                  id VARCHAR(64) NOT NULL PRIMARY KEY,
+                  label VARCHAR(160) NOT NULL,
+                  scope VARCHAR(40) NOT NULL DEFAULT 'ecosystem',
+                  tables_json TEXT NOT NULL,
+                  row_counts_json TEXT NOT NULL,
+                  size_bytes BIGINT UNSIGNED NOT NULL DEFAULT 0,
+                  created_by VARCHAR(120) NOT NULL DEFAULT 'admin',
+                  created_at VARCHAR(40) NOT NULL,
+                  INDEX idx_cbkp_time (created_at)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+            ];
+            foreach ($ddls as $sql) {
+                $pdo->exec($sql);
+            }
+            respond(200, ['ok' => true, 'migrated' => count($ddls)]);
+
+        case 'db.health':
+            $version = $pdo->query('SELECT VERSION() AS v')->fetch()['v'] ?? 'unknown';
+            $statusRows = $pdo->query("SHOW GLOBAL STATUS WHERE Variable_name IN ('Threads_connected','Uptime','Questions','Slow_queries')")->fetchAll();
+            $statusMap = [];
+            foreach ($statusRows as $sr) {
+                $statusMap[$sr['Variable_name']] = (int)$sr['Value'];
+            }
+            $maxConnRow = $pdo->query("SHOW VARIABLES LIKE 'max_connections'")->fetch();
+            $maxConn = (int)($maxConnRow['Value'] ?? 0);
+            $dbName = (string)($config['database'] ?? '');
+            $tStmt = $pdo->prepare(
+                'SELECT TABLE_NAME AS name, TABLE_ROWS AS approx_rows,
+                        COALESCE(DATA_LENGTH, 0) + COALESCE(INDEX_LENGTH, 0) AS size_bytes,
+                        ENGINE AS engine, UPDATE_TIME AS updated_at
+                 FROM information_schema.TABLES
+                 WHERE TABLE_SCHEMA = ?
+                 ORDER BY size_bytes DESC, TABLE_NAME ASC'
+            );
+            $tStmt->execute([$dbName]);
+            $tables = $tStmt->fetchAll();
+            $totalBytes = 0;
+            foreach ($tables as &$t) {
+                $t['size_bytes'] = (int)$t['size_bytes'];
+                $t['approx_rows'] = (int)$t['approx_rows'];
+                $totalBytes += $t['size_bytes'];
+            }
+            unset($t);
+            respond(200, [
+                'ok' => true,
+                'engine' => 'mysql',
+                'version' => $version,
+                'threadsConnected' => $statusMap['Threads_connected'] ?? null,
+                'maxConnections' => $maxConn ?: null,
+                'uptimeSec' => $statusMap['Uptime'] ?? null,
+                'questions' => $statusMap['Questions'] ?? null,
+                'slowQueries' => $statusMap['Slow_queries'] ?? null,
+                'totalBytes' => $totalBytes,
+                'tableCount' => count($tables),
+                'tables' => $tables,
+            ]);
+
+        case 'control.apps.list':
+            $rows = $pdo->query('SELECT * FROM control_apps ORDER BY name ASC')->fetchAll();
+            respond(200, ['ok' => true, 'apps' => $rows]);
+
+        case 'control.apps.upsert':
+            $id = preg_replace('/[^a-z0-9._-]/', '', strtolower(trim((string)($p['id'] ?? ''))));
+            if ($id === '' || strlen($id) > 64) respond(400, ['ok' => false, 'error' => 'Invalid app id']);
+            $now = gmdate('c');
+            $pdo->prepare(
+                'INSERT INTO control_apps
+                  (id, name, domain, url, health_url, category, repo, branch, public_index, standalone, enabled, maintenance, maintenance_note, registrations_open, feature_flags_json, config_json, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 ON DUPLICATE KEY UPDATE
+                  name = VALUES(name), domain = VALUES(domain), url = VALUES(url), health_url = VALUES(health_url),
+                  category = VALUES(category), repo = VALUES(repo), branch = VALUES(branch),
+                  public_index = VALUES(public_index), standalone = VALUES(standalone), enabled = VALUES(enabled),
+                  maintenance = VALUES(maintenance), maintenance_note = VALUES(maintenance_note),
+                  registrations_open = VALUES(registrations_open), feature_flags_json = VALUES(feature_flags_json),
+                  config_json = VALUES(config_json), updated_at = VALUES(updated_at)'
+            )->execute([
+                $id,
+                substr(trim((string)($p['name'] ?? $id)), 0, 160),
+                substr(trim((string)($p['domain'] ?? '')), 0, 191),
+                substr(trim((string)($p['url'] ?? '')), 0, 500),
+                substr(trim((string)($p['healthUrl'] ?? '')), 0, 500),
+                substr(trim((string)($p['category'] ?? 'web')), 0, 40),
+                substr(trim((string)($p['repo'] ?? '')), 0, 160),
+                substr(trim((string)($p['branch'] ?? 'main')), 0, 64),
+                !empty($p['publicIndex']) ? 1 : 0,
+                !empty($p['standalone']) ? 1 : 0,
+                array_key_exists('enabled', $p) ? (!empty($p['enabled']) ? 1 : 0) : 1,
+                !empty($p['maintenance']) ? 1 : 0,
+                substr(trim((string)($p['maintenanceNote'] ?? '')), 0, 255),
+                array_key_exists('registrationsOpen', $p) ? (!empty($p['registrationsOpen']) ? 1 : 0) : 1,
+                json_encode(is_array($p['featureFlags'] ?? null) ? $p['featureFlags'] : new stdClass(), JSON_UNESCAPED_UNICODE),
+                json_encode(is_array($p['config'] ?? null) ? $p['config'] : new stdClass(), JSON_UNESCAPED_UNICODE),
+                $now,
+                $now,
+            ]);
+            respond(200, ['ok' => true, 'id' => $id, 'updatedAt' => $now]);
+
+        case 'control.apps.delete':
+            $id = preg_replace('/[^a-z0-9._-]/', '', strtolower(trim((string)($p['id'] ?? ''))));
+            if ($id === '') respond(400, ['ok' => false, 'error' => 'Invalid app id']);
+            $pdo->prepare('DELETE FROM control_apps WHERE id = ?')->execute([$id]);
+            respond(200, ['ok' => true, 'id' => $id]);
+
+        case 'control.sessions.create':
+            $sid = substr((string)($p['sessionId'] ?? ''), 0, 64);
+            if ($sid === '') respond(400, ['ok' => false, 'error' => 'Invalid session']);
+            $now = (int)($p['now'] ?? (time() * 1000));
+            $exp = (int)($p['expiresAt'] ?? ($now + 43200000));
+            $pdo->prepare(
+                'INSERT INTO control_admin_sessions (session_id, actor, role, ip, user_agent, created_at, last_seen_at, expires_at, revoked_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)'
+            )->execute([
+                $sid,
+                substr((string)($p['actor'] ?? 'admin'), 0, 120),
+                substr((string)($p['role'] ?? 'super_admin'), 0, 32),
+                substr((string)($p['ip'] ?? ''), 0, 64),
+                substr((string)($p['userAgent'] ?? ''), 0, 255),
+                $now,
+                $now,
+                $exp,
+            ]);
+            respond(200, ['ok' => true, 'sessionId' => $sid]);
+
+        case 'control.sessions.verify':
+            $sid = substr((string)($p['sessionId'] ?? ''), 0, 64);
+            $stmt = $pdo->prepare('SELECT session_id, actor, role, expires_at, revoked_at FROM control_admin_sessions WHERE session_id = ? LIMIT 1');
+            $stmt->execute([$sid]);
+            $row = $stmt->fetch();
+            if (!$row) respond(200, ['ok' => true, 'valid' => false, 'found' => false]);
+            $now = time() * 1000;
+            $valid = empty($row['revoked_at']) && (int)$row['expires_at'] > $now;
+            if ($valid) {
+                $pdo->prepare('UPDATE control_admin_sessions SET last_seen_at = ? WHERE session_id = ?')->execute([$now, $sid]);
+            }
+            respond(200, ['ok' => true, 'valid' => $valid, 'found' => true, 'session' => $row]);
+
+        case 'control.sessions.list':
+            $rows = $pdo->query('SELECT session_id, actor, role, ip, user_agent, created_at, last_seen_at, expires_at, revoked_at FROM control_admin_sessions ORDER BY created_at DESC LIMIT 100')->fetchAll();
+            respond(200, ['ok' => true, 'sessions' => $rows]);
+
+        case 'control.sessions.revoke':
+            $sid = substr((string)($p['sessionId'] ?? ''), 0, 64);
+            $now = time() * 1000;
+            if (!empty($p['all'])) {
+                $except = substr((string)($p['exceptSessionId'] ?? ''), 0, 64);
+                if ($except !== '') {
+                    $pdo->prepare('UPDATE control_admin_sessions SET revoked_at = ? WHERE revoked_at IS NULL AND session_id != ?')->execute([$now, $except]);
+                } else {
+                    $pdo->prepare('UPDATE control_admin_sessions SET revoked_at = ? WHERE revoked_at IS NULL')->execute([$now]);
+                }
+                respond(200, ['ok' => true, 'revokedAll' => true]);
+            }
+            if ($sid === '') respond(400, ['ok' => false, 'error' => 'Missing sessionId']);
+            $pdo->prepare('UPDATE control_admin_sessions SET revoked_at = ? WHERE session_id = ?')->execute([$now, $sid]);
+            respond(200, ['ok' => true, 'sessionId' => $sid]);
+
+        case 'control.api_keys.create':
+            $id = substr((string)($p['id'] ?? ''), 0, 64);
+            $hash = substr((string)($p['keyHash'] ?? ''), 0, 64);
+            if ($id === '' || strlen($hash) !== 64) respond(400, ['ok' => false, 'error' => 'Invalid API key payload']);
+            $now = (int)($p['createdAt'] ?? (time() * 1000));
+            $exp = isset($p['expiresAt']) && $p['expiresAt'] ? (int)$p['expiresAt'] : null;
+            $pdo->prepare(
+                'INSERT INTO control_api_keys (id, name, key_prefix, key_hash, role, scopes_json, created_by, created_at, expires_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            )->execute([
+                $id,
+                substr(trim((string)($p['name'] ?? 'API Key')), 0, 120),
+                substr((string)($p['keyPrefix'] ?? ''), 0, 24),
+                $hash,
+                substr((string)($p['role'] ?? 'operator'), 0, 32),
+                json_encode(is_array($p['scopes'] ?? null) ? $p['scopes'] : [], JSON_UNESCAPED_UNICODE),
+                substr((string)($p['createdBy'] ?? 'admin'), 0, 120),
+                $now,
+                $exp,
+            ]);
+            respond(200, ['ok' => true, 'id' => $id]);
+
+        case 'control.api_keys.verify':
+            $hash = substr((string)($p['keyHash'] ?? ''), 0, 64);
+            if (strlen($hash) !== 64) respond(200, ['ok' => true, 'key' => null]);
+            $stmt = $pdo->prepare('SELECT id, name, key_prefix, role, scopes_json, expires_at, revoked_at FROM control_api_keys WHERE key_hash = ? LIMIT 1');
+            $stmt->execute([$hash]);
+            $row = $stmt->fetch();
+            if (!$row || !empty($row['revoked_at'])) respond(200, ['ok' => true, 'key' => null]);
+            $now = time() * 1000;
+            if (!empty($row['expires_at']) && (int)$row['expires_at'] < $now) respond(200, ['ok' => true, 'key' => null]);
+            $pdo->prepare('UPDATE control_api_keys SET last_used_at = ? WHERE id = ?')->execute([$now, $row['id']]);
+            respond(200, ['ok' => true, 'key' => $row]);
+
+        case 'control.api_keys.list':
+            $rows = $pdo->query('SELECT id, name, key_prefix, role, scopes_json, created_by, created_at, last_used_at, expires_at, revoked_at FROM control_api_keys ORDER BY created_at DESC LIMIT 100')->fetchAll();
+            respond(200, ['ok' => true, 'keys' => $rows]);
+
+        case 'control.api_keys.revoke':
+            $id = substr((string)($p['id'] ?? ''), 0, 64);
+            if ($id === '') respond(400, ['ok' => false, 'error' => 'Invalid key id']);
+            $pdo->prepare('UPDATE control_api_keys SET revoked_at = ? WHERE id = ?')->execute([time() * 1000, $id]);
+            respond(200, ['ok' => true, 'id' => $id]);
+
+        case 'control.incidents.record_batch':
+            $items = is_array($p['items'] ?? null) ? $p['items'] : [];
+            $stmt = $pdo->prepare('INSERT INTO control_incidents (app_id, status, http_status, latency_ms, message, checked_at) VALUES (?, ?, ?, ?, ?, ?)');
+            $inserted = 0;
+            foreach (array_slice($items, 0, 50) as $it) {
+                $stmt->execute([
+                    substr((string)($it['appId'] ?? ''), 0, 64),
+                    substr((string)($it['status'] ?? 'online'), 0, 24),
+                    (int)($it['httpStatus'] ?? 0),
+                    max(0, (int)($it['latencyMs'] ?? 0)),
+                    substr((string)($it['message'] ?? ''), 0, 300),
+                    substr((string)($it['checkedAt'] ?? gmdate('c')), 0, 40),
+                ]);
+                $inserted++;
+            }
+            // Keep latest 10,000 samples bounded to avoid unbounded disk growth on shared hosting.
+            $pdo->exec('DELETE FROM control_incidents WHERE id NOT IN (SELECT id FROM (SELECT id FROM control_incidents ORDER BY id DESC LIMIT 10000) AS keep_rows)');
+            respond(200, ['ok' => true, 'inserted' => $inserted]);
+
+        case 'control.incidents.list':
+            $appId = trim((string)($p['appId'] ?? ''));
+            $since = trim((string)($p['since'] ?? ''));
+            $until = trim((string)($p['until'] ?? ''));
+            $limit = max(1, min(1000, (int)($p['limit'] ?? 300)));
+            $where = [];
+            $args = [];
+            if ($appId !== '') { $where[] = 'app_id = ?'; $args[] = $appId; }
+            if ($since !== '') { $where[] = 'checked_at >= ?'; $args[] = $since; }
+            if ($until !== '') { $where[] = 'checked_at <= ?'; $args[] = $until; }
+            $sql = 'SELECT id, app_id, status, http_status, latency_ms, message, checked_at FROM control_incidents';
+            if ($where) $sql .= ' WHERE ' . implode(' AND ', $where);
+            $sql .= ' ORDER BY id DESC LIMIT ' . $limit;
+            $stmt = $pdo->prepare($sql);
+            $stmt->execute($args);
+            respond(200, ['ok' => true, 'incidents' => $stmt->fetchAll()]);
+
+        case 'control.security_events.add':
+            $pdo->prepare(
+                'INSERT INTO control_security_events (event_type, severity, actor, ip, target, details, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+            )->execute([
+                substr((string)($p['eventType'] ?? 'event'), 0, 80),
+                substr((string)($p['severity'] ?? 'info'), 0, 16),
+                substr((string)($p['actor'] ?? ''), 0, 120),
+                substr((string)($p['ip'] ?? ''), 0, 64),
+                substr((string)($p['target'] ?? ''), 0, 180),
+                substr((string)($p['details'] ?? ''), 0, 500),
+                substr((string)($p['createdAt'] ?? gmdate('c')), 0, 40),
+            ]);
+            respond(200, ['ok' => true]);
+
+        case 'control.security_events.list':
+            $limit = max(1, min(500, (int)($p['limit'] ?? 150)));
+            $severity = trim((string)($p['severity'] ?? ''));
+            $since = trim((string)($p['since'] ?? ''));
+            $where = [];
+            $args = [];
+            if ($severity !== '') { $where[] = 'severity = ?'; $args[] = $severity; }
+            if ($since !== '') { $where[] = 'created_at >= ?'; $args[] = $since; }
+            $sql = 'SELECT id, event_type, severity, actor, ip, target, details, created_at FROM control_security_events';
+            if ($where) $sql .= ' WHERE ' . implode(' AND ', $where);
+            $sql .= ' ORDER BY id DESC LIMIT ' . $limit;
+            $stmt = $pdo->prepare($sql);
+            $stmt->execute($args);
+            respond(200, ['ok' => true, 'events' => $stmt->fetchAll()]);
+
+        case 'control.user_links.list':
+            $rows = $pdo->query('SELECT id, canonical_name, primary_email, source_app, source_user_id, notes, created_at FROM control_user_links ORDER BY id DESC LIMIT 500')->fetchAll();
+            respond(200, ['ok' => true, 'links' => $rows]);
+
+        case 'control.user_links.add':
+            $pdo->prepare(
+                'INSERT INTO control_user_links (canonical_name, primary_email, source_app, source_user_id, notes, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?)
+                 ON DUPLICATE KEY UPDATE canonical_name = VALUES(canonical_name), primary_email = VALUES(primary_email), notes = VALUES(notes)'
+            )->execute([
+                substr(trim((string)($p['canonicalName'] ?? '')), 0, 120),
+                substr(strtolower(trim((string)($p['primaryEmail'] ?? ''))), 0, 191),
+                substr(trim((string)($p['sourceApp'] ?? '')), 0, 40),
+                substr(trim((string)($p['sourceUserId'] ?? '')), 0, 64),
+                substr(trim((string)($p['notes'] ?? '')), 0, 300),
+                gmdate('c'),
+            ]);
+            respond(200, ['ok' => true]);
+
+        case 'control.user_links.delete':
+            $id = (int)($p['id'] ?? 0);
+            if ($id <= 0) respond(400, ['ok' => false, 'error' => 'Invalid link id']);
+            $pdo->prepare('DELETE FROM control_user_links WHERE id = ?')->execute([$id]);
+            respond(200, ['ok' => true, 'id' => (string)$id]);
+
+        case 'control.backups.list':
+            $rows = $pdo->query('SELECT id, label, scope, tables_json, row_counts_json, size_bytes, created_by, created_at FROM control_backups ORDER BY created_at DESC LIMIT 100')->fetchAll();
+            respond(200, ['ok' => true, 'backups' => $rows]);
+
+        case 'control.backups.create':
+            $id = substr((string)($p['id'] ?? ''), 0, 64);
+            if ($id === '') respond(400, ['ok' => false, 'error' => 'Invalid backup id']);
+            $pdo->prepare(
+                'INSERT INTO control_backups (id, label, scope, tables_json, row_counts_json, size_bytes, created_by, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+            )->execute([
+                $id,
+                substr((string)($p['label'] ?? 'Snapshot'), 0, 160),
+                substr((string)($p['scope'] ?? 'ecosystem'), 0, 40),
+                json_encode(is_array($p['tables'] ?? null) ? $p['tables'] : [], JSON_UNESCAPED_UNICODE),
+                json_encode(is_array($p['rowCounts'] ?? null) ? $p['rowCounts'] : new stdClass(), JSON_UNESCAPED_UNICODE),
+                max(0, (int)($p['sizeBytes'] ?? 0)),
+                substr((string)($p['createdBy'] ?? 'admin'), 0, 120),
+                gmdate('c'),
+            ]);
+            respond(200, ['ok' => true, 'id' => $id]);
+
+        case 'admin.set_genealogy_role':
+            $id = (int)($p['id'] ?? 0);
+            $role = (string)($p['role'] ?? 'user');
+            if ($id <= 0 || !in_array($role, ['user', 'admin'], true)) respond(400, ['ok' => false, 'error' => 'Invalid role']);
+            $pdo->prepare('UPDATE genealogy_users SET role = ? WHERE id = ?')->execute([$role, $id]);
+            respond(200, ['ok' => true, 'id' => (string)$id, 'role' => $role]);
+
+        case 'admin.reset_user_password':
+            $source = (string)($p['source'] ?? '');
+            $id = (int)($p['id'] ?? 0);
+            $salt = (string)($p['salt'] ?? '');
+            $hash = (string)($p['hash'] ?? '');
+            if ($id <= 0 || $salt === '' || $hash === '') respond(400, ['ok' => false, 'error' => 'Invalid reset payload']);
+            if ($source === 'genealogy') {
+                $upd = $pdo->prepare('UPDATE genealogy_users SET salt = ?, hash = ? WHERE id = ?');
+            } elseif ($source === 'haylingo') {
+                $upd = $pdo->prepare('UPDATE haylingo_users SET salt = ?, hash = ? WHERE id = ?');
+            } else {
+                respond(400, ['ok' => false, 'error' => 'Unsupported source']);
+            }
+            $upd->execute([$salt, $hash, $id]);
+            if ($upd->rowCount() === 0) respond(404, ['ok' => false, 'error' => 'User not found']);
+            respond(200, ['ok' => true, 'source' => $source, 'id' => (string)$id]);
+
+        case 'admin.rate_limits.list':
+            $now = time();
+            $pdo->prepare('DELETE FROM rate_limits WHERE expires_at < ?')->execute([$now]);
+            $rows = $pdo->query('SELECT rate_key, attempts, expires_at FROM rate_limits ORDER BY attempts DESC LIMIT 200')->fetchAll();
+            respond(200, ['ok' => true, 'limits' => $rows]);
+
+        case 'admin.rate_limits.clear':
+            $key = trim((string)($p['key'] ?? ''));
+            if ($key !== '') {
+                $pdo->prepare('DELETE FROM rate_limits WHERE rate_key = ?')->execute([$key]);
+            } else {
+                $pdo->exec('DELETE FROM rate_limits');
+            }
+            respond(200, ['ok' => true]);
 
         default:
             respond(400, ['ok' => false, 'error' => 'Unknown action']);

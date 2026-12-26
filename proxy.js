@@ -385,7 +385,11 @@ export function proxy(request) {
   }
 
   const finalRes = NextResponse.next();
-  const isAdminPath = pathname === "/admin" || pathname.startsWith("/admin/") || pathname.startsWith("/api/admin/");
+  const isAdminPath =
+    pathname === "/admin" ||
+    pathname.startsWith("/admin/") ||
+    pathname.startsWith("/api/admin/") ||
+    pathname.startsWith("/api/v1/");
   applySecurityHeaders(finalRes.headers, { isHttps: isHttpsRequest(request), hostname, strictAdmin: isAdminPath });
   return finalRes;
 }
