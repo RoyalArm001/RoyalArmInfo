@@ -213,9 +213,7 @@
     });
     ckLegend?.addEventListener("change", () => {
       const on = !!ckLegend.checked;
-      localStorage.setItem("ft_ui_showLegend", on ? "1" : "0");
-      const el = document.getElementById("legend");
-      if(el) el.style.display = on ? "" : "none";
+      window.FTUI.setShowLegend(on);
     });
     p._refresh = sync;
     sync();

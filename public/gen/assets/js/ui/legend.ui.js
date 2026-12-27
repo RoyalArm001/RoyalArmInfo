@@ -1,12 +1,11 @@
 // assets/js/ui/legend.ui.js
 // Left-side family branches legend.
-// FIXED: Counts BOTH men AND women (previously skipped females via `if (isFemale(p)) continue;`).
-// Synchronized 1:1 with FTKinship.computeTreeStats().
+// Filter the visible founders only. Counts include everyone in the branch.
 (function () {
   "use strict";
 
   const $ = (s) => document.querySelector(s);
-  const LS = { showLegend: "ft_ui_showLegend" };
+  const LS = { showLegend: "ft_ui_showLegend", collapsed: "ft_desktop_legend_collapsed" };
 
   function readBool(key, def) {
     const v = localStorage.getItem(key);
@@ -17,8 +16,18 @@
   function applyLegendVis() {
     const el = document.getElementById("legend");
     if (!el) return;
-    el.style.display = readBool(LS.showLegend, true) ? "" : "none";
+    const list = $("#legend-list");
+    const expanded = !readBool(LS.collapsed, false);
+    el.style.display = readBool(LS.showLegend, true) && list.childElementCount ? "" : "none";
+    list.hidden = !expanded;
+    $("#legend-toggle").setAttribute("aria-expanded", String(expanded));
   }
+
+  $("#legend-toggle").addEventListener("click", () => {
+    localStorage.setItem(LS.collapsed, $("#legend-list").hidden ? "0" : "1");
+    applyLegendVis();
+    window.FTApp?.pz?.layout();
+  });
 
   function rebuild(peopleArg) {
     const list = $("#legend-list");
@@ -34,10 +43,16 @@
       return;
     }
 
+    const activeBranch = window.FTLayout?.getActiveBranch?.() || null;
     const stats = K.computeTreeStats(people, branches, savedRoot);
     for (const b of stats.branches) {
+      if (K.normSex(stats.graph.byId.get(b.founderId)) !== "M") continue;
+      const isActive = activeBranch && String(activeBranch) === String(b.founderId);
       const row = document.createElement("div");
-      row.className = "legend-item";
+      row.className = "legend-item" + (isActive ? " is-active" : "");
+      row.setAttribute("role", "button");
+      row.setAttribute("tabindex", "0");
+      row.setAttribute("aria-pressed", String(Boolean(isActive)));
       row.title = `${b.name}: ${b.total} (${b.male} Տ / ${b.female} Կ)`;
 
       const left = document.createElement("div");
@@ -61,18 +76,30 @@
 
       row.append(left, right);
       if (b.founderId && stats.graph.byId.has(b.founderId)) {
-        row.addEventListener("click", () => {
-          const target = stats.graph.byId.get(b.founderId);
-          window.FTApp?.focusPerson?.(b.founderId);
-          window.FTAppUI?.panel?.open?.(target, people);
+        const activate = () => {
+          if (window.FTLayout?.getActiveBranch?.() !== b.founderId) {
+            window.FTLayout?.expandBranchPath?.(b.founderId);
+          }
+          const next = window.FTLayout?.highlightBranch?.(b.founderId);
+          if (next) {
+            const target = stats.graph.byId.get(b.founderId);
+            if (window.FTLayout?.getMode?.() === "scheme") {
+              window.FTApp?.pz?.layout?.("fit");
+            }
+            window.FTAppUI?.panel?.open?.(target, people);
+          } else {
+            window.FTApp?.pz?.layout?.("fit");
+          }
+        };
+        row.addEventListener("click", activate);
+        row.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); activate(); }
         });
       }
       list.appendChild(row);
     }
 
     applyLegendVis();
-    const box = document.getElementById("legend");
-    if (box && !stats.branches.length) box.style.display = "none";
   }
 
   window.FTAppUI = window.FTAppUI || {};
@@ -80,7 +107,9 @@
   window.FTUI = window.FTUI || {};
   window.FTUI.setShowLegend = (on) => {
     localStorage.setItem(LS.showLegend, on ? "1" : "0");
+    if (on) localStorage.removeItem(LS.collapsed);
     applyLegendVis();
+    window.FTApp?.pz?.layout();
   };
   window.FTUI.getShowLegend = () => readBool(LS.showLegend, true);
 })();

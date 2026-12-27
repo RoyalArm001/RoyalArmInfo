@@ -224,13 +224,39 @@
     const fn = String(p?.firstName || "").trim();
     const ln = String(p?.lastName || "").trim();
     const pat = String(p?.patronymic || "").trim();
-    if (fn || ln || pat) return { firstName: fn, lastName: ln, patronymic: pat };
+    if (fn || ln) return { firstName: fn, lastName: ln, patronymic: pat };
     const full = String(p?.name || "").trim();
     if (!full) return { firstName: "", lastName: "", patronymic: "" };
     const parts = full.split(/\s+/).filter(Boolean);
-    if (parts.length === 1) return { firstName: parts[0], lastName: "", patronymic: "" };
-    if (parts.length === 2) return { firstName: parts[0], lastName: parts[1], patronymic: "" };
-    return { firstName: parts[0], lastName: parts[parts.length - 1], patronymic: parts.slice(1, -1).join(" ") };
+    return {
+      firstName: parts[0],
+      lastName: parts.length > 1 ? parts[parts.length - 1] : "",
+      patronymic: pat || parts.slice(1, -1).join(" "),
+    };
+  }
+
+  function patronymicFromFather(father) {
+    if (!father || normSex(father) === "F") return "";
+    const name = splitLegacyName(father).firstName;
+    if (!/[Ա-Ֆա-ֆև]$/u.test(name)) return name;
+    if (/ի$/iu.test(name)) return name.slice(0, -1) + "ու";
+    return (name + (/[աո]$/iu.test(name) ? "յի" : "ի")).slice(0, 80);
+  }
+
+  // Input is a fresh account snapshot. Never replace a manually supplied spelling.
+  function fillPatronymics(people) {
+    const byId = new Map(people.filter(p => p && idStr(p.id)).map(p => [idStr(p.id), p]));
+    for (const p of people) {
+      if (!p || (p.autoPatronymic !== true && splitLegacyName(p).patronymic)) continue;
+      const legacy = !p.fatherId && !p.motherId && byId.get(idStr(p.parentId));
+      const father = byId.get(idStr(p.fatherId)) || (legacy && normSex(legacy) === "M" ? legacy : null);
+      const value = father && father !== p ? patronymicFromFather(father) : "";
+      if (value || p.autoPatronymic) {
+        p.patronymic = value;
+        p.autoPatronymic = true;
+      }
+    }
+    return people;
   }
 
   function buildGraph(people) {
@@ -826,6 +852,8 @@
     getFullName,
     composeName,
     splitLegacyName,
+    patronymicFromFather,
+    fillPatronymics,
     buildGraph,
     computeDescendantStats,
     pickPatriarch,

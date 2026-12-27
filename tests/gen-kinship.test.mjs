@@ -6,6 +6,31 @@ import { validateAndNormalizeTree } from "../lib/gen-tree.ts";
 const require = createRequire(import.meta.url);
 const K = require("../public/gen/assets/js/core/kinship.js");
 
+test("patronymics follow the father for sons and daughters while manual spellings survive edits", () => {
+  const people = [
+    { id: "f", name: "Ստեփան Դանիելյան", sex: "M" },
+    { id: "m", name: "Անի", sex: "F" },
+    { id: "s", name: "Սիմոն Դանիելյան", fatherId: "f", sex: "M" },
+    { id: "d", name: "Եվա", fatherId: "f", sex: "F" },
+    { id: "e", name: "Գոռ", fatherId: "f", patronymic: "Ստեփանոսի" },
+    { id: "u", name: "Նարե", parentId: "m" },
+  ];
+  K.fillPatronymics(people);
+  assert.equal(people[2].patronymic, "Ստեփանի");
+  assert.equal(people[3].patronymic, "Ստեփանի");
+  assert.equal(people[5].patronymic, undefined);
+  assert.equal(K.splitLegacyName(people[2]).firstName, "Սիմոն");
+  const saved = validateAndNormalizeTree(people, []).people;
+  saved[0].name = "Արա Դանիելյան";
+  K.fillPatronymics(saved);
+  assert.equal(saved[2].patronymic, "Արայի");
+  assert.equal(saved[3].patronymic, "Արայի");
+  assert.equal(saved[4].patronymic, "Ստեփանոսի");
+  saved[2].fatherId = saved[2].parentId = null;
+  K.fillPatronymics(saved);
+  assert.equal(saved[2].patronymic, "");
+});
+
 export function buildFiveGenTree56() {
   const people = [];
   const branches = [

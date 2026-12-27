@@ -5,8 +5,7 @@
 //    document IDs/docTypes/notes, social links, sources, and custom metadata.
 // 2. Delete safety: never mutates unrelated people or wipes legacy free-text spouse strings;
 //    prunes only now-empty auto-created branches.
-// 3. Explicit second-parent picker when adding a child: NEVER auto-assigns ex-spouses,
-//    NEVER treats shared child as automatic marriage.
+// 3. Add children from the selected person. Other links remain editable in Relationships.
 // 4. Unique immutable branch IDs (`branch-<personId>`): never merges same-name children,
 //    never overwrites manually named branches.
 // 5. Unified strict date validation (calendar validity, leap years, partial dates, no future/paradoxical dates).
@@ -239,10 +238,6 @@
     $("#m-union-fields").style.display = defaults.showUnion ? "" : "none";
     $("#m-union-status").value = "married";
     $("#m-union-year").value = "";
-    $("#m-union-place").value = "";
-
-    const opWrap = $("#m-other-parent-wrap");
-    if (opWrap) opWrap.style.display = defaults.showOtherParent ? "" : "none";
   }
 
   function readForm() {
@@ -315,7 +310,6 @@
       unionMeta: {
         status: $("#m-union-status").value || "married",
         startYear: K().parseYear($("#m-union-year").value),
-        place: $("#m-union-place").value.trim(),
       },
     };
   }
@@ -404,80 +398,6 @@
     return true;
   }
 
-  function populateOtherParentSelect(parent, people, graph) {
-    const sel = $("#m-other-parent");
-    if (!sel) return;
-    sel.replaceChildren();
-
-    const pSex = K().normSex(parent);
-    const wantedSex = pSex === "M" ? "F" : (pSex === "F" ? "M" : null);
-    const compatible = (cand) => {
-      if (!cand || String(cand.id) === String(parent.id)) return false;
-      if (!wantedSex) return true;
-      const sx = K().normSex(cand);
-      return sx === wantedSex || sx === "U";
-    };
-
-    const optUnknown = document.createElement("option");
-    optUnknown.value = "";
-    optUnknown.textContent = t("parentUnknown");
-    sel.appendChild(optUnknown);
-
-    const unions = graph.unionsOf.get(String(parent.id)) || [];
-    const currentSpouses = [];
-    const formerSpouses = [];
-    const seenIds = new Set([String(parent.id)]);
-
-    for (const u of unions) {
-      const sp = graph.byId.get(String(u.partnerId));
-      if (!sp || !compatible(sp)) continue;
-      seenIds.add(String(sp.id));
-      const status = String(u.status || "married").toLowerCase();
-      const isCurrent = status === "married" || status === "partner";
-      const labelExtra = [];
-      if (u.startYear) labelExtra.push(String(u.startYear));
-      if (u.endYear) labelExtra.push(`–${u.endYear}`);
-      const statusLbl = !isCurrent ? t({ divorced: "unionDivorced", widowed: "unionWidowed", separated: "unionSeparated" }[status] || "unionDivorced") : "";
-      const meta = [statusLbl, labelExtra.join("")].filter(Boolean).join(", ");
-      const txt = `${K().getFullName(sp)}${meta ? ` (${meta})` : ""}`;
-      if (isCurrent) currentSpouses.push({ id: String(sp.id), txt });
-      else formerSpouses.push({ id: String(sp.id), txt });
-    }
-
-    const otherPeople = people
-      .filter((cand) => !seenIds.has(String(cand.id)) && compatible(cand))
-      .filter((cand) => !K().wouldCreateCycle(people, parent.id, cand.id))
-      .map((cand) => ({
-        id: String(cand.id),
-        txt: `${K().getFullName(cand)}${cand.birthYear ? ` (${cand.birthYear})` : ""}`,
-      }));
-
-    const appendGroup = (label, items) => {
-      if (!items.length) return;
-      const og = document.createElement("optgroup");
-      og.label = label;
-      for (const it of items) {
-        const o = document.createElement("option");
-        o.value = it.id;
-        o.textContent = it.txt;
-        og.appendChild(o);
-      }
-      sel.appendChild(og);
-    };
-
-    appendGroup(t("currentPartnerGroup"), currentSpouses);
-    appendGroup(t("formerPartnerGroup"), formerSpouses);
-    appendGroup(t("otherPersonGroup"), otherPeople);
-
-    // Preselect ONLY if there is EXACTLY ONE current active marriage/partner AND zero former ambiguity;
-    // NEVER auto-select a former/divorced/widowed spouse!
-    if (currentSpouses.length === 1 && formerSpouses.length === 0) {
-      sel.value = currentSpouses[0].id;
-    } else {
-      sel.value = "";
-    }
-  }
-
   // + Որդի (presetSex="M") / + Դուստր (presetSex="F")
   function openAddChild(parent, presetSex = "") {
     if (!getSession()) return toast("Մուտք գործեք խմբագրելու համար");
@@ -495,8 +415,8 @@
     $("#m-branch-wrap").style.display = isDirectChildOfPatriarch ? "" : "none";
 
     const defLastName = parentSex === "M" ? pParts.lastName : "";
-    fillForm(null, { sex: presetSex, lastName: defLastName, showOtherParent: true });
-    populateOtherParentSelect(parent, people, graph);
+    const automatic = parentSex === "M" ? K().patronymicFromFather(parent) : "";
+    fillForm(null, { sex: presetSex, lastName: defLastName, patronymic: automatic });
 
     const ctxLabel = parentSex === "M" ? t("father") : (parentSex === "F" ? t("mother") : t("parentUnspecified"));
     openModal(true, parent, `${ctxLabel}՝ ${K().getFullName(parent)}`);
@@ -512,29 +432,10 @@
       const arr = getPeople().slice();
       const prevBranches = getBranches().slice();
       const byId = new Map(arr.map((p) => [String(p.id), p]));
-      const chosenOtherId = $("#m-other-parent")?.value || "";
-      const chosenOther = chosenOtherId ? byId.get(chosenOtherId) : null;
-
-      let fatherId = null;
-      let motherId = null;
-      let parentId = null;
-
-      if (parentSex === "M") {
-        fatherId = String(parent.id);
-        if (chosenOther && K().normSex(chosenOther) !== "M") motherId = String(chosenOther.id);
-        parentId = fatherId;
-      } else if (parentSex === "F") {
-        motherId = String(parent.id);
-        if (chosenOther && K().normSex(chosenOther) !== "F") fatherId = String(chosenOther.id);
-        parentId = fatherId || motherId;
-      } else {
-        parentId = String(parent.id);
-        if (chosenOther) {
-          const ox = K().normSex(chosenOther);
-          if (ox === "M") fatherId = String(chosenOther.id);
-          else if (ox === "F") motherId = String(chosenOther.id);
-        }
-      }
+      const parentId = String(parent.id);
+      const fatherId = parentSex === "M" ? parentId : null;
+      const motherId = parentSex === "F" ? parentId : null;
+      if (automatic && d.patronymic === automatic) d.autoPatronymic = true;
 
       const childDraft = { birthYear: d.birthYear, birthDate: d.birthDate, deathYear: d.deathYear, deathDate: d.deathDate };
       if (fatherId) {
@@ -765,6 +666,7 @@
       for (const f of scalarFields) {
         if (d[f] !== initialSnap[f]) {
           next[f] = d[f];
+          if (f === "patronymic") next.autoPatronymic = !d[f];
           if (f === "sex") next.gender = d.sex ? d.sex.toLowerCase() : "";
         }
       }

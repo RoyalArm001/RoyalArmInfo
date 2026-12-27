@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="/gen/assets/css/ui.css?v=v5">
   <link rel="stylesheet" href="/gen/assets/css/anim.effects.css?v=v5">
   <link rel="stylesheet" href="/gen/assets/css/bg.presets.css?v=v5">
-  <link rel="stylesheet" href="/gen/assets/css/tree.css?v=v6">
+  <link rel="stylesheet" href="/gen/assets/css/tree.css?v=v9">
   <link rel="stylesheet" href="/gen/assets/css/splash.css?v=v5">
   <link rel="stylesheet" href="/gen/assets/css/themes/theme.colorful.css?v=v5">
   <link rel="stylesheet" href="/gen/assets/css/overrides.css?v=v5">
@@ -54,7 +54,7 @@
   </style>
   <link rel="stylesheet" href="/gen/assets/css/desktop.mcp.css?v=1">
   <link rel="stylesheet" href="/gen/assets/css/desktop.profile.css?v=4">
-  <link rel="stylesheet" href="/gen/assets/css/desktop.person.css?v=7">
+  <link rel="stylesheet" href="/gen/assets/css/desktop.person.css?v=8">
   <link rel="stylesheet" href="/gen/assets/css/desktop.share.css?v=1">
   <script defer src="/gen/assets/js/mcp.js?v=3"></script>
   <script defer src="/gen/assets/js/share.js?v=1"></script>
@@ -79,6 +79,34 @@
     </svg>
   </div>
 
+  <nav id="tree-layout-bar" aria-label="Տոհմածառի դասավորություն">
+    <button type="button" data-layout="radial" aria-pressed="true">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="3"/>
+        <circle cx="12" cy="4" r="1.8"/><circle cx="19" cy="16" r="1.8"/><circle cx="5" cy="16" r="1.8"/>
+        <path d="M12 9V5.8M14.6 13.5l2.9 1.6M9.4 13.5l-2.9 1.6"/>
+      </svg>
+      <span data-gen-i18n="layoutRadial">Ծառ</span>
+    </button>
+    <button type="button" data-layout="fan" aria-pressed="false">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+        <path d="M3 16a9 9 0 0 1 18 0"/>
+        <path d="M12 16V7M12 16l-6.2-5.2M12 16l6.2-5.2M9.5 19h5M12 16v3"/>
+      </svg>
+      <span data-gen-i18n="layoutFan">Հովհար</span>
+    </button>
+    <button type="button" data-layout="scheme" aria-pressed="false">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="9" y="3" width="6" height="4" rx="1"/>
+        <rect x="3" y="16" width="6" height="4" rx="1"/>
+        <rect x="15" y="16" width="6" height="4" rx="1"/>
+        <path d="M12 7v4M6 16v-3h12v3"/>
+      </svg>
+      <span data-gen-i18n="layoutScheme">Սխեմա</span>
+    </button>
+    <button type="button" id="btn-expand-toggle" hidden data-gen-i18n="expandAll">Բացել բոլորը</button>
+  </nav>
+
   <button type="button" id="tree-view-toggle" hidden>
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
       <path d="M3 9V5Q3 3 5 3H9M15 3H19Q21 3 21 5V9M21 15V19Q21 21 19 21H15M9 21H5Q3 21 3 19V15"/>
@@ -96,7 +124,12 @@
 
   <!-- LEFT BRANCH LEGEND -->
   <div id="legend">
-    <div class="legend-heading" data-gen-i18n="legendTitle">Տոհմի ճյուղեր</div>
+    <button type="button" id="legend-toggle" class="legend-heading" aria-controls="legend-list" aria-expanded="true">
+      <span data-gen-i18n="legendTitle">Տոհմի ճյուղեր</span>
+      <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+        <path d="M5 8l5 5 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
     <div id="legend-list"></div>
   </div>
 
@@ -191,23 +224,16 @@
           <input id="m-last-name" maxlength="80" autocomplete="off"/>
         </label>
 
-        <label><span data-gen-i18n="patronymic">Հայրանուն</span>
-          <input id="m-patronymic" maxlength="80" autocomplete="off"/>
-        </label>
         <label><span data-gen-i18n="birthYear">Ծննդյան տարեթիվ</span>
           <input id="m-birth" type="number" min="0" max="2200" placeholder="օր. 1952"/>
         </label>
 
-        <label style="grid-column:1/-1;"><span data-gen-i18n="sex">Սեռ</span>
+        <label><span data-gen-i18n="sex">Սեռ</span>
           <select id="m-sex">
             <option value="">Չնշված</option>
             <option value="M">Տղամարդ</option>
             <option value="F">Կին</option>
           </select>
-        </label>
-
-        <label id="m-other-parent-wrap" style="grid-column:1/-1;display:none"><span data-gen-i18n="otherParent">Երկրորդ ծնող</span>
-          <select id="m-other-parent"></select>
         </label>
 
         <!-- Union metadata (shown only when adding a spouse card) -->
@@ -226,14 +252,14 @@
               <input id="m-union-year" type="number" min="0" max="2200" placeholder="օր. 1978"/>
             </label>
           </div>
-          <label><span data-gen-i18n="marriagePlace">Ամուսնության վայր</span>
-            <input id="m-union-place" maxlength="160" placeholder="օր. Երևան"/>
-          </label>
         </div>
 
         <details id="m-more">
-          <summary><span data-gen-i18n="moreSection">ԱԼԼ</span></summary>
+          <summary><span data-gen-i18n="moreSection">Այլ</span></summary>
           <div class="person-extra">
+            <label><span data-gen-i18n="patronymic">Հայրանուն</span>
+              <input id="m-patronymic" maxlength="80" autocomplete="off"/>
+            </label>
             <div>
               <label for="m-photo" data-gen-i18n="photo">Նկար</label>
               <input id="m-photo" placeholder="Նկարի հղում կամ ընտրեք ֆայլ"/>
@@ -441,24 +467,24 @@
   </dialog>
 
   <script src="/gen/assets/js/store.js?v=v5"></script>
-  <script src="/gen/assets/js/core/i18n.js?v=v10"></script>
-  <script src="/gen/assets/js/core/kinship.js?v=v6"></script>
+  <script src="/gen/assets/js/core/i18n.js?v=v12"></script>
+  <script src="/gen/assets/js/core/kinship.js?v=v7"></script>
   <script src="/gen/assets/js/modules/users.js?v=v6"></script>
   <script src="/gen/assets/js/modules/users-ui.js?v=v7"></script>
   <script src="/gen/assets/js/core/autobackup.js?v=v5"></script>
   <script src="/gen/assets/js/modules/title.banner.js?v=v7"></script>
   <script src="/gen/assets/js/ui/title.clock.ui.js?v=v5"></script>
   <script src="/gen/assets/js/ui/toast.ui.js?v=v5"></script>
-  <script src="/gen/assets/js/core/app.state.js?v=v6"></script>
+  <script src="/gen/assets/js/core/app.state.js?v=v7"></script>
   <script src="/gen/assets/js/core/app.permissions.js?v=v5"></script>
-  <script src="/gen/assets/js/ui/panel.ui.js?v=v9"></script>
-  <script src="/gen/assets/js/ui/legend.ui.js?v=v7"></script>
-  <script src="/gen/assets/js/modals/person.modal.js?v=v8"></script>
-  <script src="/gen/assets/js/modules/settings-ui.js?v=v6"></script>
-  <script src="/gen/assets/js/tree.js?v=v11"></script>
-  <script src="/gen/assets/js/interaction.js?v=v6"></script>
+  <script src="/gen/assets/js/ui/panel.ui.js?v=v10"></script>
+  <script src="/gen/assets/js/ui/legend.ui.js?v=v9"></script>
+  <script src="/gen/assets/js/modals/person.modal.js?v=v9"></script>
+  <script src="/gen/assets/js/modules/settings-ui.js?v=v7"></script>
+  <script src="/gen/assets/js/tree.js?v=v14"></script>
+  <script src="/gen/assets/js/interaction.js?v=v9"></script>
   <script src="/gen/assets/js/core/stats.js?v=v3"></script>
-  <script src="/gen/assets/js/core/app.boot.js?v=v10"></script>
+  <script src="/gen/assets/js/core/app.boot.js?v=v11"></script>
   <script src="/gen/assets/js/bg.preset.js?v=v5"></script>
   <script src="/gen/assets/js/app.js?v=v5"></script>
   <script src="/gen/assets/js/ui/modal.behavior.js?v=v5"></script>

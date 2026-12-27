@@ -645,12 +645,12 @@ body.gen-light #btn-full-tree {background:#ffffff;color:#0f172a;border-color:rgb
 
 #unlinked-panel {
   position:fixed;
-  right:16px;
-  bottom:16px;
+  right:20px;
+  bottom:68px;
   z-index:92;
   min-width:200px;
   max-width:280px;
-  max-height:42vh;
+  max-height:36vh;
   display:flex;
   flex-direction:column;
   background:rgba(12,18,28,0.9);

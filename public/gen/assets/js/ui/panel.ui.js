@@ -23,7 +23,8 @@
   function placeNearPerson(card, id) {
     if (!card) return;
     const node = id
-      ? document.querySelector(`#tree-group .node[data-person-id="${CSS.escape(String(id))}"] > .person-surface`)
+      ? (document.querySelector(`#tree-group .node[data-person-id="${CSS.escape(String(id))}"] > .person-surface`)
+         || document.querySelector(`#tree-group .r-node[data-person-id="${CSS.escape(String(id))}"]`))
       : null;
     const r = node?.getBoundingClientRect();
     const edge = 12, gap = 14;
@@ -34,8 +35,10 @@
     const w = card.offsetWidth, h = card.offsetHeight;
     const maxX = innerWidth - edge - w, maxY = innerHeight - edge - h;
     const clamp = (n, max) => Math.max(edge, Math.min(n, max));
-    let x = (innerWidth - w) / 2, y = (innerHeight - h) / 2;
-    if (r && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight) {
+    const spotlightDock = card === panelEl() && Boolean(window.FTLayout?.getActiveBranch?.()) && innerWidth >= 900;
+    let x = spotlightDock ? maxX - 8 : (innerWidth - w) / 2;
+    let y = (innerHeight - h) / 2;
+    if (!spotlightDock && r && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight) {
       const midX = (r.left + r.right - w) / 2;
       const midY = (r.top + r.bottom - h) / 2;
       if (r.right + gap <= maxX) {

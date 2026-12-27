@@ -14,6 +14,8 @@
     });
     const sel = $("#lang-select");
     if (sel) sel.value = safeLang;
+    const layoutBar = $("#tree-layout-bar");
+    if (layoutBar) layoutBar.setAttribute("aria-label", t("layoutAria"));
     const isLight = document.body.classList.contains("gen-light");
     const themeLbl = $("#theme-label");
     if (themeLbl) themeLbl.textContent = isLight ? t("darkTheme") : t("lightTheme");
@@ -117,6 +119,8 @@
         btn.append(left, right);
         btn.addEventListener("click", () => {
           modal.classList.add("hidden");
+          window.FTLayout?.expandBranchPath?.(p.id);
+          window.FTApp?.redraw?.();
           window.FTApp?.focusPerson?.(p.id);
           window.FTAppUI?.panel?.open?.(p, people);
         });
@@ -180,7 +184,20 @@
 
     $("#zoom-in")?.addEventListener("click", () => pz.zoomIn());
     $("#zoom-out")?.addEventListener("click", () => pz.zoomOut());
-    $("#reset-view")?.addEventListener("click", () => pz.reset());
+    $("#reset-view")?.addEventListener("click", () => {
+      window.FTLayout?.clearHighlight?.();
+      pz.reset();
+    });
+
+    $("#tree-layout-bar")?.querySelectorAll("[data-layout]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const mode = btn.getAttribute("data-layout");
+        window.FTLayout?.setMode?.(mode);
+      });
+    });
+    $("#btn-expand-toggle")?.addEventListener("click", () => {
+      window.FTLayout?.toggleExpandAll?.();
+    });
 
     $("#btn-fullscreen")?.addEventListener("click", () => {
       if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
