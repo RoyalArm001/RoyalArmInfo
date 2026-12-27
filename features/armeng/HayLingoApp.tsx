@@ -1094,8 +1094,7 @@ export default function HomePage({
 
   return (
     <div data-sidebar-open={sidebarOpen} data-menu-open={mobileMenuOpen} className="app-shell min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-      <HayLingoAccountHeaderBar />
-      {storageError && <div role="alert" className="fixed top-0 inset-x-0 z-50 bg-amber-100 text-amber-950 p-3 text-center">Առաջընթացը չի պահպանվել բրաուզերում։ Էջը փակելուց առաջ Կարգավորումներից արտահանեք JSON պահուստը։</div>}
+      {storageError && <div role="alert" className="fixed top-[64px] inset-x-0 z-50 bg-amber-100 text-amber-950 p-3 text-center">Առաջընթացը չի պահպանվել բրաուզերում։ Էջը փակելուց առաջ Կարգավորումներից արտահանեք JSON պահուստը։</div>}
       <a href="#learning-main" className="skip-link">Անցնել պարապմունքին</a>
       <header className="navigation-header">
         <div className="navigation-brand">

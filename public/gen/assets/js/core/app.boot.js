@@ -1,76 +1,123 @@
-(function(){
+(function () {
+  "use strict";
+
   const $ = (s) => document.querySelector(s);
+  const t = (k, ...a) => (window.FTI18N?.t ? window.FTI18N.t(k, ...a) : k);
 
-  const DESKTOP_I18N = {
-    hy: { title: "Տոհմածառ", logout: "Դուրս գալ" },
-    en: { title: "Family Tree", logout: "Sign Out" },
-    ru: { title: "Родословная", logout: "Выход" },
-  };
-
-  function applyDesktopLang(lang){
-    const dict = DESKTOP_I18N[lang] || DESKTOP_I18N.hy;
-    document.documentElement.lang = lang;
-    try{ localStorage.setItem("ft_lang_v1", lang); }catch{}
+  function applyDesktopLang(lang) {
+    const safeLang = (lang === "en" || lang === "ru") ? lang : "hy";
+    document.documentElement.lang = safeLang;
+    try { localStorage.setItem("ft_lang_v1", safeLang); } catch {}
     document.querySelectorAll("[data-gen-i18n]").forEach((el) => {
       const k = el.getAttribute("data-gen-i18n");
-      if(k && dict[k]) el.textContent = dict[k];
+      if (k && window.FTI18N) el.textContent = window.FTI18N.t(k);
     });
     const sel = $("#lang-select");
-    if(sel) sel.value = lang;
+    if (sel) sel.value = safeLang;
+    const isLight = document.body.classList.contains("gen-light");
+    const themeLbl = $("#theme-label");
+    if (themeLbl) themeLbl.textContent = isLight ? t("darkTheme") : t("lightTheme");
+    const srch = $("#d-search-input");
+    if (srch) srch.placeholder = t("searchPlaceholder");
+    const sb = $("#share-banner");
+    if (sb && document.body.dataset.shareMode) {
+      const m = document.body.dataset.shareMode;
+      const lbl = window.FTAppState?.getSession?.()?.shareLabel || "";
+      const prefix = t(m === "edit" ? "shareBannerEdit" : "shareBannerView");
+      const span = sb.querySelector("span:last-child");
+      if (span) span.textContent = lbl ? `${prefix} · ${lbl}` : prefix;
+    }
+    // Re-render live views so dynamic labels update immediately
+    window.FTApp?.redraw?.();
+    if ($("#panel") && !$("#panel").classList.contains("hidden") && window.FTAppSelectedPerson) {
+      window.FTAppUI?.panel?.open?.(window.FTAppSelectedPerson, window.FTAppState?.getPeople?.());
+    }
+    if ($("#desktop-stats")?.open) window.FTStats?.render?.();
   }
 
-  function applyDesktopTheme(mode){
+  function applyDesktopTheme(mode) {
     const light = mode === "light";
     document.body.classList.toggle("gen-light", light);
-    try{ localStorage.setItem("ft_theme_mode_v1", light ? "light" : "dark"); }catch{}
-    const btn = $("#btn-theme");
-    if(btn) btn.textContent = light ? "☾" : "☀";
+    try { localStorage.setItem("ft_theme_mode_v1", light ? "light" : "dark"); } catch {}
+    const themeLbl = $("#theme-label");
+    if (themeLbl) themeLbl.textContent = light ? t("darkTheme") : t("lightTheme");
   }
 
-  function wireDesktopSearch(){
+  function wireDesktopSearch() {
     const modal = $("#searchModal");
     const inp = $("#d-search-input");
     const list = $("#d-search-results");
-    if(!modal || !inp || !list) return;
+    if (!modal || !inp || !list) return;
 
-    function render(q){
+    function render(q) {
+      const K = window.FTKinship;
       const people = window.FTAppState?.getPeople?.() || [];
-      const byId = new Map(people.map(p => [String(p.id), p]));
+      const branches = window.FTAppState?.getBranches?.() || [];
+      const savedRoot = window.FTAppState?.getRootId?.() || null;
+      const stats = K.computeTreeStats(people, branches, savedRoot);
       const qq = String(q || "").trim().toLowerCase();
+
       const filtered = qq
-        ? people.filter(p => (p.name || "").toLowerCase().includes(qq) || (p.note || "").toLowerCase().includes(qq) || (p.spouse || "").toLowerCase().includes(qq))
-        : people.slice(0, 50);
+        ? people.filter((p) => {
+            const hay = [
+              p.name, p.firstName, p.lastName, p.patronymic,
+              p.spouse, p.birthPlace, p.residence, p.occupation,
+              p.biography, p.note, p.birthYear, p.deathYear,
+            ].map((x) => String(x || "").toLowerCase()).join(" ");
+            return hay.includes(qq);
+          })
+        : people.slice(0, 60);
 
       list.replaceChildren();
-      if(!filtered.length){
+      if (!filtered.length) {
         const empty = document.createElement("div");
         empty.style.cssText = "padding:14px;opacity:.7;text-align:center;font-size:13px";
-        empty.textContent = "Ոչինչ չի գտնվել";
+        empty.textContent = t("searchEmpty");
         list.appendChild(empty);
         return;
       }
 
-      for(const p of filtered.slice(0, 80)){
-        const par = p.parentId ? byId.get(String(p.parentId)) : null;
+      for (const p of filtered.slice(0, 100)) {
+        const pid = String(p.id);
+        const parents = stats.graph.parentsOf.get(pid) || {};
+        const parId = parents.fatherId || parents.legacyParentId || parents.motherId;
+        const par = parId ? stats.graph.byId.get(parId) : null;
+        const genNum = stats.generations.get(pid);
+        const br = stats.branchOfPerson.get(pid);
+
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "search-item";
+
         const left = document.createElement("div");
+        left.style.cssText = "display:flex;align-items:center;gap:9px;min-width:0";
+        const dot = document.createElement("span");
+        dot.style.cssText = `width:9px;height:9px;border-radius:50%;flex:none;background:${br?.color || "#55C9A5"}`;
+        const textWrap = document.createElement("div");
+        textWrap.style.minWidth = "0";
         const strong = document.createElement("strong");
-        strong.textContent = p.name || p.id;
-        left.appendChild(strong);
-        if(par){
+        strong.textContent = K.getFullName(p);
+        textWrap.appendChild(strong);
+
+        const metaBits = [];
+        if (genNum) metaBits.push(t("generationFmt", genNum));
+        if (par) metaBits.push(`${parents.fatherId ? t("father") : parents.motherId ? t("mother") : t("parentUnspecified")}՝ ${K.getFullName(par)}`);
+        if (p.birthPlace) metaBits.push(p.birthPlace);
+        if (metaBits.length) {
           const sub = document.createElement("div");
-          sub.style.cssText = "font-size:12px;opacity:.75";
-          sub.textContent = `Ծնող՝ ${par.name || par.id}`;
-          left.appendChild(sub);
+          sub.style.cssText = "font-size:11.5px;opacity:.75";
+          sub.textContent = metaBits.join(" · ");
+          textWrap.appendChild(sub);
         }
+        left.append(dot, textWrap);
+
         const right = document.createElement("span");
-        right.style.cssText = "font-size:12px;opacity:.75;white-space:nowrap";
+        right.style.cssText = "font-size:12px;opacity:.78;white-space:nowrap";
         right.textContent = p.birthYear ? `${p.birthYear}${p.deathYear ? "–" + p.deathYear : ""}` : "";
         btn.append(left, right);
         btn.addEventListener("click", () => {
           modal.classList.add("hidden");
+          window.FTApp?.focusPerson?.(p.id);
           window.FTAppUI?.panel?.open?.(p, people);
         });
         list.appendChild(btn);
@@ -84,35 +131,96 @@
       setTimeout(() => inp.focus(), 30);
     });
     $("#d-search-close")?.addEventListener("click", () => modal.classList.add("hidden"));
-    modal.addEventListener("click", (e) => { if(e.target === modal) modal.classList.add("hidden"); });
+    modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.add("hidden"); });
     inp.addEventListener("input", () => render(inp.value));
   }
 
-  function boot(){
+  function wireProfile() {
+    const tools = $("#profile-tools");
+    const toggle = $("#profile-toggle");
+    const user = window.FTAppState.getSession();
+    const name = user?.fullName || user?.username || "Պրոֆիլ";
+    $("#profile-name").textContent = name;
+    $("#profile-user").textContent = user?.username ? "@" + user.username : "";
+    $("#profile-avatar").textContent = Array.from(name.trim())[0]?.toUpperCase() || "•";
+
+    function close() {
+      try { tools.hidePopover(); } catch {}
+      toggle.focus({ preventScroll: true });
+    }
+    tools.addEventListener("click", (e) => {
+      if (e.target.closest("button")) close();
+    }, true);
+    $("#lang-select")?.addEventListener("change", close);
+    document.addEventListener("focusin", (e) => {
+      try {
+        if (tools.matches(":popover-open") && e.target !== toggle && !tools.contains(e.target)) {
+          tools.hidePopover();
+        }
+      } catch {}
+    });
+  }
+
+  function boot() {
     const container = $("#tree-container");
     const viewport = $("#tree-viewport");
     const group = $("#tree-group");
-    if(!container || !viewport || !group) return;
+    if (!container || !viewport || !group) return;
 
     const pz = window.FT.attachPanZoom(container, viewport);
     let didInitialCenter = false;
     window.FTApp = window.FTApp || {};
     window.FTApp.pz = pz;
+    window.FTApp.focusPerson = function (id) {
+      const pt = window.FT_NODE_POS?.get(String(id));
+      if (!pt) return;
+      // Smoothly pan viewport so target node sits near left-center (leaving room for person card)
+      const cw = container.clientWidth;
+      const ch = container.clientHeight;
+      const m = /translate\(([-\d.]+),([-\d.]+)\)\s*scale\(([-\d.]+)\)/.exec(viewport.getAttribute("transform") || "");
+      const scale = m ? parseFloat(m[3]) : 1;
+      const tx = cw * 0.42 - pt.x * scale;
+      const ty = ch * 0.5 - pt.y * scale;
+      viewport.setAttribute("transform", `translate(${tx},${ty}) scale(${scale})`);
+      try { sessionStorage.setItem("FT_PZ_STATE_V1", JSON.stringify({ scale, tx, ty })); } catch {}
+    };
+
+    wireProfile();
 
     $("#zoom-in")?.addEventListener("click", () => pz.zoomIn());
     $("#zoom-out")?.addEventListener("click", () => pz.zoomOut());
     $("#reset-view")?.addEventListener("click", () => pz.reset());
 
     $("#btn-fullscreen")?.addEventListener("click", () => {
-      if(!document.fullscreenElement){
-        document.documentElement.requestFullscreen?.().catch(() => {});
-      } else {
-        document.exitFullscreen?.().catch(() => {});
-      }
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+      else document.exitFullscreen?.().catch(() => {});
     });
 
-    $("#btn-stats")?.addEventListener("click", () => { location.href = "/gen/mobile-stats.html"; });
+    $("#btn-stats")?.addEventListener("click", () => {
+      window.FTStats?.render?.();
+      $("#desktop-stats")?.showModal?.();
+    });
     $("#btn-backup")?.addEventListener("click", () => { location.href = "/gen/backup.html"; });
+    $("#btn-full-tree")?.addEventListener("click", () => {
+      const K = window.FTKinship;
+      const people = window.FTAppState?.getPeople?.() || [];
+      if (!K || !people.length) return;
+      const graph = K.buildGraph(people);
+      // Find top-most ancestor founder and center whole tree cleanly
+      let root = K.pickPatriarch(graph, window.FTAppState?.getRootId?.() || null);
+      const seen = new Set();
+      while (root && !seen.has(String(root.id))) {
+        seen.add(String(root.id));
+        const pInfo = graph.parentsOf.get(String(root.id));
+        const up = pInfo?.fatherId || pInfo?.legacyParentId || pInfo?.motherId;
+        if (!up || !graph.byId.has(up)) break;
+        root = graph.byId.get(up);
+      }
+      if (root) {
+        if (typeof pz.autoFitBottom === "function") pz.autoFitBottom({ onlyZoomOut: false });
+        else pz.reset();
+      }
+    });
 
     $("#btn-users")?.addEventListener("click", () => {
       window.FTSettingsUI?.boot?.();
@@ -120,45 +228,41 @@
     });
     $("#u-close")?.addEventListener("click", () => $("#usersModal")?.classList.add("hidden"));
     $("#usersModal")?.addEventListener("click", (e) => {
-      if(e.target && e.target.id === "usersModal") $("#usersModal").classList.add("hidden");
+      if (e.target && e.target.id === "usersModal") $("#usersModal").classList.add("hidden");
     });
 
     $("#btn-theme")?.addEventListener("click", () => {
       const next = document.body.classList.contains("gen-light") ? "dark" : "light";
       applyDesktopTheme(next);
     });
-    try{ applyDesktopTheme(localStorage.getItem("ft_theme_mode_v1") || "dark"); }catch{}
+    try { applyDesktopTheme(localStorage.getItem("ft_theme_mode_v1") || "dark"); } catch {}
 
     $("#lang-select")?.addEventListener("change", (e) => applyDesktopLang(e.target.value));
-    try{ applyDesktopLang(localStorage.getItem("ft_lang_v1") || "hy"); }catch{}
+    try { applyDesktopLang(localStorage.getItem("ft_lang_v1") || "hy"); } catch {}
 
     wireDesktopSearch();
 
     document.addEventListener("keydown", (e) => {
-      if(e.key === "Escape"){
+      if (e.key === "Escape") {
         $("#editModal")?.classList.add("hidden");
+        $("#linksModal")?.classList.add("hidden");
         $("#usersModal")?.classList.add("hidden");
         $("#searchModal")?.classList.add("hidden");
       }
     });
 
-    window.FTApp.redraw = function(){
+    window.FTApp.redraw = function () {
       const people = window.FTAppState.getPeople();
       const branches = window.FTAppState.getBranches();
       window.FTAppUI.legend.rebuild(people);
-
       window.FT.renderTree(group, people, branches, {
         canQuickEdit: (p) => window.FTAppPerm.canEdit(window.FTAppState.getSession(), p),
-        onSelect: (p) => {
-          const canQuick = window.FTAppPerm.canEdit(window.FTAppState.getSession(), p);
-          window.FTAppUI.panel.open(p, people, canQuick);
-        },
+        onSelect: (p) => window.FTAppUI.panel.open(p, people),
         onQuickAdd: (p) => window.FTAppModal.person.openAddChild(p),
         onQuickDelete: (p) => window.FTAppModal.person.askDelete(p),
-        onInfo: (p, anchor) => window.FTAppUI.panel.bubble(p, anchor),
+        onInfo: (p) => window.FTAppUI.panel.open(p, people),
       });
-      setTimeout(() => pz.autoFitBottom({ onlyZoomOut: true }), 0);
-      if(!didInitialCenter){
+      if (!didInitialCenter) {
         setTimeout(() => pz.autoFitBottom({ onlyZoomOut: true }), 0);
         didInitialCenter = true;
       }

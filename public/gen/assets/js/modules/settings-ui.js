@@ -40,19 +40,19 @@
     p.dataset.panel = "colors";
     p.innerHTML = `
       <div class="set-box">
-        <h3>Գույներ և Ֆոն (Colors & Background)</h3>
-        <div class="set-note" style="margin-top:6px;">Ֆոնային անիմացիա (Background preset)</div>
+        <h3>Ֆոնի ընտրություն</h3>
+        <div class="set-note" style="margin-top:6px;">Ընտրած ֆոնն անմիջապես կկիրառվի այս սարքում։</div>
         <div class="bg-presets" style="display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:10px;">
-          <button type="button" class="bgp" data-bgp="1" title="Aurora">1</button>
-          <button type="button" class="bgp" data-bgp="2" title="Drift">2</button>
-          <button type="button" class="bgp" data-bgp="3" title="Orbit">3</button>
-          <button type="button" class="bgp" data-bgp="4" title="Pulse">4</button>
+          <button type="button" class="bgp" data-bgp="1" aria-pressed="false">Օվկիանոս</button>
+          <button type="button" class="bgp" data-bgp="2" aria-pressed="false">Մայրամուտ</button>
+          <button type="button" class="bgp" data-bgp="3" aria-pressed="false">Անտառ</button>
+          <button type="button" class="bgp" data-bgp="4" aria-pressed="false">Մանուշակ</button>
         </div>
         <div class="ft-switch-list" style="margin-top:10px;">
           <div class="ft-switch-row">
             <div class="ft-switch-text">
               <div class="ft-switch-title">Անիմացիա</div>
-              <div class="ft-switch-sub">Միացնել տոհմածառի անիմացիաները</div>
+              <div class="ft-switch-sub">Շարժման էֆեկտներ տոհմածառում</div>
             </div>
             <label class="ft-switch">
               <input id="animToggle" type="checkbox">
@@ -61,7 +61,7 @@
           </div>
         </div>
         <hr class="sep" style="margin:12px 0;">
-        <div class="set-note">Ճյուղերի գույները պահվում են ձեր հաշվի MySQL տոհմածառում։</div>
+        <h3>Ճյուղերի գույներ</h3>
         <div id="colors-list" class="colors-list"></div>
         <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
           <button type="button" id="c-save" class="btn primary">Պահել գույները</button>
@@ -75,7 +75,7 @@
 
     function applyBgPreset(){
       const v = String(localStorage.getItem(BGP_KEY) || "1");
-      p.querySelectorAll(".bgp").forEach(b => b.classList.toggle("active", b.getAttribute("data-bgp") === v));
+      p.querySelectorAll(".bgp").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.bgp === v)));
       if(typeof window.FT_applyBgPreset === "function") window.FT_applyBgPreset();
     }
     p.querySelectorAll(".bgp").forEach(btn => {
@@ -110,10 +110,11 @@
       }
       list.replaceChildren();
       const branches = [...map.values()].sort((a, b) => (a.name || a.clan).localeCompare(b.name || b.clan));
+      p.querySelector("#c-save").hidden = !branches.length;
       if(!branches.length){
         const empty = document.createElement("div");
         empty.className = "set-note";
-        empty.textContent = "Ճյուղեր դեռ չկան։ Ավելացրեք արմատային անձի առաջին երեխային։";
+        empty.textContent = "Առաջին ճյուղը ստեղծելու համար տոհմածառի հիմնադրին երեխա ավելացրեք։";
         list.appendChild(empty);
         return;
       }
@@ -141,6 +142,8 @@
         inp.type = "color";
         inp.value = /^#[0-9a-f]{6}$/i.test(b.color || "") ? b.color : "#55C9A5";
         inp.dataset.clan = b.clan;
+        inp.setAttribute("aria-label", nm.textContent);
+        inp.addEventListener("input", () => { dot.style.background = inp.value; });
         row.append(left, inp);
         list.appendChild(row);
       }
@@ -185,8 +188,8 @@
           </div>
           <div class="ft-switch-row">
             <div class="ft-switch-text">
-              <div class="ft-switch-title">Ձախ ցուցակ (Legend)</div>
-              <div class="ft-switch-sub">Ցուցադրել ճյուղերի ցուցակը</div>
+              <div class="ft-switch-title">Ճյուղերի ցանկ</div>
+              <div class="ft-switch-sub">Ցուցակը ցույց տալ ձախ կողմում</div>
             </div>
             <label class="ft-switch">
               <input id="pref-show-legend" type="checkbox">
@@ -200,13 +203,13 @@
     const ckLegend = p.querySelector("#pref-show-legend");
 
     function sync(){
-      if(ckClock) ckClock.checked = window.FTDesktopUI?.getShowClock ? window.FTDesktopUI.getShowClock() : (localStorage.getItem("ft_mobile_showClock") !== "0");
+      if(ckClock) ckClock.checked = window.FTDesktopUI?.getShowClock ? window.FTDesktopUI.getShowClock() : (localStorage.getItem("ft_desktop_showClock") !== "0");
       if(ckLegend) ckLegend.checked = localStorage.getItem("ft_ui_showLegend") !== "0";
     }
     ckClock?.addEventListener("change", () => {
       const on = !!ckClock.checked;
       if(window.FTDesktopUI?.setShowClock) window.FTDesktopUI.setShowClock(on);
-      else localStorage.setItem("ft_mobile_showClock", on ? "1" : "0");
+      else localStorage.setItem("ft_desktop_showClock", on ? "1" : "0");
     });
     ckLegend?.addEventListener("change", () => {
       const on = !!ckLegend.checked;
@@ -225,18 +228,18 @@
     p.dataset.panel = "backup";
     p.innerHTML = `
       <div class="set-box">
-        <h3>Պահուստ և Վերականգնում (MySQL Sync)</h3>
-        <div class="set-note">Արտահանեք կամ վերականգնեք ձեր հաշվի ամբողջ տոհմածառը (JSON)։</div>
+        <h3>Պահուստային պատճեն</h3>
+        <div class="set-note">Արտահանեք կամ վերականգնեք ձեր ընտանիքի ամբողջ տոհմածառը։</div>
         <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" id="set-export" class="btn primary">⬇ Ներբեռնել Backup (.json)</button>
-          <a class="btn" href="/gen/backup.html">Ամբողջական Backup էջ</a>
+          <button type="button" id="set-export" class="btn primary">Ներբեռնել պատճենը</button>
+          <a class="btn" href="/gen/backup.html">Բացել պահուստի էջը</a>
         </div>
         <div style="margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
           <input id="set-import-file" class="inp" type="file" accept="application/json,.json">
-          <button type="button" id="set-import" class="btn danger">⬆ Վերականգնել ֆայլից</button>
-          <span id="impStatus" class="pill">Ready</span>
+          <button type="button" id="set-import" class="btn danger">Վերականգնել ֆայլից</button>
+          <span id="impStatus" class="pill"></span>
         </div>
-        <div class="set-note" style="margin-top:8px;">⚠️ Վերականգնումը փոխարինում է միայն ձեր հաշվի տոհմածառը MySQL բազայում։</div>
+        <div class="set-note" style="margin-top:8px;">Վերականգնումը կփոխարինի ձեր ընթացիկ տոհմածառը։</div>
       </div>
     `;
 
@@ -256,7 +259,7 @@
         document.body.appendChild(a);
         a.click();
         setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
-        if(status) status.textContent = `Exported (${backup.data.people.length})`;
+        if(status) status.textContent = `Ներբեռնվել է (${backup.data.people.length})`;
         toast("Պահուստը ներբեռնվեց ✅");
       }catch(e){
         toast(e?.message || "Չհաջողվեց արտահանել");
@@ -266,16 +269,16 @@
     btnImport?.addEventListener("click", async () => {
       const file = fileInp?.files?.[0];
       if(!file) return toast("Ընտրեք .json պահուստային ֆայլը");
-      if(status) status.textContent = "Importing…";
+      if(!confirm("Փոխարինե՞լ ձեր հաշվի տոհմածառը ընտրված ֆայլով։")) return;
+      if(status) status.textContent = "Վերականգնվում է…";
       try{
         const obj = JSON.parse(await file.text());
-        if(!confirm("Փոխարինե՞լ ձեր հաշվի տոհմածառը ընտրված ֆայլով։")) return;
         const res = await window.FTUsers.restoreBackup(obj);
         if(status) status.textContent = `OK (${res.restored})`;
         toast(`Վերականգնվեց ✅ (${res.restored} անձ)`);
         setTimeout(() => location.reload(), 400);
       }catch(e){
-        if(status) status.textContent = "Error";
+        if(status) status.textContent = "Սխալ";
         toast(e?.message || "Անվավեր պահուստային ֆայլ");
       }finally{
         if(fileInp) fileInp.value = "";
@@ -292,11 +295,11 @@
       <div class="set-box">
         <h3>Օգնություն</h3>
         <ul style="margin:8px 0 0;padding-left:18px;line-height:1.7;font-size:13px;">
-          <li>Սեղմեք ցանկացած անձի վրա՝ բացելու համար նրա քարտը (նկար, ամուսին, ծնող, նշումներ)։</li>
-          <li><b>+ Երեխա / + Ծնող</b>՝ ավելացրեք նոր սերունդ կամ վերևի նախնի։</li>
-          <li><b>🔎 Փնտրել</b>՝ արագ գտեք ցանկացած անձի ըստ անվան կամ նշման։</li>
-          <li><b>💾 Պահուստ</b>՝ ներբեռնեք և վերականգնեք JSON պահուստային պատճեն։</li>
-          <li>Տվյալները պահվում են անվտանգ MySQL բազայում՝ միայն ձեր հաշվի համար մեկուսացված։</li>
+          <li>Սեղմեք ցանկացած անձի վրա՝ բացելու համար նրա քարտը (տարիք, ծնողներ, կին/ամուսին, երեխաներ, թոռներ և ծոռներ)։</li>
+          <li><b>+ Որդի / + Դուստր / + Կին</b>՝ ավելացրեք ժառանգներ կամ ամուսնական զույգ՝ ճիշտ կապերով։</li>
+          <li><b>⋯ Այլ գործողություններ</b>՝ ավելացրեք նախնի, հայր, մայր կամ փոխեք ազգակցական կապերը։</li>
+          <li><b>Փնտրել / Վիճակագրություն</b>՝ գտնվում են վերևի աջ անկյունի պրոֆիլի ցանկում։</li>
+          <li>Փակելու համար սեղմեք Esc։</li>
         </ul>
       </div>
     `;
@@ -312,11 +315,11 @@
         <h3>Հեղինակ • RoyalArm GEN</h3>
         <p style="line-height:1.65;font-size:13.5px;">
           Հեղինակ՝ <b>Սիփան Դանիելյան</b> (<b>RoyalArm</b>)։
-          RoyalArm էկոհամակարգի մասնավոր տոհմածառի հարթակ՝ անվտանգ հաշիվներով, MySQL համաժամեցմամբ և բազմասարք աջակցությամբ։
+          RoyalArm էկոհամակարգի մասնավոր տոհմածառի հարթակ՝ ձեր ընտանիքի պատմությունը գրանցելու և պահպանելու համար։
         </p>
         <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
-          <a class="btn" href="https://www.royalarm.uk/" target="_blank" rel="noopener">🌐 royalarm.uk</a>
-          <a class="btn" href="/gen/mobile-help.html">📖 Մանրամասն օգնություն</a>
+          <a class="btn" href="https://www.royalarm.uk/" target="_blank" rel="noopener">royalarm.uk ↗</a>
+          <button class="btn" type="button" data-open-help>Օգնություն</button>
         </div>
       </div>
     `;
@@ -332,20 +335,31 @@
     if(!card || card.dataset.settingsReady === "1") return;
     card.dataset.settingsReady = "1";
 
-    const actionsBlock = card.querySelector(".actions");
+
     const wrap = document.createElement("div");
     wrap.className = "set-wrap";
 
     const tabs = document.createElement("div");
     tabs.className = "set-tabs";
     tabs.innerHTML = `
-      <button type="button" class="set-tab active" data-tab="colors">Գույներ</button>
-      <button type="button" class="set-tab" data-tab="settings">Կարգավորումներ</button>
+      <button type="button" class="set-tab active" data-tab="colors">Արտաքին տեսք</button>
+      <button type="button" class="set-tab" data-tab="settings">Ցուցադրում</button>
       <button type="button" class="set-tab" data-tab="backup">Պահուստ</button>
       <button type="button" class="set-tab" data-tab="help">Օգնություն</button>
       <button type="button" class="set-tab" data-tab="author">Հեղինակ</button>
     `;
 
+    const icons = {
+      colors: "M12 2a10 10 0 1 0 0 20c3 0 3-3 2-4.5S14 14 16 14h2c6 0 5-12-6-12Z M7 11h.5 M10 7h.5 M15 7h.5 M18 10h.5",
+      settings: "M4 4h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V6q0-2 2-2ZM12 18v3m-5 0h10",
+      backup: "M3 3h18v5H3zM5 8v12h14V8m-9 4h4",
+      help: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9a3 3 0 1 1 5 2.2c-1 .8-2 1-2 3M12 17h.1",
+      author: "M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 7 0 0 1 16 0"
+    };
+    for (const tab of tabs.children) {
+      tab.setAttribute("aria-pressed", String(tab.classList.contains("active")));
+      tab.insertAdjacentHTML("afterbegin", '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + icons[tab.dataset.tab] + '"/></svg>');
+    }
     const panels = document.createElement("div");
     panels.className = "set-panels";
 
@@ -355,16 +369,42 @@
     const pHelp = buildHelpPanel();
     const pAuthor = buildAuthorPanel();
     panels.append(pColors, pPrefs, pBackup, pHelp, pAuthor);
+    for (const row of panels.querySelectorAll(".ft-switch-row")) {
+      row.querySelector("input").setAttribute("aria-label", row.querySelector(".ft-switch-title").textContent);
+    }
 
+    pAuthor.querySelector("[data-open-help]").addEventListener("click", () => {
+      tabs.querySelector('[data-tab="help"]').click();
+    });
     wrap.append(tabs, panels);
-    if(actionsBlock) card.insertBefore(wrap, actionsBlock);
-    else card.appendChild(wrap);
+
+    card.appendChild(wrap);
+    new MutationObserver(() => {
+      if (modal.classList.contains("hidden")) {
+        document.getElementById("profile-toggle")?.focus();
+      } else {
+        tabs.querySelector(".active")?.focus();
+      }
+    }).observe(modal, {attributes:true, attributeFilter:["class"]});
+    modal.addEventListener("keydown", e => {
+      if (e.key !== "Tab") return;
+      const controls = [...card.querySelectorAll("button, input, a[href]")].filter(el => !el.disabled && el.getClientRects().length);
+      const first = controls[0], last = controls.at(-1);
+      if (document.activeElement === (e.shiftKey ? first : last)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      }
+    });
 
     tabs.addEventListener("click", (e) => {
       const b = e.target.closest(".set-tab");
       if(!b) return;
       const tab = b.dataset.tab;
-      tabs.querySelectorAll(".set-tab").forEach(x => x.classList.toggle("active", x === b));
+      for (const x of tabs.children) {
+        x.classList.toggle("active", x === b);
+        x.setAttribute("aria-pressed", String(x === b));
+      }
+      panels.scrollTop = 0;
       panels.querySelectorAll(".set-panel").forEach(p => p.classList.toggle("hidden", p.dataset.panel !== tab));
       if(tab === "colors") pColors._refresh?.();
       if(tab === "settings") pPrefs._refresh?.();

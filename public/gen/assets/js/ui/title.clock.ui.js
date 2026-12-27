@@ -2,7 +2,7 @@
    Desktop clock under "Տոհմածառ" title (independent from mobile design)
 */
 (function(){
-  const LS = { showClock: "ft_mobile_showClock" }; // reuse existing preference key
+  const LS = { showClock: "ft_desktop_showClock" };
   const el = document.getElementById("title-clock");
   if(!el) return;
 

@@ -1,0 +1,156 @@
+/* Desktop settings only. Keep the tree and other dialogs on their own themes. */
+#usersModal {
+  --mint: #99efd1;
+  --muted: #acc4c6;
+  --line: #294249;
+  background: rgb(3 11 18 / 63%) !important;
+  backdrop-filter: blur(9px) !important;
+  color-scheme: dark;
+}
+#usersModal * {box-sizing:border-box}
+#usersModal .modal-card {
+  width:min(880px, 96vw);
+  height:min(580px, 92dvh);
+  max-height:calc(100dvh - 28px);
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  padding:0;
+  border:1px solid #37545a;
+  border-radius:22px;
+  background:#102129;
+  color:#eff9f8;
+  box-shadow:0 30px 95px #0009;
+  font:14px/1.55 "Segoe UI", "Noto Sans Armenian", Arial, sans-serif;
+}
+#usersModal .settings-head {
+  display:flex;
+  align-items:center;
+  gap:13px;
+  padding:18px 24px;
+  border-bottom:1px solid var(--line);
+  color:var(--mint);
+  background:linear-gradient(110deg,#163739,#102129 68%);
+}
+#usersModal h2 {margin:0;color:#f0fafa;font-size:20px;font-weight:650}
+#usersModal :is(button,.btn) {
+  display:inline-flex;
+  gap:10px;
+  align-items:center;
+  justify-content:center;
+  font:600 13px/1.4 "Segoe UI", "Noto Sans Armenian", Arial, sans-serif;
+  text-decoration:none;
+  letter-spacing:normal;
+  text-shadow:none;
+  box-shadow:none;
+  transform:none;
+  cursor:pointer;
+  background:#203941;
+  color:#edf9f7;
+  border:1px solid #365159;
+  border-radius:10px;
+  transition:background-color .16s, border-color .16s;
+}
+#usersModal [hidden] {display:none!important}
+#usersModal :is(button,.btn):not(.bgp)::before {content:none}
+#usersModal :is(button,.btn):hover {background-color:#29454e;border-color:#63868b}
+#usersModal :focus-visible, #usersModal input:focus-visible + .ft-slider {outline:2px solid var(--mint);outline-offset:3px}
+#usersModal #u-close {margin-left:auto;min-height:34px;width:34px;height:34px;padding:0;font:24px/1 Arial;color:#c2d7d7}
+#usersModal .set-wrap {margin:0;display:grid;grid-template-columns:211px minmax(0,1fr);flex:1;min-height:0}
+#usersModal .set-tabs {
+  align-items:stretch;
+  flex-direction:column;
+  flex-wrap:nowrap;
+  gap:6px;
+  padding:22px 13px;
+  margin:0;
+  background:#0c1b22;
+  border:0;
+  border-right:1px solid var(--line);
+  border-radius:0;
+  overflow:auto;
+}
+#usersModal .set-tab {justify-content:flex-start;padding:12px;flex:none;background:transparent;color:var(--muted);border:1px solid transparent}
+#usersModal .set-tab svg {flex:none}
+#usersModal .set-tab.active {background:#1c403e;border-color:#2a5952;color:var(--mint)}
+#usersModal .set-panels {overflow:auto;scrollbar-color:#436269 transparent;overscroll-behavior:contain;padding:25px 30px}
+#usersModal .set-box {padding:0;border:0;background:none;box-shadow:none}
+#usersModal h3 {margin:0 0 6px;font-size:18px;color:#eef8f6}
+#usersModal :is(.set-note,.ft-switch-sub,.slg,small) {font-size:13px;color:var(--muted);opacity:1;line-height:1.55}
+#usersModal .bg-presets {padding:6px 0 8px}
+#usersModal .bgp {
+  --sky:#43d8dd;--haze:#26619f;--ridge:#19234d;
+  padding:78px 2px 10px;
+  font-size:12px;
+  background:#172e37;
+  border-radius:12px;
+  isolation:isolate;
+}
+#usersModal [data-bgp="2"] {--sky:#ffd58b;--haze:#df705a;--ridge:#57223d}
+#usersModal [data-bgp="3"] {--sky:#b1ed9e;--haze:#289b7d;--ridge:#093a39}
+#usersModal [data-bgp="4"] {--sky:#eaadff;--haze:#8053cb;--ridge:#282056}
+#usersModal .bgp::before {
+  content:"";
+  position:absolute;
+  inset:0 0 auto;
+  height:68px;
+  border:0;
+  border-radius:0;
+  animation:none;
+  transform:none;
+  opacity:1;
+  background:
+    radial-gradient(ellipse 85% 48% at 15% 112%,var(--ridge) 98%,transparent 100%),
+    radial-gradient(ellipse 89% 64% at 94% 108%,var(--ridge) 45%,transparent 100%),
+    radial-gradient(circle at 32% 46%,#fffce4 0 7px,#fff8da40 8px,transparent 23px),
+    linear-gradient(155deg,var(--haze),var(--sky) 58%,var(--haze));
+}
+#usersModal .bgp::after {content:none}
+#usersModal .bgp[aria-pressed="true"] {border-color:var(--mint);color:var(--mint);background:#1b403d;box-shadow:0 0 0 1px var(--mint)}
+#usersModal .bgp[aria-pressed="true"]::after {
+  content:"✓";
+  position:absolute;
+  inset:7px 7px auto auto;
+  background:var(--mint);
+  color:#082824;
+  opacity:1;
+  border-radius:50%;
+  width:21px;
+  line-height:21px;
+  font-size:14px;
+}
+#usersModal .ft-switch-row,#usersModal .color-row {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:13px 16px;
+  border-radius:12px;
+  background:#162c34;
+  border:1px solid var(--line);
+}
+#usersModal .ft-switch-title {font-weight:600;letter-spacing:0}
+#usersModal .ft-switch {width:44px;height:25px;border:0;background:none;padding:0}
+#usersModal .ft-slider {background:#486069;box-shadow:none;border:none}
+#usersModal .ft-slider::before {width:19px;height:19px;top:3px;left:3px;box-shadow:0 1px 4px #0004}
+#usersModal input:checked + .ft-slider {background:var(--mint)}
+#usersModal input:checked + .ft-slider::before {transform:translateX(19px);background:#103932}
+#usersModal .sep {height:1px;border:0;background:var(--line);margin:22px 0!important}
+#usersModal .colors-list>.set-note {grid-column:1/-1;padding:16px;border:1px dashed #39585d;border-radius:12px;background:#12292f}
+#usersModal .color-left {min-width:0;overflow-wrap:anywhere}
+#usersModal .color-input {cursor:pointer}
+#usersModal .btn.primary {background:var(--mint);border-color:transparent;color:#0b302b}
+#usersModal .btn.danger {background:#432b35;color:#ffc0c5;border-color:#76434e}
+#usersModal .pill:empty {display:none}
+#usersModal #set-import-file {padding:12px;width:100%;background:#162c34;border:1px dashed #456268;border-radius:10px}
+#usersModal li {padding:9px 0}
+#usersModal li::marker {color:var(--mint)}
+@media (max-width:780px) {
+  #usersModal .set-wrap {grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+  #usersModal .set-tabs {flex-direction:row;padding:10px;gap:4px;border:0}
+  #usersModal .set-tab {padding:8px;font-size:12px;gap:5px}
+  #usersModal .set-panels {padding:18px}
+  #usersModal .settings-head {padding:12px 18px}
+}
+@media (max-width:520px) {
+  #usersModal .bg-presets {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}

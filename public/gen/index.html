@@ -9,34 +9,29 @@
   <meta name="theme-color" content="#0b1220" />
   <link rel="manifest" href="/gen/manifest.webmanifest" />
   <!-- CSS (order important) -->
-  <link rel="stylesheet" href="/gen/assets/css/base.css?v=v4">
-  <link rel="stylesheet" href="/gen/assets/css/ui.css?v=v4">
-  <link rel="stylesheet" href="/gen/assets/css/anim.effects.css?v=v4">
-  <link rel="stylesheet" href="/gen/assets/css/bg.presets.css?v=v4">
-  <link rel="stylesheet" href="/gen/assets/css/tree.css?v=v4">
-  <link rel="stylesheet" href="/gen/assets/css/splash.css?v=v4">
-  <link rel="stylesheet" href="/gen/assets/css/themes/theme.colorful.css?v=v4">
-  <link rel="stylesheet" href="/gen/assets/css/overrides.css?v=v4">
-  <link rel="stylesheet" href="/gen/assets/css/ui.comfort.css?v=v4">
-  <link rel="stylesheet" href="/gen/assets/css/mobile.treeonly.css?v=v4">
-  <link rel="stylesheet" href="/gen/assets/css/mobile.ui.css?v=v4">
+  <link rel="stylesheet" href="/gen/assets/css/base.css?v=v5">
+  <link rel="stylesheet" href="/gen/assets/css/ui.css?v=v5">
+  <link rel="stylesheet" href="/gen/assets/css/anim.effects.css?v=v5">
+  <link rel="stylesheet" href="/gen/assets/css/bg.presets.css?v=v5">
+  <link rel="stylesheet" href="/gen/assets/css/tree.css?v=v5">
+  <link rel="stylesheet" href="/gen/assets/css/splash.css?v=v5">
+  <link rel="stylesheet" href="/gen/assets/css/themes/theme.colorful.css?v=v5">
+  <link rel="stylesheet" href="/gen/assets/css/overrides.css?v=v5">
+  <link rel="stylesheet" href="/gen/assets/css/ui.comfort.css?v=v5">
+  <link rel="stylesheet" href="/gen/assets/css/desktop.settings.css?v=2">
   <link rel="apple-touch-icon" href="/gen/img/icons/icon-192.png" />
 
   <script>
   (function () {
     const qs = new URLSearchParams(location.search);
-    if (qs.get('desktop') === '1') {
-      try { localStorage.setItem('ft_force_desktop_v1', '1'); } catch (e) {}
-      return;
-    }
-    try { if (localStorage.getItem('ft_force_desktop_v1') === '1') return; } catch (e) {}
+    if (qs.get('desktop') === '1' || location.pathname === '/share' || location.pathname === '/gen/share') return;
 
     const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
     const isSmall = window.matchMedia && window.matchMedia('(max-width: 820px)').matches;
     const ua = navigator.userAgent || '';
     const isMobileUA = /Android|iPhone|iPad|iPod|IEMobile|Opera Mini/i.test(ua);
 
-    if (isMobileUA || (isTouch && isSmall)) {
+    if (isMobileUA || (isTouch && isSmall && window.matchMedia('(pointer: coarse)').matches)) {
       location.replace('/gen/mobile.html' + location.search + location.hash);
     }
   })();
@@ -47,20 +42,22 @@
     #account-loading{position:fixed;inset:0;z-index:999999;display:grid;place-content:center;text-align:center;gap:16px;padding:24px;background:#0a2326;color:#e2fff0;font:16px/1.55 sans-serif}
     #account-loading a{color:#87e8c2}
     body.gen-light{background:#f1f5f9!important;color:#0f172a!important}
-    body.gen-light #title-banner,body.gen-light #legend,body.gen-light #panel,body.gen-light #controls button,body.gen-light #controls select{background:rgba(255,255,255,.92)!important;color:#0f172a!important;border-color:rgba(15,23,42,.16)!important}
-    #controls{flex-wrap:nowrap;align-items:center;gap:6px;max-width:calc(100vw - 36px);overflow-x:auto}
-    #controls button{height:38px;padding:0 11px;flex:0 0 auto;white-space:nowrap}
-    #controls select{width:auto!important;flex:0 0 auto;height:38px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(15,23,42,.78);color:#fff;padding:0 10px;font-size:12px;font-weight:700;cursor:pointer}
-    body > #gm-open{bottom:74px!important}
+    body.gen-light #legend{background:rgba(255,255,255,.92)!important;color:#0f172a!important;border-color:rgba(15,23,42,.16)!important}
+    body.gen-light .legend-item{background:rgba(15,23,42,.04);border-color:rgba(15,23,42,.12);color:#0f172a}
+    body.gen-light .search-item{background:rgba(15,23,42,.05);color:#0f172a;border-color:rgba(15,23,42,.14)}
     .photo-upload-row{display:flex;align-items:center;gap:10px;margin-top:6px;flex-wrap:wrap}
     .photo-thumb{width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid #55C9A5;display:none}
-    .panel-photo-thumb{width:64px;height:64px;border-radius:50%;object-fit:cover;border:2px solid #55C9A5;display:block}
-    .search-list{max-height:320px;overflow-y:auto;display:grid;gap:6px;margin-top:10px}
-    .search-item{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;padding:9px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(15,23,42,.65);color:#f8fafc;cursor:pointer}
-    .search-item:hover{border-color:#55C9A5;background:rgba(85,201,165,.14)}
+    .panel-photo-thumb{width:46px;height:46px;border-radius:50%;object-fit:cover;border:2px solid var(--accent);flex:none;display:block}
+    .search-list{max-height:340px;overflow-y:auto;display:grid;gap:6px;margin-top:10px}
+    .search-item{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(15,23,42,.65);color:#f8fafc;cursor:pointer}
+    .search-item:hover{border-color:var(--accent, #55C9A5);background:rgba(85,201,165,.14)}
   </style>
-  <link rel="stylesheet" href="/gen/assets/css/mcp.css?v=1">
-  <script defer src="/gen/assets/js/mcp.js?v=1"></script>
+  <link rel="stylesheet" href="/gen/assets/css/desktop.mcp.css?v=1">
+  <link rel="stylesheet" href="/gen/assets/css/desktop.profile.css?v=4">
+  <link rel="stylesheet" href="/gen/assets/css/desktop.person.css?v=7">
+  <link rel="stylesheet" href="/gen/assets/css/desktop.share.css?v=1">
+  <script defer src="/gen/assets/js/mcp.js?v=3"></script>
+  <script defer src="/gen/assets/js/share.js?v=1"></script>
 </head>
 <body>
 <div id="account-loading" role="status">Բացվում է ձեր տոհմածառը… <a href="/login">Մուտք</a></div>
@@ -82,135 +79,287 @@
     </svg>
   </div>
 
-  <!-- UI -->
+  <!-- COMPACT HEADER -->
   <div id="title-banner">
     <div class="title" data-gen-i18n="title">Տոհմածառ</div>
     <div class="subtitle" id="title-subtitle">—</div>
     <div class="title-clock" id="title-clock">--:--</div>
   </div>
 
+  <!-- LEFT BRANCH LEGEND -->
   <div id="legend">
+    <div class="legend-heading" data-gen-i18n="legendTitle">Տոհմի ճյուղեր</div>
     <div id="legend-list"></div>
   </div>
 
-  <div id="controls">
-    <button id="zoom-in" title="Մոտեցնել">+</button>
-    <button id="zoom-out" title="Հեռացնել">−</button>
-    <button id="reset-view" title="Կենտրոնացնել">⟲</button>
-    <button id="btn-fullscreen" title="Ամբողջ էկրան">⛶</button>
-    <button id="btn-search" title="Փնտրել">🔎</button>
-    <button id="btn-stats" title="Վիճակագրություն">📊</button>
-    <button id="btn-backup" title="Պահուստ և վերականգնում">💾</button>
-    <button id="btn-users" title="Կարգավորումներ">⚙</button>
-    <button id="btn-theme" title="Մուգ / Բաց թեմա">☀</button>
-    <select id="lang-select" aria-label="Language">
-      <option value="hy">HY</option>
-      <option value="en">EN</option>
-      <option value="ru">RU</option>
-    </select>
-    <button id="btn-logout" title="Դուրս գալ" data-gen-i18n="logout">Դուրս գալ</button>
-  </div>
+  <button id="btn-full-tree" type="button" hidden data-gen-i18n="backToFullTree">Ամբողջ ծառը</button>
 
-  <button type="button" class="gm-launch" id="gm-open" aria-haspopup="dialog">
-    <span aria-hidden="true">🤖</span>
-    <span><strong>Claude AI / MCP</strong><small>Հասանելիություն, դերեր, աշխատակիցների իրավունքներ, ախտորոշում և MCP ստուդիա</small></span>
-    <span aria-hidden="true">→</span>
+  <details id="unlinked-panel" hidden>
+    <summary><span data-gen-i18n="unlinkedBtn">Չկապակցված անձինք</span><strong id="unlinked-count">0</strong></summary>
+    <div id="unlinked-list"></div>
+  </details>
+
+  <!-- TOP-RIGHT CIRCULAR PROFILE AVATAR (ALL TOOLS INSIDE POPOVER) -->
+  <button type="button" id="profile-toggle" popovertarget="profile-tools" aria-label="Պրոֆիլ և գործիքներ">
+    <span id="profile-avatar" aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 7 0 0 1 16 0"/></svg></span>
   </button>
+  <section id="profile-tools" popover="auto" aria-label="Պրոֆիլ և գործիքներ">
+    <header>
+      <div><strong id="profile-name"></strong><small id="profile-user"></small></div>
+      <svg aria-hidden="true" width="34" height="34" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round">
+        <circle cx="16" cy="5" r="3"/><circle cx="5" cy="12" r="3"/><circle cx="27" cy="12" r="3"/>
+        <path d="M16 8v20M5 15v2l11 6 11-6v-2M10 28h12"/>
+      </svg>
+    </header>
+    <div class="view-tools">
+      <button id="zoom-out" type="button" title="Հեռացնել" aria-label="Հեռացնել"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></button>
+      <button id="zoom-in" type="button" title="Մոտեցնել" aria-label="Մոտեցնել"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5v14"/></svg></button>
+      <button id="reset-view" type="button" title="Կենտրոնացնել" aria-label="Կենտրոնացնել"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0ZM12 2v5m0 10v5M2 12h5m10 0h5"/></svg></button>
+      <button id="btn-fullscreen" type="button" title="Ամբողջ էկրան" aria-label="Ամբողջ էկրան"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
+    </div>
+    <button id="btn-search" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6"/></svg><span data-gen-i18n="search">Փնտրել</span></button>
+    <button id="btn-stats" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16M9 15v-4m5 4V5m5 10V8"/></svg><span data-gen-i18n="stats">Վիճակագրություն</span></button>
+    <button id="btn-backup" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v5H3zM5 9v11h14V9m-9 4h4"/></svg><span data-gen-i18n="backup">Պահուստ և վերականգնում</span></button>
+    <button id="btn-share" type="button" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm12 7a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM8.6 13.5l6.8 4m0-11-6.8 4"/></svg><span data-gen-i18n="shareBtn">Կիսվել հղումով</span></button>
+    <button id="gm-open" type="button" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3q0 9 8 9-8 0-8 9 0-9-8-9 8 0 8-9ZM19 2v6m-3-3h6"/></svg><span data-gen-i18n="mcp">Օգնական</span></button>
+    <hr>
+    <button id="btn-users" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z"/></svg><span data-gen-i18n="settings">Կարգավորումներ</span></button>
+    <button id="btn-theme" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg><span id="theme-label">Բաց թեմա</span></button>
+    <label for="lang-select"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM2 12h20M12 2q-9 10 0 20 9-10 0-20Z"/></svg><span data-gen-i18n="language">Լեզու</span>
+      <select id="lang-select">
+        <option value="hy">Հայերեն</option>
+        <option value="en">English</option>
+        <option value="ru">Русский</option>
+      </select>
+    </label>
+    <hr>
+    <button id="btn-logout" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/></svg><span data-gen-i18n="logout">Դուրս գալ</span></button>
+  </section>
 
-  <!-- INFO PANEL -->
-  <div id="panel" class="hidden">
+  <!-- COMPACT SIDE-BY-SIDE PERSON CARD -->
+  <div id="panel" class="hidden" role="dialog" aria-label="Անձի քարտ">
     <div class="panel-head">
-      <div id="panel-name">—</div>
-      <button id="panel-close" title="Փակել">✕</button>
-    </div>
-    <div class="kv">
-      <div class="k">Ազգ / Ճյուղ</div><div class="v" id="panel-branch">—</div>
-      <div class="k">Ծնող</div><div class="v" id="panel-parent">—</div>
-      <div class="k" id="panel-spouse-k" style="display:none;">Ամուսին</div><div class="v" id="panel-spouse" style="display:none;">—</div>
-      <div class="k">Տարի</div><div class="v" id="panel-years">—</div>
-      <div class="k">Կարգավիճակ</div><div class="v" id="panel-status">—</div>
-      <div class="k" id="panel-photo-k" style="display:none;">Նկար</div>
-      <div class="v" id="panel-photo" style="display:none;"></div>
-      <div class="k">Սոց․</div><div class="v"><a id="panel-social-link" href="#" style="font-size:12px;opacity:.8;word-break:break-all;">—</a></div>
-      <div class="k">Նշում</div><div class="v" id="panel-note">—</div>
+      <div id="panel-photo-wrap" hidden></div>
+      <div class="panel-head-text">
+        <div id="panel-name">—</div>
+        <div id="panel-subtitle"></div>
+      </div>
+      <button id="panel-close" type="button" title="Փակել" aria-label="Փակել">×</button>
     </div>
 
-    <div class="panel-actions" style="flex-wrap:wrap">
-      <button id="btn-add-child">+ Երեխա</button>
-      <button id="btn-add-parent" style="display:none">+ Ծնող</button>
-      <button id="btn-edit">Խմբագրել</button>
-      <button id="btn-delete" class="danger">Ջնջել</button>
+    <div class="kv" id="panel-kv"></div>
+
+    <div class="panel-actions">
+      <button id="btn-add-son" type="button" class="primary-action">+ Որդի</button>
+      <button id="btn-add-daughter" type="button" class="primary-action">+ Դուստր</button>
+      <button id="btn-add-spouse" type="button">+ Կին</button>
+      <button id="btn-edit" type="button">Խմբագրել</button>
     </div>
+
+    <details id="panel-more">
+      <summary><span data-gen-i18n="moreActions">⋯ Այլ գործողություններ</span></summary>
+      <div class="panel-more-list">
+        <button id="btn-add-ancestor" type="button" hidden>Ավելացնել նախնի</button>
+        <button id="btn-add-father" type="button">Ավելացնել հայր</button>
+        <button id="btn-add-mother" type="button">Ավելացնել մայր</button>
+        <button id="btn-manage-links" type="button">Փոխել ազգակցական կապը</button>
+        <button id="btn-set-patriarch" type="button">Դարձնել տոհմածառի հիմնական անձ</button>
+        <button id="btn-delete" type="button" class="danger">Ջնջել</button>
+      </div>
+    </details>
   </div>
 
-  <!-- EDIT / ADD PERSON MODAL -->
+  <!-- ADD / EDIT PERSON MODAL -->
   <div class="modal hidden" id="editModal">
-    <div class="modal-card">
-      <div class="modal-title" id="m-title">Խմբագրել</div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="m-title">
+      <div class="modal-title" id="m-title">Խմբագրել տվյալները</div>
+      <div id="m-context"></div>
 
       <div class="grid two">
-        <label style="grid-column:1/-1;">Անուն և ազգանուն
-          <input id="m-name" maxlength="160"/>
+        <label><span data-gen-i18n="firstName">Անուն</span> *
+          <input id="m-first-name" maxlength="80" autocomplete="off"/>
+        </label>
+        <label><span data-gen-i18n="lastName">Ազգանուն</span>
+          <input id="m-last-name" maxlength="80" autocomplete="off"/>
         </label>
 
-        <label>Ծնված (տարի)
-          <input id="m-birth" type="number" placeholder="օր. 1952"/>
+        <label><span data-gen-i18n="patronymic">Հայրանուն</span>
+          <input id="m-patronymic" maxlength="80" autocomplete="off"/>
         </label>
-        <label>Մահ (տարի)
-          <input id="m-death" type="number" placeholder="օր. 2020"/>
-        </label>
-
-        <label>Կարգավիճակ
-          <select id="m-deceased">
-            <option value="false">Կենդանի</option>
-            <option value="true">Մահացած (RIP)</option>
-          </select>
+        <label><span data-gen-i18n="birthYear">Ծննդյան տարեթիվ</span>
+          <input id="m-birth" type="number" min="0" max="2200" placeholder="օր. 1952"/>
         </label>
 
-        <label>Սեռ
+        <label style="grid-column:1/-1;"><span data-gen-i18n="sex">Սեռ</span>
           <select id="m-sex">
-            <option value="">—</option>
+            <option value="">Չնշված</option>
             <option value="M">Տղամարդ</option>
             <option value="F">Կին</option>
           </select>
         </label>
 
-        <label style="grid-column:1/-1;">Ամուսին / Կին (ըստ ցանկության)
-          <input id="m-spouse" placeholder="օր. Անահիտ" maxlength="160"/>
+        <label id="m-other-parent-wrap" style="grid-column:1/-1;display:none"><span data-gen-i18n="otherParent">Երկրորդ ծնող</span>
+          <select id="m-other-parent"></select>
         </label>
 
-        <label style="grid-column:1/-1;display:none" id="m-parent-select-wrap">Ծնող (ազգակցական կապ)
-          <select id="m-parent-select"></select>
-        </label>
-
-        <label style="grid-column:1/-1;">Նկար (ֆայլ կամ URL)
-          <input id="m-photo" placeholder="https://... կամ վերբեռնեք նկար ստորև"/>
-          <div class="photo-upload-row">
-            <input id="m-photo-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" />
-            <img id="m-photo-preview" class="photo-thumb" alt="Photo preview" />
-            <button type="button" id="m-photo-clear" style="display:none;font-size:12px">Հեռացնել նկարը</button>
+        <!-- Union metadata (shown only when adding a spouse card) -->
+        <div id="m-union-fields" class="person-union-box" style="grid-column:1/-1;display:none">
+          <div class="person-years">
+            <label><span data-gen-i18n="marriageStatus">Ամուսնության կարգավիճակ</span>
+              <select id="m-union-status">
+                <option value="married">Ամուսնացած</option>
+                <option value="divorced">Ամուսնալուծված</option>
+                <option value="widowed">Այրի</option>
+                <option value="separated">Բաժանված</option>
+                <option value="partner">Զուգընկեր</option>
+              </select>
+            </label>
+            <label><span data-gen-i18n="marriageYear">Ամուսնության տարեթիվ</span>
+              <input id="m-union-year" type="number" min="0" max="2200" placeholder="օր. 1978"/>
+            </label>
           </div>
-        </label>
+          <label><span data-gen-i18n="marriagePlace">Ամուսնության վայր</span>
+            <input id="m-union-place" maxlength="160" placeholder="օր. Երևան"/>
+          </label>
+        </div>
 
-        <label style="grid-column:1/-1;">Սոց․ հղում (URL)
-          <input id="m-social" placeholder="https://..."/>
-        </label>
+        <details id="m-more">
+          <summary><span data-gen-i18n="moreSection">ԱԼԼ</span></summary>
+          <div class="person-extra">
+            <div>
+              <label for="m-photo" data-gen-i18n="photo">Նկար</label>
+              <input id="m-photo" placeholder="Նկարի հղում կամ ընտրեք ֆայլ"/>
+              <div class="photo-upload-row">
+                <input id="m-photo-file" type="file" aria-label="Ընտրել լուսանկար" accept="image/jpeg,image/png,image/webp,image/gif"/>
+                <img id="m-photo-preview" class="photo-thumb" alt="Ընտրված լուսանկար"/>
+                <button type="button" id="m-photo-clear" style="display:none">Հեռացնել նկարը</button>
+              </div>
+              <div id="m-photo-status" hidden aria-live="polite"></div>
+            </div>
 
-        <label style="grid-column:1/-1;">Նշում / Կենսագրություն
-          <textarea id="m-note" placeholder="օր․ զբաղմունք, քաղաք, կարևոր տվյալներ"></textarea>
-        </label>
+            <div class="person-years">
+              <label><span data-gen-i18n="birthDate">Ծննդյան ամսաթիվ</span>
+                <input id="m-birth-date" type="text" inputmode="numeric" maxlength="10" placeholder="YYYY, YYYY-MM կամ YYYY-MM-DD"/>
+              </label>
+              <label><span data-gen-i18n="birthPlace">Ծննդավայր</span>
+                <input id="m-birth-place" maxlength="160" placeholder="օր. Գյումրի"/>
+              </label>
+            </div>
 
-        <label style="grid-column:1/-1;" id="m-branch-wrap">Ճյուղի անուն (ըստ ցանկության)
-          <input id="m-branch" placeholder="օր. Ստեփանյան"/>
-        </label>
+            <div class="person-years">
+              <label><span data-gen-i18n="residence">Բնակավայր</span>
+                <input id="m-residence" maxlength="160" placeholder="օր. Երևան"/>
+              </label>
+              <label><span data-gen-i18n="occupation">Մասնագիտություն</span>
+                <input id="m-occupation" maxlength="160"/>
+              </label>
+            </div>
+
+            <div class="person-years">
+              <label><span data-gen-i18n="status">Կարգավիճակ</span>
+                <select id="m-deceased">
+                  <option value="false">Կենդանի</option>
+                  <option value="true">Մահացած</option>
+                </select>
+              </label>
+              <label><span data-gen-i18n="deathYear">Մահվան տարեթիվ</span>
+                <input id="m-death" type="number" min="0" max="2200" placeholder="օր. 2020"/>
+              </label>
+            </div>
+
+            <div class="person-years">
+              <label><span data-gen-i18n="deathDate">Մահվան ամսաթիվ</span>
+                <input id="m-death-date" type="text" inputmode="numeric" maxlength="10" placeholder="YYYY, YYYY-MM կամ YYYY-MM-DD"/>
+              </label>
+              <label><span data-gen-i18n="burialPlace">Թաղման վայր</span>
+                <input id="m-burial-place" maxlength="160"/>
+              </label>
+            </div>
+
+            <label id="m-branch-wrap"><span data-gen-i18n="branchName">Տոհմի ճյուղ</span>
+              <input id="m-branch" maxlength="120" placeholder="օր. Արամյան"/>
+            </label>
+
+            <label><span data-gen-i18n="biography">Կենսագրություն</span>
+              <textarea id="m-biography" rows="2" maxlength="4000"></textarea>
+            </label>
+
+            <div>
+              <div class="extra-row-head">
+                <span data-gen-i18n="socialLinks">Սոց․ հղումներ</span>
+                <button type="button" id="m-add-social" class="mini-link-btn">+ Ավելացնել հղում</button>
+              </div>
+              <div id="m-social-list" class="dynamic-list"></div>
+            </div>
+
+            <div>
+              <div class="extra-row-head">
+                <span data-gen-i18n="documents">Փաստաթղթեր</span>
+                <button type="button" id="m-add-doc" class="mini-link-btn">+ Ավելացնել փաստաթուղթ</button>
+              </div>
+              <div id="m-doc-list" class="dynamic-list"></div>
+            </div>
+
+            <label><span data-gen-i18n="source">Տվյալների աղբյուր</span>
+              <input id="m-source" maxlength="320" placeholder="օր․ Ընտանեկան արխիվ"/>
+            </label>
+
+            <label><span data-gen-i18n="note">Նշում</span>
+              <textarea id="m-note" rows="2" maxlength="2000"></textarea>
+            </label>
+          </div>
+        </details>
 
         <input id="m-parent" type="hidden"/>
+        <input id="m-social" type="hidden"/>
       </div>
 
       <div class="actions">
-        <button id="m-cancel" type="button">Չեղարկել</button>
-        <button id="m-set-root" type="button" style="display:none">ՍԱՐՔԵԼ ԳԼՈՒԽ</button>
-        <button id="m-save" type="button" class="primary">Պահել</button>
+        <button id="m-cancel" type="button" data-gen-i18n="cancel">Չեղարկել</button>
+        <button id="m-save" type="button" class="primary" data-gen-i18n="save">Պահել</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RELATIONSHIP MANAGER MODAL -->
+  <div class="modal hidden" id="linksModal">
+    <div class="modal-card links-card" role="dialog" aria-modal="true" aria-labelledby="links-title">
+      <div class="modal-title" id="links-title">Ազգակցական կապեր</div>
+      <div id="links-person-name" class="links-sub"></div>
+
+      <div class="links-body">
+        <div id="links-legacy-box" class="links-legacy" hidden></div>
+
+        <label><span data-gen-i18n="father">Հայր</span>
+          <select id="lnk-father"></select>
+        </label>
+        <label><span data-gen-i18n="mother">Մայր</span>
+          <select id="lnk-mother"></select>
+        </label>
+        <label><span data-gen-i18n="branchName">Տոհմի ճյուղ</span>
+          <select id="lnk-branch"></select>
+        </label>
+
+        <div class="links-section-title" data-gen-i18n="spouse">Կին / Ամուսին</div>
+        <div id="lnk-unions-list" class="links-unions-list"></div>
+
+        <div class="links-add-union">
+          <select id="lnk-new-spouse"></select>
+          <select id="lnk-new-status">
+            <option value="married">Ամուսնացած</option>
+            <option value="divorced">Ամուսնալուծված</option>
+            <option value="widowed">Այրի</option>
+            <option value="separated">Բաժանված</option>
+            <option value="partner">Զուգընկեր</option>
+          </select>
+          <input id="lnk-new-year" type="number" min="0" max="2200" placeholder="Տարեթիվ"/>
+          <button id="lnk-add-union-btn" type="button" class="primary">+</button>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="lnk-cancel" type="button" data-gen-i18n="cancel">Չեղարկել</button>
+        <button id="lnk-save" type="button" class="primary" data-gen-i18n="save">Պահել</button>
       </div>
     </div>
   </div>
@@ -218,51 +367,93 @@
   <!-- DESKTOP SEARCH MODAL -->
   <div class="modal hidden" id="searchModal">
     <div class="modal-card">
-      <div class="modal-title">Փնտրել տոհմածառում</div>
-      <input id="d-search-input" type="search" placeholder="Գրեք անուն, ազգանուն կամ նշում…" autocomplete="off" />
+      <div class="modal-title" data-gen-i18n="searchTitle">Փնտրել տոհմածառում</div>
+      <input id="d-search-input" type="search" placeholder="Անուն, ազգանուն, ծննդավայր, տարեթիվ կամ նշում…" autocomplete="off" />
       <div id="d-search-results" class="search-list"></div>
       <div class="actions">
-        <button id="d-search-close" type="button">Փակել</button>
+        <button id="d-search-close" type="button" data-gen-i18n="close">Փակել</button>
       </div>
     </div>
   </div>
 
-  <!-- SETTINGS & BACKUP MODAL (restored legacy usersModal container) -->
+  <!-- SETTINGS & BACKUP MODAL -->
   <div class="modal hidden" id="usersModal">
-    <div class="modal-card" style="max-width:680px;width:95vw;max-height:88vh;overflow-y:auto">
-      <div class="modal-title">Կարգավորումներ</div>
-      <div class="modal-sub">Գույներ / Կարգավորումներ / Պահուստ / Օգնություն / Հեղինակ</div>
-      <div class="actions">
-        <button id="u-close" type="button">Փակել</button>
-      </div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <header class="settings-head">
+        <svg viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <circle cx="16" cy="5" r="3"/><circle cx="5" cy="12" r="3"/><circle cx="27" cy="12" r="3"/>
+          <path d="M16 8v20M5 15v2l11 6 11-6v-2M10 28h12"/>
+        </svg>
+        <h2 id="settings-title" data-gen-i18n="settings">Կարգավորումներ</h2>
+        <button id="u-close" type="button" aria-label="Փակել" title="Փակել">×</button>
+      </header>
     </div>
   </div>
 
   <div id="toast" class="hidden"></div>
 
-  <script src="/gen/assets/js/store.js?v=v4"></script>
-  <script src="/gen/assets/js/modules/users.js?v=v4"></script>
-  <script src="/gen/assets/js/modules/users-ui.js?v=v4"></script>
-  <script src="/gen/assets/js/core/autobackup.js?v=v4"></script>
-  <script src="/gen/assets/js/modules/title.banner.js?v=v4"></script>
-  <script src="/gen/assets/js/ui/title.clock.ui.js?v=v4"></script>
-  <script src="/gen/assets/js/ui/toast.ui.js?v=v4"></script>
-  <script src="/gen/assets/js/core/app.state.js?v=v4"></script>
-  <script src="/gen/assets/js/core/app.permissions.js?v=v4"></script>
-  <script src="/gen/assets/js/ui/panel.ui.js?v=v4"></script>
-  <script src="/gen/assets/js/ui/legend.ui.js?v=v4"></script>
-  <script src="/gen/assets/js/modals/person.modal.js?v=v4"></script>
-  <script src="/gen/assets/js/modules/settings-ui.js?v=v4"></script>
-  <script src="/gen/assets/js/tree.js?v=v4"></script>
-  <script src="/gen/assets/js/interaction.js?v=v4"></script>
-  <script src="/gen/assets/js/mobile.treeonly.js?v=v4"></script>
-  <script src="/gen/assets/js/mobile.center.js?v=v4"></script>
-  <script src="/gen/assets/js/core/app.boot.js?v=v4"></script>
-  <script src="/gen/assets/js/bg.preset.js?v=v4"></script>
-  <script src="/gen/assets/js/app.js?v=v4"></script>
-  <script src="/gen/assets/js/ui/modal.behavior.js?v=v4"></script>
-  <script src="/gen/assets/js/ui/mobile.header.js?v=v4"></script>
-  <script src="/gen/assets/js/ui/mobile.menu.js?v=v4"></script>
+  <!-- UPGRADED DESKTOP STATISTICS DASHBOARD -->
+  <dialog id="desktop-stats" aria-labelledby="stats-heading">
+    <header class="st-head">
+      <div>
+        <h2 id="stats-heading" data-gen-i18n="statsTitle">Տոհմածառի վիճակագրություն</h2>
+        <small id="stSub"></small>
+      </div>
+      <form method="dialog"><button type="submit" aria-label="Փակել">×</button></form>
+    </header>
+
+    <div class="st-kpis">
+      <div class="st-kpi"><span data-gen-i18n="statsTotal">Ընդհանուր անձինք</span><strong id="stTotal">0</strong></div>
+      <div class="st-kpi"><span data-gen-i18n="statsAlive">Կենդանի</span><strong id="stAlive">0</strong><em id="stDeadNote"></em></div>
+      <div class="st-kpi"><span data-gen-i18n="statsDeceased">Մահացած</span><strong id="stDead">0</strong></div>
+      <div class="st-kpi"><span data-gen-i18n="statsMales">Տղամարդիկ</span><strong id="stMale">0</strong></div>
+      <div class="st-kpi"><span data-gen-i18n="statsFemales">Կանայք</span><strong id="stFemale">0</strong></div>
+      <div class="st-kpi"><span data-gen-i18n="statsGenerations">Սերունդների քանակ</span><strong id="stGenerations">0</strong></div>
+      <div class="st-kpi"><span data-gen-i18n="statsBranches">Տոհմի ճյուղեր</span><strong id="stBranchCount">0</strong></div>
+      <div class="st-kpi"><span data-gen-i18n="statsMarriages">Ամուսնական միություններ</span><strong id="stMarriages">0</strong></div>
+    </div>
+
+    <div class="st-highlights">
+      <div class="st-hl"><span data-gen-i18n="statsLargestBranch">Ամենամեծ ճյուղը</span><div id="stLargestBranch">—</div></div>
+      <div class="st-hl"><span data-gen-i18n="statsOldestLiving">Ամենատարեց կենդանի անձը</span><div id="stOldestLiving">—</div></div>
+      <div class="st-hl"><span data-gen-i18n="statsYoungest">Ամենաերիտասարդ անձը</span><div id="stYoungest">—</div></div>
+      <div class="st-hl"><span data-gen-i18n="statsAvgAge">Միջին տարիքը (կենդանի)</span><strong id="stAvgAge">—</strong></div>
+      <div class="st-hl"><span data-gen-i18n="statsAvgLifespan">Միջին ապրած տարիները</span><strong id="stAvgLifespan">—</strong></div>
+    </div>
+
+    <section class="st-section">
+      <h3 data-gen-i18n="statsByGen">Բաշխումը ըստ սերունդների</h3>
+      <div id="stGenBars" class="st-bars"></div>
+    </section>
+
+    <section class="st-section">
+      <h3 data-gen-i18n="statsByBranch">Ճյուղերի վիճակագրություն</h3>
+      <div id="stClans" class="st-clans-grid"></div>
+    </section>
+  </dialog>
+
+  <script src="/gen/assets/js/store.js?v=v5"></script>
+  <script src="/gen/assets/js/core/i18n.js?v=v9"></script>
+  <script src="/gen/assets/js/core/kinship.js?v=v6"></script>
+  <script src="/gen/assets/js/modules/users.js?v=v6"></script>
+  <script src="/gen/assets/js/modules/users-ui.js?v=v7"></script>
+  <script src="/gen/assets/js/core/autobackup.js?v=v5"></script>
+  <script src="/gen/assets/js/modules/title.banner.js?v=v7"></script>
+  <script src="/gen/assets/js/ui/title.clock.ui.js?v=v5"></script>
+  <script src="/gen/assets/js/ui/toast.ui.js?v=v5"></script>
+  <script src="/gen/assets/js/core/app.state.js?v=v6"></script>
+  <script src="/gen/assets/js/core/app.permissions.js?v=v5"></script>
+  <script src="/gen/assets/js/ui/panel.ui.js?v=v8"></script>
+  <script src="/gen/assets/js/ui/legend.ui.js?v=v7"></script>
+  <script src="/gen/assets/js/modals/person.modal.js?v=v8"></script>
+  <script src="/gen/assets/js/modules/settings-ui.js?v=v6"></script>
+  <script src="/gen/assets/js/tree.js?v=v10"></script>
+  <script src="/gen/assets/js/interaction.js?v=v5"></script>
+  <script src="/gen/assets/js/core/stats.js?v=v3"></script>
+  <script src="/gen/assets/js/core/app.boot.js?v=v9"></script>
+  <script src="/gen/assets/js/bg.preset.js?v=v5"></script>
+  <script src="/gen/assets/js/app.js?v=v5"></script>
+  <script src="/gen/assets/js/ui/modal.behavior.js?v=v5"></script>
 
   <script>
     (function(){

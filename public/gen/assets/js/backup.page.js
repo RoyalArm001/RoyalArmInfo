@@ -7,6 +7,7 @@
   const note = get("restore-note");
 
   function homeUrl() {
+    if (new URLSearchParams(location.search).get("view") === "mobile") return "/gen/mobile.html";
     return location.pathname.startsWith("/gen/") ? "/gen/index.html" : "/";
   }
 
@@ -49,8 +50,9 @@
       const backup = JSON.parse(await file.text());
       const { people, branches = [] } = backup?.data || {};
       const app = backup?.meta?.app;
+      const ver = backup?.meta?.version;
       if (
-        backup?.meta?.version !== 1 ||
+        (ver !== 1 && ver !== 2) ||
         (app && !["royalarm-gen", "tohmatsar", "tohmatsar-local", "tohmatsar-pwa"].includes(app)) ||
         !Array.isArray(people) || !people.length ||
         !people.every((p) => p?.id != null && typeof p.name === "string") ||

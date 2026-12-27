@@ -56,10 +56,15 @@
     async fetchTree() {
       return await apiJson("/api/gen/tree", { method: "GET" });
     },
-    async saveTree(people, branches, userId) {
+    async saveTree(people, branches, userId, expectedUpdatedAt, rootId) {
+      const payload = { people, branches, userId };
+      if (typeof expectedUpdatedAt === "number" && Number.isFinite(expectedUpdatedAt)) {
+        payload.expectedUpdatedAt = expectedUpdatedAt;
+      }
+      if (rootId) payload.rootId = rootId;
       return await apiJson("/api/gen/tree", {
         method: "POST",
-        body: JSON.stringify({ people, branches, userId }),
+        body: JSON.stringify(payload),
       });
     },
     async exportBackup() {

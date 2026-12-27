@@ -331,6 +331,7 @@ export function proxy(request) {
     // next.config.mjs). A rewrite to public/gen/index.html can otherwise
     // fall through to the portfolio's not-found page behind the tunnel.
     const desktop = ["/", "/gen", "/gen/", "/index.html", "/gen/index.html"].includes(pathname);
+    const share = pathname === "/share" || pathname === "/gen/share";
     const mobile = pathname === "/mobile.html" || pathname === "/gen/mobile.html";
     const login = pathname === "/login" || pathname === "/gen/login";
     const register = pathname === "/register" || pathname === "/gen/register";
@@ -338,13 +339,16 @@ export function proxy(request) {
     const reset = pathname === "/reset-password" || pathname === "/gen/reset-password";
     const stats = pathname === "/mobile-stats.html" || pathname === "/gen/mobile-stats.html";
     const backup = pathname === "/backup.html" || pathname === "/gen/backup.html";
-    if (desktop || mobile || login || register || forgot || reset || stats || backup) {
+    if (desktop || share || mobile || login || register || forgot || reset || stats || backup) {
       if (request.method !== "GET" && request.method !== "HEAD") {
         return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
       }
       const authenticated = !!getGenSessionUserId(request);
       let html = genAccount;
-      if (login) {
+      if (share) {
+        // Token stays strictly in URL fragment (#sh1....) and is checked by /api/gen/share/tree.
+        html = genDesktop;
+      } else if (login) {
         html = genAccount.replace('data-view="register"', 'data-view="login"')
           .replace("<title>Գրանցում", "<title>Մուտք");
       } else if (forgot) {
@@ -365,6 +369,7 @@ export function proxy(request) {
         Vary: "Cookie",
         "X-Robots-Tag": "noindex, nofollow",
       });
+      if (share) headers.set("Referrer-Policy", "no-referrer");
       applySecurityHeaders(headers, { isHttps: isHttpsRequest(request), hostname });
       return new Response(request.method === "HEAD" ? null : html, { headers });
     }

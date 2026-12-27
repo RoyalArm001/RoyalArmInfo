@@ -1,0 +1,149 @@
+/* Follow the tree's background preset without changing the tree palette. */
+html {
+  --profile-start:#b4f7ed;
+  --profile-end:#66bcff;
+  --profile-deep:#0b5978;
+}
+html.bg-2 {
+  --profile-start:#ffe6aa;
+  --profile-end:#ff987b;
+  --profile-deep:#8d4124;
+}
+html.bg-3 {
+  --profile-start:#cff8bd;
+  --profile-end:#59dbb7;
+  --profile-deep:#09604f;
+}
+html.bg-4 {
+  --profile-start:#edd3ff;
+  --profile-end:#a99aff;
+  --profile-deep:#5e409d;
+}
+:is(#profile-toggle, #profile-tools, #panel, #title-banner, #editModal) {
+  --surface:color-mix(in srgb, #101721 85%, var(--profile-deep));
+  --ink:#f2f5fa;
+  --subtle:#b6becb;
+  --accent:color-mix(in srgb, var(--profile-end) 58%, var(--profile-start));
+  --line:color-mix(in srgb, var(--ink) 13%, var(--surface));
+  --hover:color-mix(in srgb, var(--accent) 12%, var(--surface));
+  --exit:#ffaba9;
+}
+#profile-toggle, #profile-tools {
+  position:fixed;
+  inset:18px 18px auto auto;
+  z-index:120;
+  box-sizing:border-box;
+  margin:0;
+  border:1px solid var(--line);
+  background:var(--surface);
+  color:var(--ink);
+  font:600 14px/1.45 "Segoe UI","Noto Sans Armenian",Arial,sans-serif;
+  letter-spacing:normal;
+  text-shadow:none;
+}
+.gen-light :is(#profile-tools,#profile-toggle,#panel,#title-banner,#editModal) {
+  --surface:#fcfdff;
+  --ink:#182536;
+  --subtle:#596477;
+  --accent:var(--profile-deep);
+  --hover:color-mix(in srgb, var(--accent) 8%, var(--surface));
+  --exit:#ac323a;
+}
+#profile-toggle {
+  display:grid;
+  place-items:center;
+  width:48px;
+  height:48px;
+  border-radius:50%;
+  padding:3px;
+  border:1.5px solid transparent;
+  background:linear-gradient(var(--surface),var(--surface)) padding-box,
+    linear-gradient(145deg,var(--profile-start),var(--profile-end) 60%,var(--profile-deep)) border-box;
+  box-shadow:0 4px 14px #050b1c40;
+  transform:none;
+}
+#profile-toggle::before,#profile-tools button::before {content:none}
+#profile-toggle:hover,#profile-toggle:has(+ #profile-tools:popover-open) {
+  box-shadow:0 0 0 4px color-mix(in srgb, var(--accent) 19%, transparent),0 5px 18px #050b1c50;
+}
+#profile-avatar {
+  display:grid;
+  place-items:center;
+  width:100%;
+  height:100%;
+  border-radius:50%;
+  background:linear-gradient(145deg,var(--profile-start) 10%,var(--profile-end) 92%);
+  color:color-mix(in srgb, var(--profile-deep) 54%, #080b16);
+  font:700 18px/1 "Segoe UI","Noto Sans Armenian",Arial,sans-serif;
+  box-shadow:inset 0 1px 0 #ffffff80;
+}
+#profile-tools {
+  top:78px;
+  width:min(316px,100vw - 36px);
+  max-height:calc(100dvh - 96px);
+  overflow:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:var(--line) transparent;
+  border-radius:20px;
+  padding:10px;
+  background:radial-gradient(ellipse 100% 150px at 95% 0%,
+    color-mix(in srgb,var(--accent) 15%,transparent),transparent),var(--surface);
+  box-shadow:0 18px 48px #020f1f38,0 4px 14px #020f1f1a;
+}
+#profile-tools header {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 12px 17px;overflow-wrap:anywhere}
+#profile-tools header svg {opacity:.8}
+#profile-tools strong {display:block;font-size:17px}
+#profile-tools small {color:var(--subtle);font-weight:400;font-size:13px}
+#profile-tools .view-tools {display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:0 5px 10px}
+#profile-tools :is(button,label) {
+  display:flex;
+  box-sizing:border-box;
+  align-items:center;
+  justify-content:flex-start;
+  gap:12px;
+  width:100%;
+  min-height:40px;
+  padding:8px 11px;
+  border:0;
+  border-radius:10px;
+  background:transparent;
+  color:inherit;
+  box-shadow:none;
+  text-shadow:none;
+  font:inherit;
+  font-size:13px;
+  letter-spacing:normal;
+  transform:none;
+  cursor:pointer;
+}
+#profile-tools .view-tools button {justify-content:center;border:1px solid var(--line);background:var(--hover)}
+#profile-tools .view-tools button:hover {background:var(--accent);color:var(--surface)}
+#profile-tools .view-tools button:hover svg {color:inherit}
+#profile-tools svg {color:var(--accent);flex:none}
+#profile-tools :is(button,label):hover {background:var(--hover)}
+#profile-tools :focus-visible,#profile-toggle:focus-visible {outline:2px solid var(--accent);outline-offset:1px}
+#profile-tools hr {border:0;border-top:1px solid var(--line);margin:6px 10px}
+#profile-tools select {
+  margin-left:auto;
+  width:auto;
+  padding:5px;
+  font:inherit;
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:8px;
+  color:var(--ink);
+  cursor:pointer;
+}
+#profile-tools #btn-logout,#profile-tools #btn-logout svg {color:var(--exit)}
+#profile-tools #btn-logout:hover {background:color-mix(in srgb,var(--exit) 10%,transparent)}
+@media (prefers-reduced-motion:no-preference) {
+  html:not(.anim-off) #profile-tools:popover-open {
+    transform-origin:top right;
+    animation:profile-reveal .16s ease-out;
+  }
+}
+@keyframes profile-reveal {
+  from {opacity:0;transform:translateY(-5px) scale(.98)}
+  to {opacity:1;transform:none}
+}

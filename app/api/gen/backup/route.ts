@@ -29,18 +29,23 @@ export async function GET(request: Request) {
       callMainDb("genealogy.get_tree", { userId }),
     ]);
     const username = String((uRes?.user as Record<string, unknown> | null)?.username || `user-${userId}`);
-    const people = Array.isArray(tree.people) ? tree.people : [];
-    const branches = Array.isArray(tree.branches) ? tree.branches : [];
+    const rawPeople = Array.isArray(tree.people) ? tree.people : [];
+    const rawBranches = Array.isArray(tree.branches) ? tree.branches : [];
+    const normalized = validateAndNormalizeTree(rawPeople, rawBranches);
     const payload = {
       meta: {
         app: "royalarm-gen",
-        version: 1,
+        version: 2,
+        schema: "gedcom-compatible-v2",
         exportedAt: new Date().toISOString(),
         ownerUsername: username,
+        rootId: normalized.rootId,
       },
       data: {
-        people,
-        branches,
+        people: normalized.people,
+        branches: normalized.branches,
+        unions: normalized.unions,
+        rootId: normalized.rootId,
       },
     };
     const asDownload = new URL(request.url).searchParams.get("download") === "1";
@@ -98,16 +103,18 @@ export async function POST(request: Request) {
   const meta = (backup.meta && typeof backup.meta === "object" ? backup.meta : {}) as Record<string, unknown>;
   const data = (backup.data && typeof backup.data === "object" ? backup.data : {}) as Record<string, unknown>;
   const appName = typeof meta.app === "string" ? meta.app : "";
-  if (meta.version !== 1 || (appName && !ALLOWED_BACKUP_APPS.has(appName))) {
+  if ((meta.version !== 1 && meta.version !== 2) || (appName && !ALLOWED_BACKUP_APPS.has(appName))) {
     return NextResponse.json({ ok: false, error: "Անվավեր պահուստային ֆայլի ձևաչափ։" }, { status: 400 });
   }
   const rawPeople = Array.isArray(data.people) ? data.people : null;
   const rawBranches = Array.isArray(data.branches) ? data.branches : [];
+  const rawUnions = Array.isArray(data.unions) ? data.unions : [];
   if (!rawPeople || !rawPeople.length) {
     return NextResponse.json({ ok: false, error: "Ֆայլում մարդկանց ցուցակը դատարկ է։" }, { status: 400 });
   }
 
-  const { people, branches } = validateAndNormalizeTree(rawPeople, rawBranches);
+  const rawRootId = data.rootId ?? meta.rootId;
+  const { people, branches, unions, rootId } = validateAndNormalizeTree(rawPeople, rawBranches, rawUnions, rawRootId);
   if (!people.length) {
     return NextResponse.json({ ok: false, error: "Վավեր անձինք չգտնվեցին ֆայլում։" }, { status: 400 });
   }
@@ -116,7 +123,7 @@ export async function POST(request: Request) {
     const now = Date.now();
     await callMainDb("genealogy.save_tree", { userId, people, branches, updatedAt: now });
     return NextResponse.json(
-      { ok: true, restored: people.length, branches: branches.length, updatedAt: now },
+      { ok: true, restored: people.length, branches: branches.length, unions: unions.length, rootId, updatedAt: now },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch {

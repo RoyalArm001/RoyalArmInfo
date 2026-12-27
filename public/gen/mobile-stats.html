@@ -19,12 +19,12 @@
   <link rel="stylesheet" href="/gen/assets/css/mobile.app.css" />
   <style>
     .st-wrap{ padding:16px 14px 90px; }
-    .st-top{ display:flex; align-items:center; gap:10px; padding:14px 14px 8px; }
-    .st-back{ border:1px solid rgba(15,23,42,.12); background:rgba(255,255,255,.78); border-radius:999px; padding:8px 12px; font-weight:800; }
+    .st-top{ flex-wrap:wrap; display:flex; align-items:center; gap:10px; padding:14px 14px 8px; }
+    .st-back{ color:var(--m-text); flex:none; border:1px solid rgba(15,23,42,.12); background:rgba(255,255,255,.78); border-radius:999px; padding:8px 12px; font-weight:800; }
     .st-title{ font-size:16px; font-weight:900; color:var(--m-text); }
     .st-sub{ font-size:12px; color:var(--m-sub); margin-top:2px; }
     .st-card{ background:rgba(255,255,255,.82); border:1px solid rgba(15,23,42,.10); border-radius:18px; padding:12px 12px; box-shadow:0 18px 40px rgba(2,6,23,.08); backdrop-filter: blur(10px); }
-    .st-row{ display:flex; align-items:center; justify-content:space-between; padding:12px 10px; border-radius:14px; }
+    .st-row{ gap:6px; flex-wrap:wrap; display:flex; align-items:center; justify-content:space-between; padding:12px 10px; border-radius:14px; }
     .st-row + .st-row{ margin-top:8px; }
     .st-l{ display:flex; align-items:center; gap:10px; font-weight:900; color:var(--m-text); }
     .dot{ width:10px; height:10px; border-radius:999px; box-shadow:0 0 0 3px rgba(255,255,255,.55); }
@@ -34,7 +34,7 @@
     .st-h{ font-weight:950; color:var(--m-text); padding:6px 10px 10px; letter-spacing:.2px; }
     .st-clans{ display:flex; flex-direction:column; gap:10px; padding:0 6px 6px; }
     .st-clan{ border:1px solid rgba(15,23,42,.08); background:rgba(255,255,255,.65); border-radius:16px; padding:10px 12px; }
-    .st-clan-name{ font-weight:950; color:var(--m-text); }
+    .st-clan-name{ overflow-wrap:anywhere; font-weight:950; color:var(--m-text); }
     .st-clan-meta{ margin-top:4px; font-size:12px; font-weight:850; color:var(--m-sub); }
     .st-empty{ padding:10px 12px; font-weight:850; color:var(--m-sub); }
 
@@ -53,7 +53,7 @@
 <body class="ft-mobile bg-light bg-anim1">
 <div id="account-loading" role="status">Բացվում է ձեր տոհմածառը… <a href="/login">Մուտք</a></div>
   <div class="st-top">
-    <button class="st-back" type="button" onclick="history.back()">← Վերադառնալ</button>
+    <a class="st-back" href="/gen/mobile.html">← Վերադառնալ</a>
     <div>
       <div class="st-title">Վիճակագրություն</div>
       <div class="st-sub" id="stSub">—</div>
@@ -63,7 +63,7 @@
   <main class="st-wrap">
     <div class="st-card">
       <div class="st-row">
-        <div class="st-l"><span class="dot" style="background:#22c55e"></span>Ապրող</div>
+        <div class="st-l"><span class="dot" style="background:#22c55e"></span>Ողջ</div>
         <div class="st-v"><span id="stAlive">0</span>/<span id="stTotal">0</span> <small id="stDeadNote">(0 մահ)</small></div>
       </div>
       <div class="st-row">
@@ -77,7 +77,7 @@
 </div>
     <div style="height:12px"></div>
     <div class="st-card">
-      <div class="st-h">Ազգեր</div>
+      <div class="st-h">Տոհմի ճյուղերը</div>
       <div class="st-clans" id="stClans">
         <div class="st-empty">Տվյալներ չկան</div>
       </div>
@@ -87,6 +87,7 @@
 
   <script src="/gen/assets/js/modules/users.js?v=v4"></script>
   <script src="/gen/assets/js/modules/users-ui.js?v=v4"></script>
-  <script src="/gen/assets/js/mobile.stats.js?v=v4"></script>
+  <script src="/gen/assets/js/core/kinship.js?v=1"></script>
+  <script src="/gen/assets/js/core/stats.js?v=mobile2"></script>
 </body>
 </html>

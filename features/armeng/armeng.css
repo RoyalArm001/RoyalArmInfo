@@ -66,11 +66,11 @@ html.dark .armeng-root {
 
 /* One navigation shell: fixed header, scrollable sidebar, mobile overlay. */
 .armeng-root .app-shell { --navigation-width: 280px; --navigation-height: 64px; }
-.armeng-root .navigation-header { height: var(--navigation-height); position: sticky; top: 0; z-index: 40; display: flex; align-items: center; gap: 20px; padding: 0 20px; background: #fff; border-bottom: 1px solid #e8edf1; }
+.armeng-root .navigation-header { height: var(--navigation-height); position: fixed; inset: 0 0 auto 0; z-index: 60; display: flex; align-items: center; gap: 16px; padding: 0 16px; background: #fff; border-bottom: 1px solid #e8edf1; }
 .armeng-root .navigation-brand { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-.armeng-root .navigation-wordmark { font-size: 18px; font-weight: 800; letter-spacing: -.5px; color: #102b39; }
+.armeng-root .navigation-wordmark { font-size: 18px; font-weight: 800; letter-spacing: -.5px; color: #102b39; white-space: nowrap; }
 .armeng-root .navigation-wordmark > span { color: #059669; }
-.armeng-root .navigation-page-title { flex: 1; font-size: 13px; font-weight: 600; color: #64748b; }
+.armeng-root .navigation-page-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; color: #64748b; }
 .armeng-root .navigation-button { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; min-height: 40px; flex-shrink: 0; border-radius: 12px; color: #64748b; background: transparent; }
 .armeng-root .navigation-button:hover { background: #f1f5f9; color: #0f172a; }
 .armeng-root .navigation-header-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; flex-shrink: 0; }
@@ -98,7 +98,8 @@ html.dark .armeng-root {
 [data-layout="desktop"] .armeng-root .nav-mobile-only { display: none; }
 [data-layout="desktop"] .armeng-root [data-sidebar-open="true"] .app-sidebar { display: flex; }
 [data-layout="desktop"] .armeng-root [data-sidebar-open="true"] .app-main { padding-left: var(--navigation-width); }
-[data-layout="desktop"] .armeng-root .app-main { padding-top: 0; padding-bottom: 32px; }
+.armeng-root .app-main { padding-top: var(--navigation-height); }
+[data-layout="desktop"] .armeng-root .app-main { padding-top: var(--navigation-height); padding-bottom: 32px; }
 [data-layout="desktop"] .armeng-root :is(.app-bottom-nav, .navigation-backdrop) { display: none; }
 [data-layout="mobile"] .armeng-root [data-menu-open="true"] .app-sidebar { display: flex; }
 .dark .armeng-root .navigation-header, .dark .armeng-root .app-sidebar { background: #0f172a; border-color: #233146; }

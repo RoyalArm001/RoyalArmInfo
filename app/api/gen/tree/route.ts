@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getGenSessionUserId } from "../../../../lib/gen-auth";
-import { validateAndNormalizeTree } from "../../../../lib/gen-tree";
+import { validateAndNormalizeTree, validateTreeDatesAndLinks } from "../../../../lib/gen-tree";
 import { callMainDb, isMainDbConfigured } from "../../../../lib/main-db";
 import { verifySameOriginMutation } from "../../../../lib/security";
 
@@ -19,12 +19,18 @@ export async function GET(request: Request) {
   }
   try {
     const tree = await callMainDb("genealogy.get_tree", { userId });
+    const people = Array.isArray(tree.people) ? tree.people : null;
+    const head = people?.find((p) => p && typeof p === "object" && (p as Record<string, unknown>).isHead === true);
+    const rootId = head && typeof (head as Record<string, unknown>).id === "string"
+      ? String((head as Record<string, unknown>).id)
+      : null;
     return NextResponse.json(
       {
         ok: true,
         userId,
-        people: Array.isArray(tree.people) ? tree.people : null,
+        people,
         branches: Array.isArray(tree.branches) ? tree.branches : null,
+        rootId,
         updatedAt: tree.updatedAt ?? null,
       },
       { headers: { "Cache-Control": "no-store" } },
@@ -70,17 +76,39 @@ export async function POST(request: Request) {
 
   const rawPeople = Array.isArray(body.people) ? body.people : null;
   const rawBranches = Array.isArray(body.branches) ? body.branches : null;
+  const rawUnions = Array.isArray(body.unions) ? body.unions : [];
   if (!rawPeople || !rawBranches) {
     return NextResponse.json({ ok: false, error: "Expected people and branches arrays" }, { status: 400 });
   }
 
-  const { people, branches } = validateAndNormalizeTree(rawPeople, rawBranches);
+  const dateCheck = validateTreeDatesAndLinks(rawPeople);
+  if (!dateCheck.ok) {
+    return NextResponse.json({ ok: false, error: dateCheck.error }, { status: 400 });
+  }
+
+  const { people, branches, unions, rootId } = validateAndNormalizeTree(
+    rawPeople,
+    rawBranches,
+    rawUnions,
+    body.rootId,
+  );
 
   try {
+    // Optimistic concurrency guard: prevent stale tabs/devices from silently overwriting newer saves.
+    if (typeof body.expectedUpdatedAt === "number" && Number.isFinite(body.expectedUpdatedAt)) {
+      const current = await callMainDb("genealogy.get_tree", { userId });
+      const curUpdated = current?.updatedAt != null ? Number(current.updatedAt) : null;
+      if (curUpdated !== null && Number.isFinite(curUpdated) && curUpdated !== body.expectedUpdatedAt) {
+        return NextResponse.json(
+          { ok: false, error: "conflict", currentUpdatedAt: curUpdated },
+          { status: 409, headers: { "Cache-Control": "no-store" } },
+        );
+      }
+    }
     const now = Date.now();
     await callMainDb("genealogy.save_tree", { userId, people, branches, updatedAt: now });
     return NextResponse.json(
-      { ok: true, updatedAt: now, peopleCount: people.length, branchesCount: branches.length },
+      { ok: true, updatedAt: now, rootId, peopleCount: people.length, branchesCount: branches.length, unionsCount: unions.length },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch {

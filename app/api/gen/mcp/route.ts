@@ -1,6 +1,7 @@
 import { checkGenRateLimit } from "../../../../lib/gen-auth";
 import { authorizeMcp } from "../../../../lib/gen-mcp";
 import { serveMcp } from "../../../../lib/gen-mcp-server";
+import { validateAndNormalizeTree } from "../../../../lib/gen-tree";
 import { callMainDb } from "../../../../lib/main-db";
 
 export const runtime = "nodejs";
@@ -23,7 +24,7 @@ export async function POST(request: Request) {
     if (!await checkGenRateLimit(request, "mcp", 120, 60)) return failure(429);
     const access = await authorizeMcp(callMainDb, request.headers.get("authorization"));
     if (!access) return failure(401);
-    return await serveMcp(request, callMainDb, access);
+    return await serveMcp(request, callMainDb, access, validateAndNormalizeTree);
   } catch {
     return failure(503);
   }

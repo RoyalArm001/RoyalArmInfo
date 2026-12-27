@@ -2,16 +2,56 @@
   const PEOPLE_KEY="ft_people_v1";
   const SESSION_KEY="ft_session_v1";
   const BRANCHES_KEY="ft_branches_v1";
+  const ROOT_KEY="ft_root_id_v2";
 
   const jparse=(r,f)=>{try{return JSON.parse(r);}catch{return f;}};
   const jstore=(k,v)=>sessionStorage.setItem(k, JSON.stringify(v));
 
   function getSession(){ return jparse(sessionStorage.getItem(SESSION_KEY), null); }
+  function getRootId(){
+    const people = getPeople();
+    const head = people.find((p) => p && p.isHead === true && p.id != null);
+    if (head) return String(head.id);
+    const saved = sessionStorage.getItem(ROOT_KEY);
+    if (saved && people.some((p) => p && String(p.id) === saved)) return saved;
+    return null;
+  }
+  function setRootId(id, opts){
+    const targetId = id ? String(id).trim() : null;
+    if (targetId) sessionStorage.setItem(ROOT_KEY, targetId);
+    else sessionStorage.removeItem(ROOT_KEY);
+    try {
+      const sess = getSession();
+      if (sess?.id && sess.id !== "share") {
+        if (targetId) localStorage.setItem("ft_root_id_v1", targetId);
+        else localStorage.removeItem("ft_root_id_v1");
+      }
+    } catch {}
+    if (!opts?.localOnly) {
+      const people = getPeople();
+      if (Array.isArray(people) && people.length) {
+        const next = people.map((p) => {
+          if (!p) return p;
+          const isH = Boolean(targetId && String(p.id) === targetId);
+          return p.isHead === isH ? p : Object.assign({}, p, { isHead: isH });
+        });
+        setPeople(next);
+      }
+    }
+  }
+  function setBranches(list){
+    const clean = Array.isArray(list) ? list : [];
+    jstore(BRANCHES_KEY, clean);
+    window.FT = window.FT || {};
+    window.FT.branches = clean;
+  }
   function setPeople(arr){
     // Persist + keep in-memory FT.people in sync (some modules use fallback)
     jstore(PEOPLE_KEY, arr);
     window.FT = window.FT || {};
     window.FT.people = Array.isArray(arr) ? arr : [];
+    const head = window.FT.people.find((p) => p && p.isHead === true && p.id != null);
+    if (head) sessionStorage.setItem(ROOT_KEY, String(head.id));
     window.FTGenSync?.scheduleSave?.();
   }
   function getPeople(){
@@ -52,5 +92,5 @@
     return Array.isArray(saved) ? saved : (window.FT?.branches || []);
   }
 
-  window.FTAppState = { getSession, getPeople, setPeople, getBranches };
+  window.FTAppState = { getSession, getPeople, setPeople, getBranches, setBranches, getRootId, setRootId };
 })();

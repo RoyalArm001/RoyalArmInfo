@@ -7,7 +7,7 @@ export const accessRequest = z.discriminatedUnion("action", [
   z.object({ action: z.literal("status") }),
   z.object({ action: z.literal("toggle"), enabled: z.boolean() }),
   z.object({ action: z.literal("issue"), slot, label: z.string().trim().min(1).max(60),
-    role: z.enum(["summary", "reader"]), days: z.union([z.literal(1), z.literal(7), z.literal(30)]) }),
+    role: z.enum(["summary", "reader", "editor"]), days: z.union([z.literal(1), z.literal(7), z.literal(30)]) }),
   z.object({ action: z.literal("revoke"), slot }),
 ]);
 type Action = z.infer<typeof accessRequest>;
@@ -58,9 +58,15 @@ export async function authorizeMcp(db: Bridge, header: string | null) {
   const store = settings(db, id);
   const grant = await store.read(slot);
   if (!grant?.generation || !(grant.expires > Date.now()) ||
-      !["summary", "reader"].includes(grant.role) || !/^[a-f0-9]{64}$/.test(grant.hash) ||
+      !["summary", "reader", "editor"].includes(grant.role) || !/^[a-f0-9]{64}$/.test(grant.hash) ||
       !timingSafeEqual(digest(token), Buffer.from(grant.hash, "hex"))) return null;
   if (await store.read("enabled") !== grant.generation) return null;
   const user = await activeOwner(db, id);
-  return user ? { id, role: grant.role, ownerName: String(user.full_name || user.username || "") } : null;
+  return user ? {
+    id,
+    role: grant.role as "summary" | "reader" | "editor",
+    ownerName: String(user.full_name || user.username || ""),
+    slot: Number(slot),
+    label: String(grant.label || ""),
+  } : null;
 }

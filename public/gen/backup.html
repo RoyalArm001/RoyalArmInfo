@@ -15,6 +15,13 @@
   <link rel="stylesheet" href="/gen/assets/css/gate.css">
   <style>
     .gate-actions .btn{ min-width: 140px; }
+    @media (max-width: 520px) {
+      .gate-card { min-width: 0; overflow-wrap: anywhere; }
+      .gate-actions { flex-wrap: wrap; }
+      .gate-actions .btn { flex: 1 1 135px; min-width: 0; min-height: 44px; }
+      .gate-step { padding-inline: 0; }
+      .gate-input { min-width: 0; max-width: 100%; }
+    }
     .small-note{ opacity:.85; font-size: 13px; line-height: 1.45; }
   </style>
   <link rel="apple-touch-icon" href="/gen/img/icons/icon-192.png" />
@@ -60,7 +67,7 @@
 
   <script src="/gen/assets/js/bg.preset.js"></script>
   <script src="/gen/assets/js/modules/users.js?v=v4"></script>
-  <script src="/gen/assets/js/backup.page.js?v=v4"></script>
+  <script src="/gen/assets/js/backup.page.js?v=5"></script>
 
 <script>
   (function(){
