@@ -414,7 +414,7 @@
     $("#m-title").textContent = t(titleKey);
     $("#m-branch-wrap").style.display = isDirectChildOfPatriarch ? "" : "none";
 
-    const defLastName = parentSex === "M" ? pParts.lastName : "";
+    const defLastName = pParts.lastName;
     const automatic = parentSex === "M" ? K().patronymicFromFather(parent) : "";
     fillForm(null, { sex: presetSex, lastName: defLastName, patronymic: automatic });
 
@@ -436,6 +436,7 @@
       const fatherId = parentSex === "M" ? parentId : null;
       const motherId = parentSex === "F" ? parentId : null;
       if (automatic && d.patronymic === automatic) d.autoPatronymic = true;
+      if (defLastName && d.lastName === defLastName) d.autoLastName = true;
 
       const childDraft = { birthYear: d.birthYear, birthDate: d.birthDate, deathYear: d.deathYear, deathDate: d.deathDate };
       if (fatherId) {
@@ -666,12 +667,15 @@
       for (const f of scalarFields) {
         if (d[f] !== initialSnap[f]) {
           next[f] = d[f];
+          if (f === "lastName") next.autoLastName = !d[f];
           if (f === "patronymic") next.autoPatronymic = !d[f];
           if (f === "sex") next.gender = d.sex ? d.sex.toLowerCase() : "";
         }
       }
       if (d.firstName !== initialSnap.firstName || d.lastName !== initialSnap.lastName) {
-        next.name = K().composeName(next.firstName ?? "", next.lastName ?? "") || existing.name;
+        next.firstName = d.firstName;
+        next.lastName = d.lastName;
+        next.name = d.name;
       }
 
       const birthChanged = d.birthYearRaw !== initialSnap.birthYearRaw || d.birthDate !== initialSnap.birthDate;

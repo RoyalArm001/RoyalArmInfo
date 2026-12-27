@@ -6,6 +6,7 @@
     const toggle = document.getElementById("tree-view-toggle");
     let scale = 1, tx = 0, ty = 0, fit = 1;
     let mode = "fit", dragging = false, last = { x: 0, y: 0 };
+    let lastLayout;
     const currentLayout = () => window.FT_TREE_SHIFT?.mode || window.FTLayout?.getMode?.() || "radial";
     const isRadialLike = () => {
       const lm = currentLayout();
@@ -44,14 +45,15 @@
 
     function layout(nextMode) {
       const lm = currentLayout();
-      // For radial/fan charts always open centered in full fit view unless explicitly zooming to read
-      const resolved = nextMode ?? (lm === "radial" || lm === "fan" ? "fit" : mode);
+      // A data redraw must not undo a pan, zoom or search focus.
+      const resolved = nextMode ?? (lastLayout && lastLayout !== lm ? "fit" : mode);
       viewport.classList.remove("tree-overview", "radial-far");
       let bb;
       try { bb = viewport.getBBox(); } catch { return; }
       const w = container.clientWidth, h = container.clientHeight;
       if (!bb.width || !bb.height || !w || !h) return;
       mode = resolved;
+      lastLayout = lm;
 
       const header = document.getElementById("title-banner")?.getBoundingClientRect();
       const legend = document.getElementById("legend")?.getBoundingClientRect();
@@ -83,7 +85,7 @@
         scale = fit;
         tx = centerX - (bb.x + bb.width / 2) * scale;
         ty = centerY - (bb.y + bb.height / 2) * scale;
-      } else {
+      } else if (mode === "read") {
         // "read" mode: zoom nicely near the founder/center so names are immediately readable
         if (lm === "radial" || lm === "fan") {
           scale = Math.max(fit, Math.min(0.95, fit * 2.2));

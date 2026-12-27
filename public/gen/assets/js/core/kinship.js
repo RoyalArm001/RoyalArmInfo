@@ -235,6 +235,38 @@
     };
   }
 
+  // Resolve descendants in parent-first order, including unsorted imports.
+  // Explicit surnames start a new line. Marriage links never transfer names.
+  function fillSurnames(people) {
+    const byId = new Map(people.filter(p => p && idStr(p.id)).map(p => [idStr(p.id), p]));
+    const children = new Map();
+    const queue = [];
+    for (const person of byId.values()) {
+      const parent = byId.get(idStr(person.fatherId)) || byId.get(idStr(person.motherId)) ||
+        byId.get(idStr(person.parentId));
+      if (!parent || (person.autoLastName !== true && splitLegacyName(person).lastName)) {
+        queue.push(person);
+        continue;
+      }
+      if (!children.has(parent)) children.set(parent, []);
+      children.get(parent).push(person);
+    }
+    // Each child depends on at most one parent. Cycles without a source stay untouched.
+    for (const parent of queue) {
+      const lastName = splitLegacyName(parent).lastName;
+      for (const child of children.get(parent) || []) {
+        if (lastName || child.autoLastName === true) {
+          child.firstName = splitLegacyName(child).firstName;
+          child.lastName = lastName;
+          child.name = composeName(child.firstName, lastName);
+          child.autoLastName = true;
+        }
+        queue.push(child);
+      }
+    }
+    return people;
+  }
+
   function patronymicFromFather(father) {
     if (!father || normSex(father) === "F") return "";
     const name = splitLegacyName(father).firstName;
@@ -852,6 +884,7 @@
     getFullName,
     composeName,
     splitLegacyName,
+    fillSurnames,
     patronymicFromFather,
     fillPatronymics,
     buildGraph,

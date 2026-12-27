@@ -6,6 +6,30 @@ import { validateAndNormalizeTree } from "../lib/gen-tree.ts";
 const require = createRequire(import.meta.url);
 const K = require("../public/gen/assets/js/core/kinship.js");
 
+test("surnames follow ancestors across unsorted generations and respect manual overrides", () => {
+  const people = [
+    { id: "daughter", name: "Անի", fatherId: "son" },
+    { id: "son", name: "Ստեփան", fatherId: "root", motherId: "wife", sex: "M" },
+    { id: "root", name: "Յուրիկ Դանիելյան", sex: "M" },
+    { id: "wife", name: "Լիլիթ", sex: "F", unions: [{ partnerId: "root" }] },
+    { id: "other", name: "Գոռ Հայկյան", fatherId: "root" },
+    { id: "legacy", name: "Հայկ", parentId: "other" },
+    { id: "grandchild", name: "Եվա", motherId: "daughter" },
+  ];
+  K.fillSurnames(people);
+  assert.equal(people[0].name, "Անի Դանիելյան");
+  assert.equal(people[1].name, "Ստեփան Դանիելյան");
+  assert.equal(people[3].name, "Լիլիթ");
+  assert.equal(people[5].name, "Հայկ Հայկյան");
+  assert.equal(people[6].lastName, "Դանիելյան");
+  const saved = validateAndNormalizeTree(people, [], [], "root").people;
+  const person = id => saved.find(p => p.id === id);
+  Object.assign(person("root"), {firstName: "Յուրիկ", lastName: "Պետրոսյան", name: "Յուրիկ Պետրոսյան"});
+  K.fillSurnames(saved);
+  assert.equal(person("daughter").name, "Անի Պետրոսյան");
+  assert.equal(person("other").name, "Գոռ Հայկյան");
+});
+
 test("patronymics follow the father for sons and daughters while manual spellings survive edits", () => {
   const people = [
     { id: "f", name: "Ստեփան Դանիելյան", sex: "M" },

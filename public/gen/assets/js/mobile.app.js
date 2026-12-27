@@ -64,7 +64,7 @@
   // ----- Account data -----
   function getPeople(){
     const list = jparse(sessionStorage.getItem(LS.PEOPLE), []);
-    return Array.isArray(list) ? list.filter(Boolean) : [];
+    return Array.isArray(list) ? K.fillSurnames(list.filter(Boolean)) : [];
   }
 
   function getRootId(people, graph = K.buildGraph(people)){
@@ -372,7 +372,7 @@ document.addEventListener('click', (e)=>{
   }
 
   function resetView(){
-    Object.assign(VIEW, {x:0,y:0,scale:1});
+    Object.assign(VIEW, {x:0,y:0,scale:1,manual:false});
     applyView();
   }
 
@@ -390,6 +390,7 @@ document.addEventListener('click', (e)=>{
       return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(b.x-a.x,b.y-a.y)};
     }
     function move(from,to,factor){
+      VIEW.manual = true;
       const scale = Math.max(.3,Math.min(2.5,VIEW.scale*factor));
       VIEW.x = to.x - (from.x-VIEW.x)*scale/VIEW.scale;
       VIEW.y = to.y - (from.y-VIEW.y)*scale/VIEW.scale;
@@ -480,7 +481,7 @@ document.addEventListener('click', (e)=>{
   function setPeople(arr, branches = window.FT.branches || []){
     const previous = sessionStorage.getItem(LS.PEOPLE);
     try {
-      const data = JSON.stringify(arr);
+      const data = JSON.stringify(K.fillSurnames(arr));
       const branchData = JSON.stringify(branches);
       if (new Blob([data, branchData]).size > 2 * 1024 * 1024 - 256) {
         toast('Տվյալների չափը մեծ է։ Փոքրացրեք լուսանկարները։');
@@ -633,6 +634,7 @@ document.addEventListener('click', (e)=>{
       );
       if(name !== oldName){
         const parts = K.splitLegacyName({name});
+        if (parts.lastName !== target.lastName) target.autoLastName = !parts.lastName;
         target.firstName = parts.firstName;
         target.lastName = parts.lastName;
         if(parts.patronymic) target.patronymic = parts.patronymic;
@@ -866,9 +868,11 @@ document.addEventListener('click', (e)=>{
       top += height+spacing;
     }
     for(const {x,y} of links) drawLine(cx,cy,x,y,{active:y>cy});
-    VIEW.scale = Math.max(.3,Math.min(1,(H-12)/total));
-    VIEW.x = cx*(1-VIEW.scale);
-    VIEW.y = H/2*(1-VIEW.scale);
+    if (!VIEW.manual) {
+      VIEW.scale = Math.max(.3,Math.min(1,(H-12)/total));
+      VIEW.x = cx*(1-VIEW.scale);
+      VIEW.y = H/2*(1-VIEW.scale);
+    }
     applyView();
   }
 

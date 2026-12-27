@@ -6,7 +6,10 @@
 
   const jparse=(r,f)=>{try{return JSON.parse(r);}catch{return f;}};
   const jstore=(k,v)=>sessionStorage.setItem(k, JSON.stringify(v));
-  const withPatronymics = people => window.FTKinship?.fillPatronymics?.(people) ?? people;
+  function withFamilyNames(people) {
+    window.FTKinship?.fillSurnames?.(people);
+    return window.FTKinship?.fillPatronymics?.(people) ?? people;
+  }
 
   function getSession(){ return jparse(sessionStorage.getItem(SESSION_KEY), null); }
   function getRootId(){
@@ -47,7 +50,7 @@
     window.FT.branches = clean;
   }
   function setPeople(arr){
-    withPatronymics(arr);
+    withFamilyNames(arr);
     // Persist + keep in-memory FT.people in sync (some modules use fallback)
     jstore(PEOPLE_KEY, arr);
     window.FT = window.FT || {};
@@ -85,9 +88,9 @@
         return out;
       });
       if(dirty) jstore(PEOPLE_KEY, cleaned);
-      return withPatronymics(cleaned);
+      return withFamilyNames(cleaned);
     }
-    return withPatronymics(JSON.parse(JSON.stringify(window.FT?.people || [])));
+    return withFamilyNames(JSON.parse(JSON.stringify(window.FT?.people || [])));
   }
   function getBranches(){
     const saved=jparse(sessionStorage.getItem(BRANCHES_KEY), null);
