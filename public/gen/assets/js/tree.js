@@ -12,7 +12,6 @@
 
   const NS = "http://www.w3.org/2000/svg";
   const el = (t) => document.createElementNS(NS, t);
-  const safeId = (s) => String(s || "").replace(/[^a-zA-Z0-9_-]+/g, "_");
   const tr = (k, ...a) => (window.FTI18N?.t ? window.FTI18N.t(k, ...a) : k);
 
   const pickPhoto = (p) => String((p && (p.photoUrl || p.photo || p.avatar || p.image || p.img)) || "").trim();
@@ -29,47 +28,34 @@
     return [parts[0] || "", parts.slice(1).join(" ")];
   };
 
-  const BASE_NODE = 20.4;
-  const GAP_X = 140;
-  const GAP_Y = 178;
-  const SPOUSE_GAP = 86;
+  const HALF_CARD = 78, CARD_BOTTOM = 58;
+  const GAP_X = 196, GAP_Y = 202, SPOUSE_GAP = 180;
   const SHIFT = { x: 340, y: 520 };
-  try { window.FT_TREE_SHIFT = { x: SHIFT.x, y: SHIFT.y }; } catch {}
-
-  function pointAlong(x1, y1, x2, y2, dist) {
-    const dx = x2 - x1, dy = y2 - y1;
-    const len = Math.hypot(dx, dy) || 1;
-    return { x: x1 + (dx / len) * dist, y: y1 + (dy / len) * dist };
+  window.FT_TREE_SHIFT = { ...SHIFT, rowHeight: GAP_Y };
+  const measureText = document.createElement("canvas").getContext("2d");
+  function fitName(value, type) {
+    measureText.font = (type === "given-name" ? "700 16px" : "500 14px") + " system-ui, sans-serif";
+    const fits = s => measureText.measureText(s).width <= HALF_CARD * 2 - 18;
+    if (fits(value)) return value;
+    let short = value;
+    while (short && !fits(short + "…")) short = short.slice(0, -1);
+    return short + "…";
   }
 
-  function linkD(x1, y1, x2, y2, laneA = 0, laneB = 0) {
-    const dx = x2 - x1, dy = y2 - y1;
-    const sign = dy === 0 ? 1 : Math.sign(dy);
-    const v = Math.min(Math.abs(dy) * 0.78, Math.abs(dy) * 0.52 + Math.abs(dx) * 0.16);
-    return `M ${x1} ${y1} C ${x1 + laneA} ${y1 + sign * v}, ${x2 + laneB} ${y2 - sign * (v * 0.85)}, ${x2} ${y2}`;
+  function addText(parent, cls, y, value) {
+    const text = el("text");
+    text.setAttribute("class", cls);
+    text.setAttribute("text-anchor", "middle");
+    text.setAttribute("dominant-baseline", "central");
+    text.setAttribute("y", String(y));
+    text.textContent = value;
+    parent.appendChild(text);
   }
 
-  function radiusFor(depth, kidsCount, isSpouseCard) {
-    if (isSpouseCard) return Math.round(BASE_NODE * 0.96 * 10) / 10;
-    let mult = 1.08;
-    if (depth === 0) mult = 1.48;
-    else if (depth === 1) mult = 1.24;
-    const kidMult = Math.min(1.45, 1 + kidsCount * 0.04);
-    return Math.round(BASE_NODE * mult * kidMult * 10) / 10;
-  }
-
-  function quickActions(person, radius, isPatriarch, state) {
+  function quickActions(person, isPatriarch, state) {
     const actions = el("g");
     actions.setAttribute("class", "person-quick-actions");
-    actions.setAttribute("transform", `translate(0,${radius + (isPatriarch ? 34 : 17)})`);
-
-    const bridge = el("rect");
-    bridge.setAttribute("x", "-30");
-    bridge.setAttribute("y", "-26");
-    bridge.setAttribute("width", "60");
-    bridge.setAttribute("height", "40");
-    bridge.setAttribute("fill", "transparent");
-    actions.appendChild(bridge);
+    actions.setAttribute("transform", "translate(0,-29)");
 
     function button(x, label, path, handler, disabled) {
       const btn = el("g");
@@ -100,9 +86,9 @@
       actions.appendChild(btn);
     }
 
-    button(-15, tr("quickAdd"), "M-5 0H5 M0 -5V5", state.onQuickAdd, false);
+    button(-53, tr("quickAdd"), "M-5 0H5 M0 -5V5", state.onQuickAdd, false);
     button(
-      15,
+      53,
       isPatriarch ? tr("cannotDeletePatriarch") : tr("quickDelete"),
       "M-5 0H5",
       state.onQuickDelete,
@@ -259,73 +245,72 @@
     const unlinkedPeople = graph.list.filter((p) => !placed.has(String(p.id)));
     updateUnlinkedUi(unlinkedPeople, people, state);
 
-    // Measure couple/co-parent widths bottom-up (zero overlap!)
+    // Pack each sibling subtree against the occupied intervals on matching rows.
+    // A wide row of grandchildren need not reserve that width on every other row.
     const pos = new Map();
-    const coupleMeta = new Map();
-
-    function measureCouple(id) {
-      const d = depths.get(id) || 0;
-      const kids = treeChildren.get(id) || [];
-      const ptList = attachedPartners.get(id) || [];
-      const rMain = radiusFor(d, kids.length, false);
-      const rSpouse = radiusFor(d, 0, true);
-      const rightWidth = ptList.length * SPOUSE_GAP;
-      const leftExtent = rMain + 26;
-      const rightExtent = Math.max(rMain + 26, rightWidth + rSpouse + 28);
-      const unitWidth = Math.max(GAP_X, leftExtent + rightExtent + 24);
-      coupleMeta.set(id, { rMain, rSpouse, leftExtent, rightExtent, unitWidth });
-      return unitWidth;
-    }
-
-    const widths = new Map();
-    function cacheWidths(id) {
-      const kids = treeChildren.get(id) || [];
-      const unitW = measureCouple(id);
-      if (!kids.length) {
-        widths.set(id, unitW);
-        return unitW;
+    const childOffsets = new Map();
+    function measure(id) {
+      const siblings = treeChildren.get(id) || [];
+      const half = (attachedPartners.get(id)?.length || 0) * SPOUSE_GAP / 2;
+      const contours = [];
+      const offsets = [];
+      for (const child of siblings) {
+        const rows = measure(String(child.id));
+        let dx = 0;
+        rows.forEach(([left], level) => {
+          if (contours[level]) dx = Math.max(dx, contours[level][1] + GAP_X - left);
+        });
+        offsets.push(dx);
+        rows.forEach(([left, right], level) => {
+          contours[level] = [contours[level]?.[0] ?? left + dx, right + dx];
+        });
       }
-      let sum = 0;
-      for (const k of kids) sum += cacheWidths(String(k.id));
-      const total = Math.max(unitW, sum);
-      widths.set(id, total);
-      return total;
+      const center = (offsets.at(-1) || 0) / 2;
+      childOffsets.set(id, offsets.map(x => x - center));
+      return [[-half, half], ...contours.map(([left, right]) => [left - center, right - center])];
     }
-    cacheWidths(layoutRootId);
+    measure(layoutRootId);
 
     function assignCoords(id, centerSlotX) {
       const d = depths.get(id) || 0;
       const y = -(d * GAP_Y);
-      const meta = coupleMeta.get(id);
       const ptList = attachedPartners.get(id) || [];
-      const offset = ptList.length ? (ptList.length * SPOUSE_GAP) / 2 : 0;
-      const x = centerSlotX - offset;
-      pos.set(id, { x, y, r: meta.rMain, isSpouse: false, isCoParent: false, depth: d });
-
+      const x = centerSlotX - ptList.length * SPOUSE_GAP / 2;
+      pos.set(id, { x, y, isSpouse: false, isCoParent: false });
       ptList.forEach((pt, idx) => {
         pos.set(String(pt.person.id), {
-          x: x + (idx + 1) * SPOUSE_GAP,
-          y,
-          r: meta.rSpouse,
-          isSpouse: pt.isUnion,
-          isCoParent: !pt.isUnion,
-          partnerId: id,
-          union: pt.union,
-          depth: d,
+          x: x + (idx + 1) * SPOUSE_GAP, y,
+          isSpouse: pt.isUnion, isCoParent: !pt.isUnion,
+          partnerId: id, union: pt.union,
         });
       });
-
-      const kids = treeChildren.get(id) || [];
-      if (!kids.length) return;
-      const totalKidsW = kids.reduce((acc, k) => acc + widths.get(String(k.id)), 0);
-      let cursor = centerSlotX - totalKidsW / 2;
-      for (const k of kids) {
-        const kw = widths.get(String(k.id));
-        assignCoords(String(k.id), cursor + kw / 2);
-        cursor += kw;
-      }
+      (treeChildren.get(id) || []).forEach((child, idx) => {
+        assignCoords(String(child.id), centerSlotX + childOffsets.get(id)[idx]);
+      });
     }
     assignCoords(layoutRootId, 0);
+
+    // A very wide last generation can push the founder's own children several
+    // screens apart. Close empty space on sparse rows, leaving couples together.
+    const levels = new Map();
+    for (const pt of pos.values()) {
+      if (!levels.has(pt.y)) levels.set(pt.y, []);
+      levels.get(pt.y).push(pt);
+    }
+    const compactRows = new Set();
+    for (const [y, row] of levels) {
+      row.sort((a, b) => a.x - b.x);
+      if (!row.some((p, i) => i && p.x - row[i-1].x > GAP_X * 2)) continue;
+      compactRows.add(y);
+      const start = row[0].x;
+      let previous = start, cursor = 0;
+      for (const p of row) {
+        cursor += Math.min(p.x - previous, GAP_X * 1.55);
+        previous = p.x;
+        p.x = cursor;
+      }
+      for (const p of row) p.x -= cursor / 2;
+    }
 
     // Recenter on layoutRootId (snapshot primitives before mutating!)
     const origin = pos.get(layoutRootId);
@@ -339,7 +324,7 @@
     let minTreeX = Infinity;
     const genY = new Map();
     for (const [id, pt] of pos.entries()) {
-      minTreeX = Math.min(minTreeX, pt.x - pt.r);
+      minTreeX = Math.min(minTreeX, pt.x - HALF_CARD);
       const g = gens.get(id);
       if (g && !genY.has(g)) genY.set(g, pt.y);
     }
@@ -351,7 +336,7 @@
     group.append(gAxis, gLinks, gUnions, gNodes);
 
     if (genY.size > 0 && Number.isFinite(minTreeX)) {
-      const axisX = SHIFT.x + minTreeX - 108;
+      const axisX = SHIFT.x + minTreeX - 26;
       for (const [gNum, yVal] of [...genY.entries()].sort((a, b) => a[0] - b[0])) {
         const lbl = el("text");
         lbl.setAttribute("class", "gen-axis-label");
@@ -369,66 +354,47 @@
       return branchOfPerson.get(id)?.color || "#64748B";
     };
 
-    // Draw parent -> child links (primary trunk)
-    let linkIdx = 0;
-    const drawnPairs = new Set();
-    for (const [parId, kids] of treeChildren.entries()) {
-      const pPt = pos.get(parId);
-      if (!pPt || !kids.length) continue;
-      kids.forEach((child, idx) => {
-        const cid = String(child.id);
-        const cPt = pos.get(cid);
-        if (!cPt) return;
-        drawnPairs.add(`${parId}->${cid}`);
-        const deceased = K.isDeceased(child);
-        const a = pointAlong(SHIFT.x + pPt.x, SHIFT.y + pPt.y, SHIFT.x + cPt.x, SHIFT.y + cPt.y, pPt.r - 1);
-        const b = pointAlong(SHIFT.x + cPt.x, SHIFT.y + cPt.y, SHIFT.x + pPt.x, SHIFT.y + pPt.y, cPt.r - 1);
-        const nKids = kids.length;
-        const off = nKids > 1 ? (idx - (nKids - 1) / 2) * Math.min(24, 9 + nKids * 1.1) : 0;
-
-        const path = el("path");
-        path.setAttribute("class", "link");
-        path.setAttribute("stroke", deceased ? "rgba(203,213,225,0.40)" : colorOf(cid));
-        path.setAttribute("d", linkD(a.x, a.y, b.x, b.y, off, off * 0.35));
-
-        if (!deceased) {
-          try {
-            path.classList.add("link-anim");
-            const len = path.getTotalLength();
-            path.style.setProperty("--dash", String(len));
-            path.style.strokeDasharray = String(len);
-            path.style.strokeDashoffset = String(len);
-            path.style.animationDelay = (-Math.min(60, linkIdx) * 0.35).toFixed(2) + "s";
-            linkIdx++;
-            const dots = path.cloneNode(false);
-            dots.setAttribute("class", "link link-dots");
-            dots.style.animationDelay = path.style.animationDelay;
-            gLinks.append(path, dots);
-          } catch {
-            gLinks.appendChild(path);
-          }
-        } else {
-          path.style.strokeDasharray = "none";
-          path.style.strokeDashoffset = "0";
-          gLinks.appendChild(path);
-        }
-      });
+    // A shared child of an adjacent married couple connects at the union.
+    // Keep both lines distinct for co-parents and multiple partnerships.
+    const joined = new Map();
+    for (const {parentId, childId} of extraParentLinks) {
+      const partner = pos.get(parentId);
+      if (!partner?.isSpouse) continue;
+      const main = pos.get(partner.partnerId);
+      if (main && partner.x - main.x === SPOUSE_GAP &&
+          graph.parentsOf.get(childId)?.all.includes(partner.partnerId)) {
+        joined.set(childId, (main.x + partner.x) / 2);
+      }
     }
-
-    // Draw secondary parent -> child links for unmarried co-parents (NO marriage line!)
-    for (const edge of extraParentLinks) {
-      const key = `${edge.parentId}->${edge.childId}`;
-      if (drawnPairs.has(key)) continue;
-      const pPt = pos.get(edge.parentId);
-      const cPt = pos.get(edge.childId);
-      if (!pPt || !cPt) continue;
-      drawnPairs.add(key);
-      const a = pointAlong(SHIFT.x + pPt.x, SHIFT.y + pPt.y, SHIFT.x + cPt.x, SHIFT.y + cPt.y, pPt.r - 1);
-      const b = pointAlong(SHIFT.x + cPt.x, SHIFT.y + cPt.y, SHIFT.x + pPt.x, SHIFT.y + pPt.y, cPt.r - 1);
+    function connect(parent, child, secondary = false) {
+      const a = pos.get(parent), b = pos.get(child);
+      if (!a || !b) return;
+      const joint = joined.get(child);
+      if (joint !== undefined && secondary) return;
+      const x = SHIFT.x + (joint ?? a.x), y = SHIFT.y + a.y;
+      const endX = SHIFT.x + b.x, endY = SHIFT.y + b.y;
+      const mid = (y + endY) / 2 + (secondary ? 8 : 0);
+      const bend = Math.min(14, Math.abs(endX - x) / 2) * Math.sign(endX - x);
       const path = el("path");
-      path.setAttribute("class", "coparent-link");
-      path.setAttribute("d", linkD(a.x, a.y, b.x, b.y, 0, 0));
+      path.setAttribute("class", secondary ? "coparent-link" : "link");
+      path.setAttribute("stroke", colorOf(child));
+      const curved = a.y !== 0 && (compactRows.has(a.y) || compactRows.has(b.y));
+      // Staggered rows use separate curves so unrelated families don't share a rail.
+      path.setAttribute("d", curved
+        ? `M${x} ${y} V${y-58} C${x} ${mid-14} ${endX} ${mid+14} ${endX} ${endY+62} V${endY}`
+        : `M${x} ${y} V${mid+14} Q${x} ${mid} ${x+bend} ${mid} H${endX-bend} Q${endX} ${mid} ${endX} ${mid-14} V${endY}`);
       gLinks.appendChild(path);
+    }
+    const drawnPairs = new Set();
+    for (const [parentId, kids] of treeChildren) {
+      for (const kid of kids) {
+        const childId = String(kid.id);
+        drawnPairs.add(`${parentId}->${childId}`);
+        connect(parentId, childId);
+      }
+    }
+    for (const {parentId, childId} of extraParentLinks) {
+      if (!drawnPairs.has(`${parentId}->${childId}`)) connect(parentId, childId, true);
     }
 
     // Draw horizontal marriage links ONLY for actual unions (NEVER for unmarried co-parents!)
@@ -439,8 +405,8 @@
       const line = el("path");
       const status = pt.union?.status || "married";
       line.setAttribute("class", "union-link" + (status !== "married" ? " is-ended" : ""));
-      const x1 = SHIFT.x + partnerPt.x + partnerPt.r - 1;
-      const x2 = SHIFT.x + pt.x - pt.r + 1;
+      const x1 = SHIFT.x + partnerPt.x;
+      const x2 = SHIFT.x + pt.x;
       const y = SHIFT.y + pt.y;
       line.setAttribute("d", `M ${x1} ${y} L ${x2} ${y}`);
       gUnions.appendChild(line);
@@ -453,7 +419,6 @@
       if (!p) continue;
       const isPatriarch = id === chosenPatriarchId;
       const deceased = K.isDeceased(p);
-      const r = pt.r;
       const color = colorOf(id);
 
       const g = el("g");
@@ -468,127 +433,88 @@
       g.setAttribute("data-person-id", id);
       g.setAttribute("transform", `translate(${SHIFT.x + pt.x},${SHIFT.y + pt.y})`);
 
-      const circle = el("circle");
-      circle.setAttribute("r", String(r));
-      circle.setAttribute("fill", color);
-      circle.setAttribute("fill-opacity", deceased ? "0.32" : ((pt.isSpouse || pt.isCoParent) ? "0.36" : "0.48"));
-      circle.setAttribute("stroke", pt.isSpouse ? "rgba(255,214,132,0.55)" : (pt.isCoParent ? "rgba(148,163,184,0.55)" : "rgba(255,255,255,0.28)"));
-      circle.setAttribute("stroke-width", (pt.isSpouse || pt.isCoParent) ? "1.6" : "1.3");
-      if (pt.isSpouse) circle.setAttribute("stroke-dasharray", "3 2");
-      else if (pt.isCoParent) circle.setAttribute("stroke-dasharray", "2 3");
+      const fullName = K.getFullName(p);
+      const [first, last] = splitName2(fullName);
+      const years = [p.birthYear, p.deathYear].filter(Boolean).join(" – ");
+      const dates = deceased && !p.deathYear && p.birthYear ? p.birthYear + " – †"
+        : (deceased ? "† " : "") + years;
+      const label = [fullName, dates, isPatriarch ? tr("patriarch") : ""].filter(Boolean).join(" · ");
+      g.style.setProperty("--branch", color);
+      g.setAttribute("tabindex", "0");
+      g.setAttribute("role", "group");
+      g.setAttribute("aria-label", label);
+      const title = el("title");
+      title.textContent = label;
+      const surface = el("rect");
+      surface.setAttribute("class", "person-surface");
+      surface.setAttribute("x", String(-HALF_CARD));
+      surface.setAttribute("y", "-35");
+      surface.setAttribute("width", String(HALF_CARD * 2));
+      surface.setAttribute("height", String(CARD_BOTTOM + 35));
+      surface.setAttribute("rx", "17");
+      g.append(title, surface);
 
+      const circle = el("circle");
+      circle.setAttribute("class", "portrait");
+      circle.setAttribute("cy", "-34");
+      circle.setAttribute("r", "24");
+      g.appendChild(circle);
+      const initials = [first, last].filter(Boolean).map(s => s[0]).join("").toUpperCase();
+      addText(g, "monogram", -33, initials);
       const photo = resolvePhotoUrl(pickPhoto(p));
       if (photo) {
-        const cid = "clip_" + safeId(id);
-        if (!defs.querySelector("#" + cid)) {
-          const cp = el("clipPath");
-          cp.setAttribute("id", cid);
-          const cc = el("circle");
-          cc.setAttribute("r", String(r));
-          cp.appendChild(cc);
-          defs.appendChild(cp);
-        }
+        const cid = "portrait-" + nodeIdx;
+        const cp = el("clipPath");
+        cp.id = cid;
+        const mask = el("circle");
+        mask.setAttribute("cy", "-34");
+        mask.setAttribute("r", "22");
+        cp.appendChild(mask);
+        defs.appendChild(cp);
         const img = el("image");
-        img.setAttributeNS("http://www.w3.org/1999/xlink", "href", photo);
         img.setAttribute("href", photo);
-        img.setAttribute("x", String(-r));
-        img.setAttribute("y", String(-r));
-        img.setAttribute("width", String(r * 2));
-        img.setAttribute("height", String(r * 2));
+        img.setAttribute("x", "-22");
+        img.setAttribute("y", "-56");
+        img.setAttribute("width", "44");
+        img.setAttribute("height", "44");
         img.setAttribute("preserveAspectRatio", "xMidYMid slice");
         img.setAttribute("clip-path", `url(#${cid})`);
+        img.addEventListener("error", () => img.remove());
         g.appendChild(img);
-        circle.setAttribute("fill", "transparent");
-        circle.setAttribute("fill-opacity", "0");
-        circle.style.pointerEvents = "all";
       }
-
-      circle.classList.add("node-anim");
-      circle.style.animationDelay = (-(Math.min(60, nodeIdx++) * 0.35) - 0.45).toFixed(2) + "s";
-      g.appendChild(circle);
-
-      const fullName = K.getFullName(p);
-      if (!photo) {
-        const [n1, n2] = splitName2(fullName);
-        const t = el("text");
-        t.setAttribute("text-anchor", "middle");
-        t.setAttribute("dominant-baseline", "middle");
-        t.setAttribute("fill", "rgba(255,255,255,0.95)");
-        t.setAttribute("font-weight", "800");
-        t.setAttribute("font-family", "system-ui, -apple-system, Segoe UI, Noto Sans Armenian, Arial");
-        t.style.pointerEvents = "none";
-
-        const fs1 = Math.max(7.5, Math.floor(r * 0.42));
-        const fs2 = Math.max(6.5, Math.floor(r * 0.30));
-        const a = el("tspan");
-        a.setAttribute("x", "0");
-        a.setAttribute("y", String(n2 ? -3 : 0));
-        a.setAttribute("font-size", String(fs1));
-        a.textContent = (n1 || "").slice(0, 11);
-        t.appendChild(a);
-        if (n2) {
-          const b = el("tspan");
-          b.setAttribute("x", "0");
-          b.setAttribute("dy", String(Math.max(8, Math.floor(r * 0.38))));
-          b.setAttribute("font-size", String(fs2));
-          b.setAttribute("fill", "rgba(255,255,255,0.86)");
-          b.textContent = n2.slice(0, 12);
-          t.appendChild(b);
-        }
-        g.appendChild(t);
-      } else {
-        const nameLbl = el("text");
-        nameLbl.setAttribute("x", String(r + 9));
-        nameLbl.setAttribute("y", "4");
-        nameLbl.textContent = fullName;
-        g.appendChild(nameLbl);
-      }
-
+      nodeIdx++;
+      const lines = [first, last, dates].filter(Boolean);
+      lines.forEach((line, index) => {
+        const type = !index ? "given-name" : line === dates ? "life-dates" : "family-name";
+        const y = (isPatriarch ? 19 : 23) + (index - (lines.length - 1) / 2) * 18;
+        addText(g, type, y, fitName(line, type));
+      });
       if (isPatriarch) {
         const badge = el("g");
         badge.setAttribute("class", "patriarch-badge");
-        badge.setAttribute("transform", `translate(0,${r + 12})`);
-        const txt = tr("patriarch");
-        const bw = Math.max(68, txt.length * 7 + 16);
+        badge.setAttribute("transform", `translate(0,${CARD_BOTTOM})`);
         const rect = el("rect");
-        rect.setAttribute("x", String(-bw / 2));
-        rect.setAttribute("y", "-9");
-        rect.setAttribute("width", String(bw));
-        rect.setAttribute("height", "18");
-        rect.setAttribute("rx", "9");
-        const label = el("text");
-        label.setAttribute("text-anchor", "middle");
-        label.setAttribute("dominant-baseline", "middle");
-        label.textContent = txt;
-        badge.append(rect, label);
+        rect.setAttribute("x", "-53");
+        rect.setAttribute("y", "-10");
+        rect.setAttribute("width", "106");
+        rect.setAttribute("height", "20");
+        rect.setAttribute("rx", "10");
+        badge.appendChild(rect);
+        addText(badge, "head-label", 1, tr("patriarch"));
         g.appendChild(badge);
       }
-
-      if (deceased) {
-        const mark = el("text");
-        mark.setAttribute("class", "rip");
-        mark.setAttribute("x", "0");
-        mark.setAttribute("y", String(-(r + 8)));
-        mark.setAttribute("text-anchor", "middle");
-        mark.textContent = p.deathYear ? `† ${p.deathYear}` : "†";
-        g.appendChild(mark);
-      }
-
-      const canQuick = typeof state?.canQuickEdit === "function" ? !!state.canQuickEdit(p) : false;
-      if (canQuick) g.appendChild(quickActions(p, r, isPatriarch, state));
-
-      g.addEventListener("mouseenter", () => {
-        circle.setAttribute("stroke", "rgba(255,214,102,0.88)");
-        circle.setAttribute("stroke-width", "2.2");
-      });
-      g.addEventListener("mouseleave", () => {
-        circle.setAttribute("stroke", pt.isSpouse ? "rgba(255,214,132,0.55)" : (pt.isCoParent ? "rgba(148,163,184,0.55)" : "rgba(255,255,255,0.28)"));
-        circle.setAttribute("stroke-width", (pt.isSpouse || pt.isCoParent) ? "1.6" : "1.3");
-      });
-      g.addEventListener("click", (e) => {
-        e.stopPropagation();
+      const canQuick = typeof state?.canQuickEdit === "function" && state.canQuickEdit(p);
+      if (canQuick) g.appendChild(quickActions(p, isPatriarch, state));
+      function select() {
+        if (window.FTApp?.pz?.isOverview()) window.FTApp.focusPerson(id);
         if (!canQuick) state?.onInfo?.(p, g);
         else state?.onSelect?.(p);
+      }
+      g.addEventListener("click", (e) => { e.stopPropagation(); select(); });
+      g.addEventListener("keydown", (e) => {
+        if (e.target !== g || !["Enter", " "].includes(e.key)) return;
+        e.preventDefault();
+        if (!e.repeat) select();
       });
 
       gNodes.appendChild(g);

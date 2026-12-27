@@ -168,21 +168,12 @@
     if (!container || !viewport || !group) return;
 
     const pz = window.FT.attachPanZoom(container, viewport);
-    let didInitialCenter = false;
     window.FTApp = window.FTApp || {};
     window.FTApp.pz = pz;
     window.FTApp.focusPerson = function (id) {
       const pt = window.FT_NODE_POS?.get(String(id));
       if (!pt) return;
-      // Smoothly pan viewport so target node sits near left-center (leaving room for person card)
-      const cw = container.clientWidth;
-      const ch = container.clientHeight;
-      const m = /translate\(([-\d.]+),([-\d.]+)\)\s*scale\(([-\d.]+)\)/.exec(viewport.getAttribute("transform") || "");
-      const scale = m ? parseFloat(m[3]) : 1;
-      const tx = cw * 0.42 - pt.x * scale;
-      const ty = ch * 0.5 - pt.y * scale;
-      viewport.setAttribute("transform", `translate(${tx},${ty}) scale(${scale})`);
-      try { sessionStorage.setItem("FT_PZ_STATE_V1", JSON.stringify({ scale, tx, ty })); } catch {}
+      pz.focus(pt);
     };
 
     wireProfile();
@@ -262,10 +253,7 @@
         onQuickDelete: (p) => window.FTAppModal.person.askDelete(p),
         onInfo: (p) => window.FTAppUI.panel.open(p, people),
       });
-      if (!didInitialCenter) {
-        setTimeout(() => pz.autoFitBottom({ onlyZoomOut: true }), 0);
-        didInitialCenter = true;
-      }
+      pz.layout();
     };
 
     window.FTApp.redraw();

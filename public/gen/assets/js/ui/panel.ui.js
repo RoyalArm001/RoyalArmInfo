@@ -23,7 +23,7 @@
   function placeNearPerson(card, id) {
     if (!card) return;
     const node = id
-      ? document.querySelector(`#tree-group .node[data-person-id="${CSS.escape(String(id))}"] > circle`)
+      ? document.querySelector(`#tree-group .node[data-person-id="${CSS.escape(String(id))}"] > .person-surface`)
       : null;
     const r = node?.getBoundingClientRect();
     const edge = 12, gap = 14;
