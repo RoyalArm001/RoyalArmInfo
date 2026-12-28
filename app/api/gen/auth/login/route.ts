@@ -64,7 +64,13 @@ export async function POST(request: Request) {
     });
     attachGenSessionCookie(res, request, userId);
     return res;
-  } catch {
-    return NextResponse.json({ ok: false, error: "Մուտքի սխալ։ Փորձեք կրկին։" }, { status: 500 });
+  } catch (err) {
+    const status = (err as { status?: number })?.status;
+    const isTransient = typeof status === "number" && (status === 429 || status >= 500);
+    console.error("[gen/login]", err instanceof Error ? err.name : "Error", status ?? "");
+    return NextResponse.json(
+      { ok: false, error: isTransient ? "Տվյալների բազան ժամանակավորապես ծանրաբեռնված է։ Փորձեք մի քանի վայրկյանից։" : "Մուտքի սխալ։ Փորձեք կրկին։" },
+      { status: isTransient ? 503 : 500 },
+    );
   }
 }

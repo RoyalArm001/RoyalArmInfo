@@ -1,14 +1,16 @@
-import { createHmac, pbkdf2, randomBytes, timingSafeEqual } from "node:crypto";
-import { promisify } from "node:util";
+import { createHmac, pbkdf2Sync, randomBytes, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { callMainDb } from "./main-db";
 import { checkMemoryRateLimit } from "./security";
 
 export const GEN_SESSION_COOKIE = "royalarm_gen_session";
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-// GEN auth routes run on Node behind the tunnel. Keep slow work off the event loop.
-const derivePassword = promisify(pbkdf2);
-const PBKDF2_ITERS = 220_000;
+// Cloudflare Workers (workerd) rejects PBKDF2 iterations > 100,000 and the
+// Free plan enforces tight per-request CPU limits (~10ms). Keep new hashes
+// parameterized (v3:<iters>:<hex>) at 10,000 SHA-512 iterations (matching
+// HayLingo & KinoArm) while staying async-compatible for existing callers.
+const PBKDF2_ITERS = 10_000;
+const PBKDF2_MAX_WORKERS_ITERS = 100_000;
 const PBKDF2_V2_ITERS = 210_000;
 const PBKDF2_LEGACY_ITERS = 12_000;
 
@@ -25,7 +27,7 @@ function deriveSigningKey(): Buffer {
 
 export async function hashGenPassword(password: string) {
   const salt = randomBytes(16).toString("hex");
-  const hash = (await derivePassword(password, salt, PBKDF2_ITERS, 64, "sha512")).toString("hex");
+  const hash = pbkdf2Sync(password, salt, PBKDF2_ITERS, 64, "sha512").toString("hex");
   return { salt, hash: `v3:${PBKDF2_ITERS}:${hash}` };
 }
 
@@ -36,7 +38,7 @@ export async function verifyGenPassword(password: string, salt: string, storedHa
   if (storedHash.startsWith("v3:")) {
     const parts = storedHash.split(":");
     const parsedIters = Number(parts[1]);
-    if (parts.length !== 3 || !Number.isInteger(parsedIters) || parsedIters < 1_000 || parsedIters > PBKDF2_ITERS) {
+    if (parts.length !== 3 || !Number.isInteger(parsedIters) || parsedIters < 1_000 || parsedIters > PBKDF2_MAX_WORKERS_ITERS) {
       return false;
     }
     iters = parsedIters;
@@ -45,9 +47,14 @@ export async function verifyGenPassword(password: string, salt: string, storedHa
     iters = PBKDF2_V2_ITERS;
     hex = storedHash.slice(3);
   }
-  const candidate = await derivePassword(password, salt, iters, 64, "sha512");
-  const expected = Buffer.from(hex, "hex");
-  return expected.length === candidate.length && timingSafeEqual(candidate, expected);
+  if (iters > PBKDF2_MAX_WORKERS_ITERS) return false;
+  try {
+    const candidate = pbkdf2Sync(password, salt, iters, 64, "sha512");
+    const expected = Buffer.from(hex, "hex");
+    return expected.length === candidate.length && timingSafeEqual(candidate, expected);
+  } catch {
+    return false;
+  }
 }
 
 export function signGenSessionToken(userId: string): string {

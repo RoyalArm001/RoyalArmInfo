@@ -83,3 +83,12 @@ test("view links project family connections and exclude private data, even neste
   assert.deepEqual(view.people[0].unions,[{partnerId:"C"}]);
   assert.equal(shareTreeFields("edit",people,branches).people[0].note,"private");
 });
+
+test("GEN password hashing stays Cloudflare Workers-safe (v3:10000) and never throws on high-iter hashes", () => {
+  const src = read("lib/gen-auth.ts");
+  assert.match(src, /const PBKDF2_ITERS = 10_000;/);
+  assert.match(src, /const PBKDF2_MAX_WORKERS_ITERS = 100_000;/);
+  assert.match(src, /pbkdf2Sync\(password, salt, PBKDF2_ITERS, 64, "sha512"\)/);
+  assert.doesNotMatch(src, /promisify\(pbkdf2\)/);
+  assert.match(src, /if \(iters > PBKDF2_MAX_WORKERS_ITERS\) return false;/);
+});
