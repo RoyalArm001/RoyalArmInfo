@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { checkGenRateLimit, getGenSessionUserId } from "../../../../lib/gen-auth";
 import { activeOwner } from "../../../../lib/gen-mcp";
-import { listShareLinks, manageShareLinks, shareManageSchema } from "../../../../lib/gen-share";
+import { listShareLinks, manageShareLinks, resolveLineageScope, shareManageSchema } from "../../../../lib/gen-share";
 import { callMainDb, isMainDbConfigured } from "../../../../lib/main-db";
 import { verifySameOriginMutation } from "../../../../lib/security";
 
@@ -55,7 +55,24 @@ export async function POST(request: Request) {
       return reply({ ok: false, error: "Too many requests" }, 429);
     }
     if (!(await activeOwner(callMainDb, userId))) return reply({ ok: false, error: "Unauthorized" }, 401);
-    const result = await manageShareLinks(callMainDb, userId, parsed.data);
+    let actionData = parsed.data;
+    if (actionData.action === "create" && actionData.scopeClan) {
+      const tree = await callMainDb("genealogy.get_tree", { userId });
+      const resolved = resolveLineageScope(
+        Array.isArray(tree.people) ? tree.people : [],
+        Array.isArray(tree.branches) ? tree.branches : [],
+        actionData.scopeClan,
+      );
+      if (!resolved) {
+        return reply({ ok: false, error: "Ընտրված ազգը չի գտնվել տոհմածառում։" }, 400);
+      }
+      actionData = {
+        ...actionData,
+        scopeClan: resolved.scopeClan,
+        scopeName: actionData.scopeName || resolved.scopeName,
+      };
+    }
+    const result = await manageShareLinks(callMainDb, userId, actionData);
     if ("full" in result && result.full) {
       return reply({ ok: false, error: "Առավելագույնը 10 ակտիվ հղում։ Նախ հետ կանչեք որևէ հին հղում։", links: result.links }, 409);
     }

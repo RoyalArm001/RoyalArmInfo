@@ -16,14 +16,16 @@
   const tr = (k, ...a) => (window.FTI18N?.t ? window.FTI18N.t(k, ...a) : k);
 
   const LAYOUT_KEY = "ft_tree_layout_v2";
-  const HALF_CARD = 78, CARD_BOTTOM = 58;
-  const GAP_X = 172, GAP_Y = 196, SPOUSE_GAP = 176;
+  const { width, height, step: GAP_Y, partnerStep: SPOUSE_GAP } = window.FTScheme;
+  const HALF_CARD = width / 2, CARD_BOTTOM = height / 2;
   const SHIFT = { x: 340, y: 520 };
   window.FT_TREE_SHIFT = { ...SHIFT, rowHeight: GAP_Y };
 
   const collapsedSet = new Set();
   let autoCollapsedForRoot = null;
+  let foldableIds = [];
   let activeBranchFilter = null; // founderId or null
+  let viewOnlyBranchKey = null; // strict view-only lineage key or null
   let userSelectedLayout = null;
   try {
     const saved = localStorage.getItem(LAYOUT_KEY);
@@ -78,7 +80,7 @@
     syncLayoutUi();
     window.FTApp?.redraw?.();
     if (mode === "radial" || mode === "fan") window.FTApp?.pz?.autoFitBottom?.();
-    else window.FTApp?.pz?.layout?.("fit");
+    else window.FTApp?.pz?.reset?.();
   }
 
   function syncLayoutUi(totalPlaced = window.FT_LAST_COUNT || 0) {
@@ -92,7 +94,7 @@
     });
     const expBtn = document.getElementById("btn-expand-toggle");
     if (expBtn) {
-      const showExp = mode === "scheme" && totalPlaced > 18;
+      const showExp = mode === "scheme" && foldableIds.length > 0;
       expBtn.hidden = !showExp;
       if (showExp) {
         const isAllOpen = collapsedSet.size === 0;
@@ -202,7 +204,8 @@
     const fullName = K.getFullName(p);
     const [first, last] = splitName2(fullName);
     const dates = formatDates(p, deceased);
-    const label = [fullName, dates, isPatriarch ? tr("patriarch") : "", dCount ? `${dCount} ժառանգ` : ""].filter(Boolean).join(" · ");
+    const generation = (options.depth ?? 0) + 1;
+    const label = [fullName, dates, tr("generationFmt", generation), isPatriarch ? tr("patriarch") : "", dCount ? tr("descendants") + " · " + dCount : ""].filter(Boolean).join(" · ");
     g.style.setProperty("--branch", color);
     g.setAttribute("tabindex", "0");
     g.setAttribute("role", "group");
@@ -211,41 +214,29 @@
     title.textContent = label;
     g.appendChild(title);
 
-    if (isPatriarch) {
-      const halo = el("circle");
-      halo.setAttribute("class", "patriarch-halo");
-      halo.setAttribute("cy", "8");
-      halo.setAttribute("r", "96");
-      g.appendChild(halo);
-    }
-
     const surface = el("rect");
     surface.setAttribute("class", "person-surface");
-    surface.setAttribute("x", String(-HALF_CARD));
-    surface.setAttribute("y", "-35");
-    surface.setAttribute("width", String(HALF_CARD * 2));
-    surface.setAttribute("height", String(CARD_BOTTOM + 35));
-    surface.setAttribute("rx", "17");
+    surface.setAttribute("x", -HALF_CARD);
+    surface.setAttribute("y", -CARD_BOTTOM);
+    surface.setAttribute("width", width);
+    surface.setAttribute("height", height);
+    surface.setAttribute("rx", "18");
     g.appendChild(surface);
 
-    const accent = el("rect");
-    accent.setAttribute("class", "person-accent-bar");
-    accent.setAttribute("x", String(-HALF_CARD + 14));
-    accent.setAttribute("y", "-35");
-    accent.setAttribute("width", String((HALF_CARD - 14) * 2));
-    accent.setAttribute("height", "3.5");
-    accent.setAttribute("rx", "2");
-    accent.setAttribute("fill", isPatriarch ? "#f5c96a" : color);
-    g.appendChild(accent);
-
+    const avatarX = 40 - HALF_CARD;
+    const portrait = el("g");
+    portrait.setAttribute("transform", "translate(" + avatarX + ",0)");
+    g.appendChild(portrait);
     const circle = el("circle");
     circle.setAttribute("class", "portrait");
-    circle.setAttribute("cy", "-34");
-    circle.setAttribute("r", "24");
-    g.appendChild(circle);
-
-    const initials = [first, last].filter(Boolean).map((s) => Array.from(s)[0]).join("").toUpperCase();
-    addText(g, "monogram", -33, initials);
+    circle.setAttribute("r", "25");
+    portrait.appendChild(circle);
+    const initials = [first, last].filter(Boolean).map(s => Array.from(s)[0]).join("").toUpperCase();
+    addText(portrait, "monogram", 0, initials);
+    if (!isPatriarch) {
+      const gen = addText(g, "scheme-generation", 31, tr("generationShort", generation), HALF_CARD - 12, "end");
+      gen.setAttribute("aria-hidden", "true");
+    }
 
     const photo = resolvePhotoUrl(pickPhoto(p));
     if (photo) {
@@ -253,42 +244,51 @@
       const cp = el("clipPath");
       cp.id = cid;
       const mask = el("circle");
-      mask.setAttribute("cy", "-34");
+      mask.setAttribute("cy", "0");
       mask.setAttribute("r", "22");
       cp.appendChild(mask);
       defs.appendChild(cp);
       const img = el("image");
       img.setAttribute("href", photo);
       img.setAttribute("x", "-22");
-      img.setAttribute("y", "-56");
+      img.setAttribute("y", "-22");
       img.setAttribute("width", "44");
       img.setAttribute("height", "44");
       img.setAttribute("preserveAspectRatio", "xMidYMid slice");
       img.setAttribute("clip-path", `url(#${cid})`);
       img.addEventListener("error", () => img.remove());
-      g.appendChild(img);
+      portrait.appendChild(img);
     }
     ctx.nodeIdx++;
 
-    const lines = [first, last, dates].filter(Boolean);
-    lines.forEach((line, index) => {
-      const type = !index ? "given-name" : line === dates ? "life-dates" : "family-name";
-      const ly = (isPatriarch ? 19 : 21) + (index - (lines.length - 1) / 2) * 18;
-      addText(g, type, ly, fitName(line, type));
+    const lines = [["given-name", first], ["family-name", last], ["life-dates", dates]].filter(([, v]) => v);
+    lines.forEach(([type, value], i) => {
+      const ly = (i - (lines.length - 1) / 2) * 21;
+      const text = addText(g, type, ly, value, -36, "start");
+      const max = HALF_CARD + 22;
+      measureCtx.font = (type === "given-name" ? "700 17px" : "500 14px") + " system-ui, sans-serif";
+      const len = measureCtx.measureText(value).width;
+      if (len > max) {
+        text.textContent = fitName(value, type, max * 1.1);
+        text.setAttribute("textLength", max);
+        text.setAttribute("lengthAdjust", "spacingAndGlyphs");
+      }
     });
 
     if (isPatriarch) {
       const badge = el("g");
       badge.setAttribute("class", "patriarch-badge");
-      badge.setAttribute("transform", `translate(0,${CARD_BOTTOM})`);
+      badge.setAttribute("transform", "translate(0," + -CARD_BOTTOM + ")");
       const rect = el("rect");
-      rect.setAttribute("x", "-53");
-      rect.setAttribute("y", "-10");
-      rect.setAttribute("width", "106");
-      rect.setAttribute("height", "20");
-      rect.setAttribute("rx", "10");
-      badge.appendChild(rect);
-      addText(badge, "head-label", 1, tr("patriarch"));
+      rect.setAttribute("x", "-68");
+      rect.setAttribute("y", "-14");
+      rect.setAttribute("width", "136");
+      rect.setAttribute("height", "28");
+      rect.setAttribute("rx", "14");
+      const crown = el("path");
+      crown.setAttribute("d", "M-51 -4l4 3 4-6 4 6 4-3-2 9h-12z M-48 8h10");
+      badge.append(rect, crown);
+      addText(badge, "head-label", 0, tr("patriarch"), 10);
       g.appendChild(badge);
     } else if (showCollapse && dCount > 0) {
       const btn = el("g");
@@ -296,17 +296,23 @@
       btn.setAttribute("transform", `translate(0,${CARD_BOTTOM})`);
       btn.setAttribute("role", "button");
       btn.setAttribute("tabindex", "0");
-      btn.setAttribute("aria-label", isCollapsed ? `Բացել ${dCount} ժառանգ` : "Ծալել ճյուղը");
-      const txt = isCollapsed ? `+ ${dCount}` : "−";
-      const w = isCollapsed ? Math.max(46, 22 + String(dCount).length * 9) : 28;
+      btn.setAttribute("aria-expanded", String(!isCollapsed));
+      const hint = tr(isCollapsed ? "expandBranch" : "collapseBranch") + " · " + fullName + " · " + tr("descendants") + " " + dCount;
+      btn.setAttribute("aria-label", hint);
+      const tip = el("title");
+      tip.textContent = hint;
+      const w = Math.max(60, 41 + String(dCount).length * 9);
       const rect = el("rect");
-      rect.setAttribute("x", String(-w / 2));
-      rect.setAttribute("y", "-11");
-      rect.setAttribute("width", String(w));
-      rect.setAttribute("height", "22");
-      rect.setAttribute("rx", "11");
-      btn.appendChild(rect);
-      addText(btn, "collapse-label", 0.5, txt);
+      rect.setAttribute("x", -w / 2);
+      rect.setAttribute("y", "-14");
+      rect.setAttribute("width", w);
+      rect.setAttribute("height", "28");
+      rect.setAttribute("rx", "14");
+      const arrow = el("path");
+      arrow.setAttribute("d", isCollapsed ? "M-5 -2L0 3L5 -2" : "M-5 2L0 -3L5 2");
+      arrow.setAttribute("transform", "translate(" + (15 - w / 2) + ",0)");
+      btn.append(tip, rect, arrow);
+      addText(btn, "collapse-label", 0, String(dCount), 9);
       const toggle = (e) => {
         e.stopPropagation();
         onToggleCollapse?.(id);
@@ -318,26 +324,22 @@
         toggle(e);
       });
       g.appendChild(btn);
-    } else if (dCount >= 5 && options.isBranchHead) {
-      const chip = el("g");
-      chip.setAttribute("class", "desc-chip");
-      chip.setAttribute("transform", `translate(0,${CARD_BOTTOM})`);
-      const w = Math.max(42, 18 + String(dCount).length * 8.5);
-      const rect = el("rect");
-      rect.setAttribute("x", String(-w / 2));
-      rect.setAttribute("y", "-10");
-      rect.setAttribute("width", String(w));
-      rect.setAttribute("height", "20");
-      rect.setAttribute("rx", "10");
-      chip.appendChild(rect);
-      addText(chip, "desc-chip-label", 0.5, `${dCount}`);
-      g.appendChild(chip);
     }
 
     const canQuick = typeof state?.canQuickEdit === "function" && state.canQuickEdit(p);
-    if (canQuick) g.appendChild(quickActions(p, isPatriarch, state));
+    if (canQuick) {
+      const actions = quickActions(p, isPatriarch, state);
+      actions.setAttribute("transform", "translate(12," + -CARD_BOTTOM + ")");
+      actions.firstElementChild.setAttribute("transform", "translate(-104,0)");
+      actions.lastElementChild.setAttribute("transform", "translate(80,0)");
+      g.appendChild(actions);
+    }
 
     function select() {
+      if (window.FTApp?.pz?.isOverview?.()) {
+        window.FTApp.focusPerson(id);
+        return;
+      }
       if (!canQuick) state?.onInfo?.(p, g);
       else state?.onSelect?.(p);
     }
@@ -738,25 +740,14 @@
   }
 
   function renderScheme(group, defs, layoutRootId, chosenPatriarchId, graph, K, gens, branchOfPerson, treeChildren, attachedPartners, extraParentLinks, state, totalCount) {
-    // Auto-collapse deeper than gen 2 ONCE when loading a huge tree (> 50 people) so it opens cleanly!
+    foldableIds = [...treeChildren].filter(([id, kids]) =>
+      id !== layoutRootId && id !== chosenPatriarchId && kids.length).map(([id]) => id);
     if (autoCollapsedForRoot !== layoutRootId) {
       collapsedSet.clear();
-      if (totalCount > 50) {
-        const dMap = new Map([[layoutRootId, 0]]);
-        const q = [layoutRootId];
-        while (q.length) {
-          const id = q.shift();
-          const d = dMap.get(id);
-          const kids = treeChildren.get(id) || [];
-          if (d >= 1 && kids.length > 0) collapsedSet.add(id);
-          for (const k of kids) {
-            const kidId = String(k.id);
-            if (!dMap.has(kidId)) { dMap.set(kidId, d + 1); q.push(kidId); }
-          }
-        }
-      }
+      if (totalCount > 24) for (const id of foldableIds) collapsedSet.add(id);
       autoCollapsedForRoot = layoutRootId;
     }
+    for (const id of collapsedSet) if (!treeChildren.get(id)?.length) collapsedSet.delete(id);
 
     // Precompute total descendant counts (full tree, not just visible!)
     const descCount = new Map();
@@ -771,96 +762,17 @@
 
     // Filter visible children according to collapsedSet
     const visChildren = new Map();
-    const visible = new Set();
-    const depths = new Map();
-    function collectVis(id, d) {
-      visible.add(id);
-      depths.set(id, d);
-      const kids = treeChildren.get(id) || [];
-      if (collapsedSet.has(id)) {
-        visChildren.set(id, []);
-        return;
-      }
+    function collectVis(id) {
+      const kids = collapsedSet.has(id) ? [] : treeChildren.get(id) || [];
       visChildren.set(id, kids);
-      for (const k of kids) collectVis(String(k.id), d + 1);
+      for (const k of kids) collectVis(String(k.id));
     }
-    collectVis(layoutRootId, 0);
-
-    // Reingold-Tilford contour packing (TOP-DOWN: founder at TOP, generations flowing cleanly DOWN!)
-    const pos = new Map();
-    const childOffsets = new Map();
-    function measure(id) {
-      const siblings = visChildren.get(id) || [];
-      const half = (attachedPartners.get(id)?.length || 0) * SPOUSE_GAP / 2;
-      const contours = [];
-      const offsets = [];
-      for (const child of siblings) {
-        const rows = measure(String(child.id));
-        let dx = 0;
-        rows.forEach(([left], level) => {
-          if (contours[level]) dx = Math.max(dx, contours[level][1] + GAP_X - left);
-        });
-        offsets.push(dx);
-        rows.forEach(([left, right], level) => {
-          contours[level] = [contours[level]?.[0] ?? left + dx, right + dx];
-        });
-      }
-      const center = (offsets.at(-1) || 0) / 2;
-      childOffsets.set(id, offsets.map((x) => x - center));
-      return [[-half, half], ...contours.map(([left, right]) => [left - center, right - center])];
-    }
-    measure(layoutRootId);
-
-    function assignCoords(id, centerSlotX) {
-      const d = depths.get(id) || 0;
-      const y = d * GAP_Y; // Top-down flow!
-      const ptList = attachedPartners.get(id) || [];
-      const x = centerSlotX - (ptList.length * SPOUSE_GAP) / 2;
-      pos.set(id, { x, y, isSpouse: false, isCoParent: false, depth: d });
-      ptList.forEach((pt, idx) => {
-        visible.add(String(pt.person.id));
-        pos.set(String(pt.person.id), {
-          x: x + (idx + 1) * SPOUSE_GAP, y,
-          isSpouse: pt.isUnion, isCoParent: !pt.isUnion,
-          partnerId: id, union: pt.union, depth: d,
-        });
-      });
-      (visChildren.get(id) || []).forEach((child, idx) => {
-        assignCoords(String(child.id), centerSlotX + childOffsets.get(id)[idx]);
-      });
-    }
-    assignCoords(layoutRootId, 0);
-
-    const origin = pos.get(layoutRootId);
-    const ox = origin.x, oy = origin.y;
-    for (const pt of pos.values()) { pt.x -= ox; pt.y -= oy; }
-
-    let minTreeX = Infinity;
-    const genY = new Map();
-    for (const [id, pt] of pos.entries()) {
-      minTreeX = Math.min(minTreeX, pt.x - HALF_CARD);
-      const g = gens.get(id);
-      if (g && !genY.has(g)) genY.set(g, pt.y);
-    }
-
-    const gAxis = el("g"); gAxis.setAttribute("class", "gen-axis");
+    collectVis(layoutRootId);
+    const pos = window.FTScheme.layout(layoutRootId, visChildren, attachedPartners);
     const gLinks = el("g"); gLinks.setAttribute("class", "links");
     const gUnions = el("g"); gUnions.setAttribute("class", "unions");
     const gNodes = el("g"); gNodes.setAttribute("class", "nodes");
-    group.append(gAxis, gLinks, gUnions, gNodes);
-
-    if (genY.size > 0 && Number.isFinite(minTreeX)) {
-      const axisX = SHIFT.x + minTreeX - 30;
-      for (const [gNum, yVal] of [...genY.entries()].sort((a, b) => a[0] - b[0])) {
-        const lbl = el("text");
-        lbl.setAttribute("class", "gen-axis-label");
-        lbl.setAttribute("x", String(axisX));
-        lbl.setAttribute("y", String(SHIFT.y + yVal + 4));
-        lbl.setAttribute("text-anchor", "end");
-        lbl.textContent = tr("generationFmt", gNum);
-        gAxis.appendChild(lbl);
-      }
-    }
+    group.append(gLinks, gUnions, gNodes);
 
     const colorOf = (id) => {
       if (id === chosenPatriarchId || id === layoutRootId) return "#f5c96a";
@@ -891,15 +803,32 @@
       if (!a || !b) return;
       const joint = joined.get(child);
       if (joint !== undefined && secondary) return;
-      const x1 = SHIFT.x + (joint ?? a.x), y1 = SHIFT.y + a.y + CARD_BOTTOM;
-      const x2 = SHIFT.x + b.x, y2 = SHIFT.y + b.y - 58;
-      const midY = (y1 + y2) / 2 + (secondary ? 8 : 0);
+      const x1 = SHIFT.x + (joint ?? a.x), y1 = SHIFT.y + a.y + (joint == null ? CARD_BOTTOM : 0);
+      const x2 = SHIFT.x + b.x, y2 = SHIFT.y + b.y;
       const hi = belongsToHighlight(child);
       const path = el("path");
       path.setAttribute("class", (secondary ? "coparent-link" : "link s-link") + (dimActive && !hi ? " is-dimmed" : ""));
       path.setAttribute("stroke", colorOf(child));
-      // Smooth balanced organic S-curve connectors (FamilySearch / MyHeritage aesthetic!)
-      path.setAttribute("d", `M ${x1} ${y1} C ${x1} ${midY} ${x2} ${midY} ${x2} ${y2}`);
+      if (secondary) {
+        const mid = (y1 + y2 - CARD_BOTTOM) / 2;
+        path.setAttribute("d", `M${x1} ${y1} C${x1} ${mid} ${x2} ${mid} ${x2} ${y2 - CARD_BOTTOM}`);
+      } else {
+        // Shared horizontal trunk. A stacked sibling group has its own vertical
+        // rail outside the entire subtree, never through another person's card.
+        const mid = SHIFT.y + a.y + GAP_Y / 2 + 4;
+        const end = b.via == null ? x2 : SHIFT.x + b.via;
+        const turn = Math.sign(end - x1) * Math.min(12, Math.abs(end - x1) / 2);
+        const d = `M${x1} ${y1} V${mid - Math.abs(turn)} Q${x1} ${mid} ${x1 + turn} ${mid} H${end - turn} Q${end} ${mid} ${end} ${mid + Math.abs(turn)}`;
+        if (b.via == null) {
+          path.setAttribute("d", d + " V" + (y2 - CARD_BOTTOM));
+        } else {
+          const trunk = el("path");
+          trunk.setAttribute("class", "s-trunk" + (dimActive && !hi ? " is-dimmed" : ""));
+          trunk.setAttribute("d", d + " V" + (y2 - 12));
+          gLinks.appendChild(trunk);
+          path.setAttribute("d", `M${end} ${y2 - 12} Q${end} ${y2} ${end + 12} ${y2} H${x2 - HALF_CARD}`);
+        }
+      }
       gLinks.appendChild(path);
     }
 
@@ -912,7 +841,7 @@
       }
     }
     for (const { parentId, childId } of extraParentLinks) {
-      if (visible.has(parentId) && visible.has(childId) && !drawnPairs.has(`${parentId}->${childId}`)) {
+      if (pos.has(parentId) && pos.has(childId) && !drawnPairs.has(`${parentId}->${childId}`)) {
         connect(parentId, childId, true);
       }
     }
@@ -934,7 +863,7 @@
         if (collapsedSet.has(toggleId)) collapsedSet.delete(toggleId);
         else collapsedSet.add(toggleId);
         window.FTApp?.redraw?.();
-        window.FTApp?.pz?.layout?.("fit");
+        window.FTApp?.pz?.showBranch?.(toggleId, !collapsedSet.has(toggleId));
       },
     };
 
@@ -944,19 +873,41 @@
         pt,
         depth: pt.depth,
         isBranchHead: pt.depth === 1,
-        isHighlighted: belongsToHighlight(id),
+        isHighlighted: dimActive && belongsToHighlight(id),
         dimActive,
-        showCollapse: hasKids,
+        showCollapse: hasKids && id !== layoutRootId,
         isCollapsed: collapsedSet.has(id),
         onToggleCollapse: ctx.onToggleCollapse,
       });
       if (nodeEl) gNodes.appendChild(nodeEl);
     }
 
-    window.FT_TREE_SHIFT = { ...SHIFT, rowHeight: GAP_Y, mode: "scheme" };
+    window.FT_TREE_SHIFT = { ...SHIFT, rowHeight: GAP_Y, mode: "scheme", rootId: layoutRootId };
     window.FT_NODE_POS = new Map([...pos.entries()].map(([id, pt]) => [id, { x: SHIFT.x + pt.x, y: SHIFT.y + pt.y }]));
     window.FT_LAST_COUNT = totalCount;
     syncLayoutUi(totalCount);
+  }
+
+  function syncFilterChip(scoped) {
+    let chip = document.getElementById("lineage-filter-chip");
+    if (!scoped) {
+      if (chip) chip.hidden = true;
+      return;
+    }
+    if (!chip) {
+      chip = document.createElement("div");
+      chip.id = "lineage-filter-chip";
+      chip.setAttribute("role", "status");
+      chip.innerHTML = `<span class="lfc-dot"></span><span class="lfc-text"></span><button type="button" class="lfc-clear"></button>`;
+      document.body.appendChild(chip);
+      chip.querySelector(".lfc-clear").addEventListener("click", () => {
+        window.FTLayout?.clearViewOnlyBranch?.();
+      });
+    }
+    chip.hidden = false;
+    chip.querySelector(".lfc-dot").style.background = scoped.color || "#55C9A5";
+    chip.querySelector(".lfc-text").textContent = `${tr("lineageFilterActive")} ${scoped.name} · ${tr("statsPeopleCount", scoped.people.length)}`;
+    chip.querySelector(".lfc-clear").textContent = `× ${tr("lineageShowAll")}`;
   }
 
   function render(group, peopleArg, branchesArg, state) {
@@ -968,12 +919,27 @@
     const defs = el("defs");
     group.appendChild(defs);
 
-    const people = Array.isArray(peopleArg) ? peopleArg : [];
+    const fullPeople = Array.isArray(peopleArg) ? peopleArg : [];
     const branches = Array.isArray(branchesArg) ? branchesArg : [];
     const savedRoot = window.FTAppState?.getRootId?.() || null;
 
+    let people = fullPeople;
+    let effectiveSavedRoot = savedRoot;
+    let scoped = null;
+    if (viewOnlyBranchKey) {
+      scoped = K.filterPeopleByLineage(fullPeople, branches, savedRoot, viewOnlyBranchKey);
+      if (scoped && scoped.people.length) {
+        people = scoped.people;
+        effectiveSavedRoot = scoped.rootId;
+      } else {
+        viewOnlyBranchKey = null;
+        scoped = null;
+      }
+    }
+    syncFilterChip(scoped);
+
     const graph = K.buildGraph(people);
-    const chosenPatriarch = K.pickPatriarch(graph, savedRoot);
+    const chosenPatriarch = K.pickPatriarch(graph, effectiveSavedRoot);
     if (!chosenPatriarch) {
       updateUnlinkedUi([], state);
       return;
@@ -1103,15 +1069,36 @@
       activeBranchFilter = null;
       window.FTApp?.redraw?.();
     },
+    getViewOnlyBranch: () => viewOnlyBranchKey,
+    setViewOnlyBranch: (lineageKey) => {
+      const next = lineageKey ? String(lineageKey).trim() : null;
+      viewOnlyBranchKey = next || null;
+      activeBranchFilter = null;
+      collapsedSet.clear();
+      autoCollapsedForRoot = null;
+      window.FTApp?.redraw?.();
+      const mode = getLayoutMode(window.FT_LAST_COUNT || 0);
+      if (mode === "radial" || mode === "fan") window.FTApp?.pz?.autoFitBottom?.();
+      else window.FTApp?.pz?.reset?.();
+    },
+    clearViewOnlyBranch: () => {
+      if (!viewOnlyBranchKey) return;
+      viewOnlyBranchKey = null;
+      activeBranchFilter = null;
+      collapsedSet.clear();
+      autoCollapsedForRoot = null;
+      window.FTApp?.redraw?.();
+      const mode = getLayoutMode(window.FT_LAST_COUNT || 0);
+      if (mode === "radial" || mode === "fan") window.FTApp?.pz?.autoFitBottom?.();
+      else window.FTApp?.pz?.reset?.();
+    },
     expandBranchPath,
     toggleExpandAll: () => {
-      if (collapsedSet.size > 0) {
-        collapsedSet.clear();
-      } else {
-        autoCollapsedForRoot = null; // triggers fresh smart collapse
-      }
+      const expand = collapsedSet.size > 0;
+      collapsedSet.clear();
+      if (!expand) for (const id of foldableIds) collapsedSet.add(id);
       window.FTApp?.redraw?.();
-      window.FTApp?.pz?.layout?.("fit");
+      window.FTApp?.pz?.reset?.();
     },
   };
 })();

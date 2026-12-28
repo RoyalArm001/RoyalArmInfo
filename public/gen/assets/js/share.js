@@ -13,7 +13,23 @@
   let busy = false;
   let links = [];
 
-  function buildMarkup() {
+  function getLineages() {
+    const K = window.FTKinship;
+    const people = window.FTAppState?.getPeople?.() || window.FT?.people || [];
+    const branches = window.FTAppState?.getBranches?.() || window.FT?.branches || [];
+    const savedRoot = window.FTAppState?.getRootId?.() || null;
+    if (!K || !people.length) return [];
+    const stats = K.computeTreeStats(people, branches, savedRoot);
+    return stats.branches || [];
+  }
+
+  function buildMarkup(presetClan = "") {
+    const lineages = getLineages();
+    const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const scopeOpts = [`<option value="">${esc(t("shareScopeAll"))}</option>`]
+      .concat(lineages.map((b) => `<option value="${esc(b.key)}"${presetClan && (presetClan === b.key || presetClan === b.founderId) ? " selected" : ""}>${esc(b.name)} (${b.total})</option>`))
+      .join("");
+
     dialog.innerHTML = `
       <header class="sh-head">
         <div>
@@ -40,6 +56,10 @@
           <label class="sh-field">
             <span>${t("shareLabel")}</span>
             <input type="text" id="sh-label" maxlength="60" placeholder="${t("shareLabelPlaceholder")}" autocomplete="off" required />
+          </label>
+          <label class="sh-field">
+            <span>${t("shareScopeLabel")}</span>
+            <select id="sh-scope">${scopeOpts}</select>
           </label>
           <div class="sh-modes">
             <label class="sh-mode-card" data-mode="view">
@@ -132,7 +152,11 @@
       badge.className = "sh-badge";
       badge.dataset.mode = item.mode;
       badge.textContent = item.mode === "edit" ? t("shareModeEdit") : t("shareModeView");
-      title.append(lbl, badge);
+      const scopeBadge = document.createElement("span");
+      scopeBadge.className = "sh-badge sh-scope-badge";
+      scopeBadge.dataset.scoped = item.scopeClan ? "1" : "0";
+      scopeBadge.textContent = item.scopeClan ? `${t("shareScopeBadge")}: ${item.scopeName || item.scopeClan}` : t("shareBadgeAll");
+      title.append(lbl, badge, scopeBadge);
       const meta = document.createElement("small");
       meta.textContent = fmtExpiry(item.expiresAt);
       main.append(title, meta);
@@ -188,14 +212,23 @@
     }
     const mode = dialog.querySelector('input[name="sh-mode"]:checked')?.value === "edit" ? "edit" : "view";
     const days = Number(dialog.querySelector("#sh-days").value);
+    const scopeClan = dialog.querySelector("#sh-scope")?.value?.trim() || null;
+    const scopeName = scopeClan
+      ? (dialog.querySelector("#sh-scope")?.selectedOptions?.[0]?.textContent || "").replace(/\s*\(\d+\)\s*$/, "").trim() || null
+      : null;
     busy = true;
     const btn = dialog.querySelector("#sh-submit");
     btn.disabled = true;
     notice("");
     try {
+      const payload = { action: "create", label, mode, days };
+      if (scopeClan) {
+        payload.scopeClan = scopeClan;
+        if (scopeName) payload.scopeName = scopeName;
+      }
       const data = await api("/api/gen/share", {
         method: "POST",
-        body: JSON.stringify({ action: "create", label, mode, days }),
+        body: JSON.stringify(payload),
       });
       links = Array.isArray(data.links) ? data.links : links;
       renderLinks();
@@ -234,11 +267,24 @@
     }
   }
 
-  openBtn.addEventListener("click", () => {
+  function openDialog(presetClan = "", presetLabel = "") {
     if (document.body.dataset.shareMode) return;
     document.getElementById("profile-tools")?.hidePopover?.();
-    buildMarkup();
-    dialog.showModal();
+    buildMarkup(presetClan);
+    if (presetLabel) {
+      const lbl = dialog.querySelector("#sh-label");
+      if (lbl) lbl.value = presetLabel;
+    }
+    if (!dialog.open) dialog.showModal();
     loadLinks();
-  });
+  }
+
+  openBtn.addEventListener("click", () => openDialog());
+  window.FTShare = {
+    open: () => openDialog(),
+    openForLineage: (clanKey, clanName) => {
+      document.getElementById("usersModal")?.classList.add("hidden");
+      openDialog(clanKey || "", clanName || "");
+    },
+  };
 })();

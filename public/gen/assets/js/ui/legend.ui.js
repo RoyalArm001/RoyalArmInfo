@@ -44,16 +44,19 @@
     }
 
     const activeBranch = window.FTLayout?.getActiveBranch?.() || null;
+    const viewOnlyKey = window.FTLayout?.getViewOnlyBranch?.() || null;
+    const t = (k, ...a) => (window.FTI18N?.t ? window.FTI18N.t(k, ...a) : k);
     const stats = K.computeTreeStats(people, branches, savedRoot);
     for (const b of stats.branches) {
       if (K.normSex(stats.graph.byId.get(b.founderId)) !== "M") continue;
       const isActive = activeBranch && String(activeBranch) === String(b.founderId);
+      const isFiltered = viewOnlyKey && (viewOnlyKey === b.key || viewOnlyKey === String(b.founderId));
       const row = document.createElement("div");
-      row.className = "legend-item" + (isActive ? " is-active" : "");
+      row.className = "legend-item" + (isActive ? " is-active" : "") + (isFiltered ? " is-filtered" : "");
       row.setAttribute("role", "button");
       row.setAttribute("tabindex", "0");
-      row.setAttribute("aria-pressed", String(Boolean(isActive)));
-      row.title = `${b.name}: ${b.total} (${b.male} Տ / ${b.female} Կ)`;
+      row.setAttribute("aria-pressed", String(Boolean(isActive || isFiltered)));
+      row.title = `${b.name}: ${b.total} (${b.male} ${t("maleShort")} / ${b.female} ${t("femaleShort")})`;
 
       const left = document.createElement("div");
       left.className = "legend-left";
@@ -71,10 +74,23 @@
       cnt.textContent = `${b.alive}/${b.total}`;
       const mf = document.createElement("span");
       mf.className = "legend-sub-mf";
-      mf.textContent = `${b.male}Տ·${b.female}Կ`;
+      mf.textContent = `${b.male}${t("maleShort")}·${b.female}${t("femaleShort")}`;
       right.append(cnt, mf);
 
-      row.append(left, right);
+      const filterBtn = document.createElement("button");
+      filterBtn.type = "button";
+      filterBtn.className = "legend-filter-btn";
+      filterBtn.title = t("legendFilterTip");
+      filterBtn.setAttribute("aria-label", `${t("legendFilterTip")}՝ ${b.name}`);
+      filterBtn.setAttribute("aria-pressed", String(Boolean(isFiltered)));
+      filterBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+      filterBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (isFiltered) window.FTLayout?.clearViewOnlyBranch?.();
+        else window.FTLayout?.setViewOnlyBranch?.(b.key);
+      });
+
+      row.append(left, right, filterBtn);
       if (b.founderId && stats.graph.byId.has(b.founderId)) {
         const activate = () => {
           if (window.FTLayout?.getActiveBranch?.() !== b.founderId) {
@@ -84,11 +100,11 @@
           if (next) {
             const target = stats.graph.byId.get(b.founderId);
             if (window.FTLayout?.getMode?.() === "scheme") {
-              window.FTApp?.pz?.layout?.("fit");
+              window.FTApp?.pz?.showBranch?.(b.founderId, true);
             }
             window.FTAppUI?.panel?.open?.(target, people);
           } else {
-            window.FTApp?.pz?.layout?.("fit");
+            window.FTApp?.pz?.reset?.();
           }
         };
         row.addEventListener("click", activate);

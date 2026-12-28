@@ -34,6 +34,281 @@
     window.dispatchEvent(new Event("ft:branches"));
   };
 
+  const t = (k, ...a) => (window.FTI18N?.t ? window.FTI18N.t(k, ...a) : k);
+  const savePeople = (arr) => {
+    if (window.FTAppState?.setPeople) window.FTAppState.setPeople(arr);
+    else {
+      sstore(PEOPLE_KEY, arr);
+      window.FT = window.FT || {};
+      window.FT.people = arr;
+      window.FTGenSync?.scheduleSave?.();
+    }
+    window.dispatchEvent(new Event("ft:people"));
+  };
+
+  function buildLineagePanel(){
+    const p = document.createElement("div");
+    p.className = "set-panel hidden";
+    p.dataset.panel = "lineage";
+
+    function render(){
+      const K = window.FTKinship;
+      if(!K) return;
+      const people = getPeople();
+      const branches = getBranches();
+      const savedRoot = window.FTAppState?.getRootId?.() || null;
+      const stats = K.computeTreeStats(people, branches, savedRoot);
+      const patriarch = stats.patriarch;
+      const sonsCount = patriarch
+        ? (stats.graph.childrenOf.get(String(patriarch.id)) || []).filter(k => K.normSex(k) === "M").length
+        : 0;
+      const activeView = window.FTLayout?.getViewOnlyBranch?.() || null;
+      const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+      p.innerHTML = `
+        <div class="set-box">
+          <h3>${esc(t("lineageTitle"))}</h3>
+          <div class="set-note">${esc(t("lineageSubtitle"))}</div>
+
+          <div class="ln-head-card" style="margin-top:12px;">
+            <div>
+              <small>${esc(t("lineagePatriarch"))}</small>
+              <strong>${patriarch ? esc(K.getFullName(patriarch)) : esc(t("lineageNoPatriarch"))}</strong>
+            </div>
+            <div class="ln-head-meta">
+              <span class="ln-pill">${esc(t("lineageSonsCount", sonsCount))}</span>
+              <span class="ln-pill">${esc(t("lineageCount", stats.branches.length))}</span>
+            </div>
+          </div>
+
+          <div class="ln-toolbar">
+            <button type="button" id="ln-auto-create" class="btn primary">+ ${esc(t("lineageAutoCreate"))}</button>
+            <button type="button" id="ln-auto-surnames" class="btn">${esc(t("lineageAutoSurnames"))}</button>
+            ${activeView ? `<button type="button" id="ln-show-all" class="btn">× ${esc(t("lineageShowAll"))}</button>` : ""}
+          </div>
+          <div class="set-note" style="margin-bottom:12px;">${esc(t("lineageManualSafeHint"))} ${esc(t("lineageIndependentNote"))}</div>
+
+          <div class="ln-list" id="ln-list"></div>
+
+          <div class="ln-save-bar">
+            <span class="set-note" id="ln-status"></span>
+            <button type="button" id="ln-save" class="btn primary">${esc(t("lineageSaveBtn"))}</button>
+          </div>
+        </div>
+      `;
+
+      const listEl = p.querySelector("#ln-list");
+      const saveBtn = p.querySelector("#ln-save");
+      saveBtn.hidden = !stats.branches.length;
+
+      if(!stats.branches.length){
+        const empty = document.createElement("div");
+        empty.className = "set-note";
+        empty.style.padding = "14px";
+        empty.style.border = "1px dashed #39585d";
+        empty.style.borderRadius = "12px";
+        empty.textContent = t("lineageEmpty");
+        listEl.appendChild(empty);
+      } else {
+        for(const b of stats.branches){
+          const ls = K.computeLineageStats(people, branches, savedRoot, b.key);
+          const topSurnames = (ls?.surnames || []).slice(0, 4).map(s => `${s.surname} (${s.count})`).join(", ");
+          const safeColor = /^#[0-9a-f]{6}$/i.test(b.color || "") ? b.color : "#55C9A5";
+          const isViewing = activeView && (activeView === b.key || activeView === String(b.founderId));
+          const card = document.createElement("div");
+          card.className = "ln-card";
+          card.dataset.clan = b.key;
+          card.dataset.founder = b.founderId || "";
+          card.style.setProperty("--ln-color", safeColor);
+          card.innerHTML = `
+            <div class="ln-card-top">
+              <div class="ln-card-title">
+                <span class="ln-dot"></span>
+                <strong class="ln-display-name">${esc(b.name)}</strong>
+                <span class="ln-tag">${esc(b.isSonLineage ? t("lineageSonTag") : t("lineageCustomTag"))}</span>
+              </div>
+              <div class="ln-card-actions">
+                <button type="button" class="ln-btn-view">${isViewing ? "● " + esc(t("lineageViewingNow")) : esc(t("lineageViewOnly"))}</button>
+                <button type="button" class="ln-btn-share">${esc(t("lineageShareBtn"))}</button>
+              </div>
+            </div>
+            <div class="ln-grid">
+              <label class="ln-field">
+                <span>${esc(t("lineageNameLabel"))}</span>
+                <input type="text" class="ln-inp-name" maxlength="120" value="${esc(b.name)}" />
+              </label>
+              <label class="ln-field">
+                <span>${esc(t("lineageSurnameLabel"))}</span>
+                <div class="ln-surname-row">
+                  <input type="text" class="ln-inp-surname" maxlength="80" placeholder="${esc(t("lineageSurnamePlaceholder"))}" value="${esc(b.surname || "")}" />
+                  <button type="button" class="ln-mini-btn ln-btn-yan" title="${esc(t("lineageAutoSurnames"))}">${esc(t("lineageAutoGenBtn"))}</button>
+                </div>
+              </label>
+              <label class="ln-field">
+                <span>${esc(t("lineageColorLabel"))}</span>
+                <input type="color" class="ln-color-inp" value="${safeColor}" aria-label="${esc(t("lineageColorLabel"))} ${esc(b.name)}" />
+              </label>
+            </div>
+            <div class="ln-stats-row">
+              <span><b>${b.total}</b> ${esc(t("statsTotal").toLowerCase())}</span>
+              <span><b>${b.alive}</b> ${esc(t("aliveShort"))}</span>
+              <span><b>${b.deceased}</b> ${esc(t("deadShort"))}</span>
+              <span><b>${b.male}</b> ${esc(t("maleShort"))} / <b>${b.female}</b> ${esc(t("femaleShort"))}</span>
+              <span><b>${b.generations}</b> ${esc(t("genLabelShort"))}</span>
+            </div>
+            ${topSurnames ? `<div class="ln-surnames-row">${esc(t("lineageTopSurnames"))}: ${esc(topSurnames)}</div>` : ""}
+            <div class="ln-card-foot">
+              <label class="ln-check">
+                <input type="checkbox" class="ln-chk-auto"${b.autoSurname ? " checked" : ""} />
+                <span>${esc(t("lineageAutoInherit"))}</span>
+              </label>
+              <button type="button" class="ln-mini-btn ln-btn-apply-one">${esc(t("lineageApplyOne"))}</button>
+            </div>
+          `;
+
+          const colorInp = card.querySelector(".ln-color-inp");
+          const dot = card.querySelector(".ln-dot");
+          const nameInp = card.querySelector(".ln-inp-name");
+          const displayName = card.querySelector(".ln-display-name");
+          const surInp = card.querySelector(".ln-inp-surname");
+
+          colorInp.addEventListener("input", () => {
+            dot.style.background = colorInp.value;
+            card.style.setProperty("--ln-color", colorInp.value);
+          });
+          nameInp.addEventListener("input", () => {
+            displayName.textContent = nameInp.value.trim() || b.key;
+          });
+          card.querySelector(".ln-btn-yan").addEventListener("click", () => {
+            const founder = b.founderId ? stats.graph.byId.get(b.founderId) : null;
+            const base = founder ? K.splitLegacyName(founder).firstName : nameInp.value;
+            const gen = K.surnameFromName(base);
+            if (gen) {
+              surInp.value = gen;
+              card.querySelector(".ln-chk-auto").checked = true;
+            }
+          });
+          card.querySelector(".ln-btn-apply-one").addEventListener("click", () => {
+            const curPeople = getPeople().slice();
+            const surname = surInp.value.trim();
+            const useAuto = card.querySelector(".ln-chk-auto").checked;
+            if (!surname && !useAuto) {
+              const founder = b.founderId ? stats.graph.byId.get(b.founderId) : null;
+              if (founder) surInp.value = K.surnameFromName(K.splitLegacyName(founder).firstName);
+            }
+            const nextBranches = collectBranchesFromDOM();
+            const preview = K.applyLineageSurnames(curPeople, nextBranches, savedRoot, {
+              onlyBranchKey: b.key,
+              generateFromName: Boolean(useAuto || !surname),
+              dryRun: true,
+            });
+            if (!preview.changedCount) {
+              toast(t("lineageNoSurnamesMsg"));
+              return;
+            }
+            if (!confirm(t("lineageApplyConfirm", preview.changedCount))) return;
+            const res = K.applyLineageSurnames(curPeople, nextBranches, savedRoot, {
+              onlyBranchKey: b.key,
+              generateFromName: Boolean(useAuto || !surname),
+            });
+            saveBranches(nextBranches);
+            savePeople(res.people);
+            window.FTGenSync?.pushNow?.();
+            toast(t("lineageUpdatedSurnamesMsg", res.changedCount));
+            render();
+          });
+          card.querySelector(".ln-btn-view").addEventListener("click", () => {
+            if (isViewing) window.FTLayout?.clearViewOnlyBranch?.();
+            else window.FTLayout?.setViewOnlyBranch?.(b.key);
+            document.getElementById("usersModal")?.classList.add("hidden");
+          });
+          card.querySelector(".ln-btn-share").addEventListener("click", () => {
+            window.FTShare?.openForLineage?.(b.key, nameInp.value.trim() || b.name);
+          });
+          listEl.appendChild(card);
+        }
+      }
+
+      function collectBranchesFromDOM(){
+        const cur = getBranches().map(x => ({ ...x }));
+        const map = new Map(cur.map(x => [String(x.clan), x]));
+        p.querySelectorAll(".ln-card").forEach(card => {
+          const clan = card.dataset.clan;
+          if (!clan) return;
+          const founderId = card.dataset.founder || undefined;
+          const nameVal = card.querySelector(".ln-inp-name").value.trim() || clan;
+          const surnameVal = card.querySelector(".ln-inp-surname").value.trim();
+          const colorVal = card.querySelector(".ln-color-inp").value;
+          const autoSurname = card.querySelector(".ln-chk-auto").checked;
+          const prev = map.get(clan) || { clan };
+          map.set(clan, {
+            ...prev,
+            clan,
+            ...(founderId ? { founderId } : {}),
+            name: nameVal,
+            customName: prev.customName === true || nameVal !== prev.name,
+            color: colorVal,
+            customColor: prev.customColor === true || colorVal !== prev.color,
+            surname: surnameVal,
+            autoSurname,
+          });
+        });
+        return [...map.values()];
+      }
+
+      p.querySelector("#ln-auto-create")?.addEventListener("click", () => {
+        const res = K.ensureSonLineages(getPeople().slice(), getBranches(), savedRoot);
+        saveBranches(res.branches);
+        savePeople(res.people);
+        window.FTGenSync?.pushNow?.();
+        toast(t("lineageCreatedMsg", res.createdCount));
+        render();
+      });
+
+      p.querySelector("#ln-auto-surnames")?.addEventListener("click", () => {
+        const curPeople = getPeople().slice();
+        const curBranches = collectBranchesFromDOM();
+        const preview = K.applyLineageSurnames(curPeople, curBranches, savedRoot, {
+          generateFromName: true,
+          dryRun: true,
+        });
+        if (!preview.changedCount) {
+          toast(t("lineageNoSurnamesMsg"));
+          return;
+        }
+        if (!confirm(t("lineageApplyConfirm", preview.changedCount))) return;
+        const updatedBranches = curBranches.map(br => ({
+          ...br,
+          surname: br.surname || preview.branchSurnames[br.clan] || "",
+          autoSurname: br.autoSurname === true || Boolean(preview.branchSurnames[br.clan]),
+        }));
+        const res = K.applyLineageSurnames(curPeople, updatedBranches, savedRoot, { generateFromName: true });
+        saveBranches(updatedBranches);
+        savePeople(res.people);
+        window.FTGenSync?.pushNow?.();
+        toast(t("lineageUpdatedSurnamesMsg", res.changedCount));
+        render();
+      });
+
+      p.querySelector("#ln-show-all")?.addEventListener("click", () => {
+        window.FTLayout?.clearViewOnlyBranch?.();
+        render();
+      });
+
+      p.querySelector("#ln-save")?.addEventListener("click", () => {
+        const nextBranches = collectBranchesFromDOM();
+        saveBranches(nextBranches);
+        window.FTGenSync?.pushNow?.();
+        toast(t("lineageSaved"));
+        render();
+      });
+    }
+
+    p._refresh = render;
+    render();
+    return p;
+  }
+
   function buildColorsPanel(){
     const p = document.createElement("div");
     p.className = "set-panel";
@@ -340,15 +615,17 @@
     const tabs = document.createElement("div");
     tabs.className = "set-tabs";
     tabs.innerHTML = `
-      <button type="button" class="set-tab active" data-tab="colors">Արտաքին տեսք</button>
-      <button type="button" class="set-tab" data-tab="settings">Ցուցադրում</button>
-      <button type="button" class="set-tab" data-tab="backup">Պահուստ</button>
-      <button type="button" class="set-tab" data-tab="help">Օգնություն</button>
-      <button type="button" class="set-tab" data-tab="author">Հեղինակ</button>
+      <button type="button" class="set-tab active" data-tab="colors">${t("tabAppearance")}</button>
+      <button type="button" class="set-tab" data-tab="lineage">${t("tabLineage")}</button>
+      <button type="button" class="set-tab" data-tab="settings">${t("tabDisplay")}</button>
+      <button type="button" class="set-tab" data-tab="backup">${t("tabBackup")}</button>
+      <button type="button" class="set-tab" data-tab="help">${t("tabHelp")}</button>
+      <button type="button" class="set-tab" data-tab="author">${t("tabAuthor")}</button>
     `;
 
     const icons = {
       colors: "M12 2a10 10 0 1 0 0 20c3 0 3-3 2-4.5S14 14 16 14h2c6 0 5-12-6-12Z M7 11h.5 M10 7h.5 M15 7h.5 M18 10h.5",
+      lineage: "M12 3a3 3 0 1 0 0 6 3 3 0 1 0 0-6ZM5 17a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5ZM19 17a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5ZM12 9v4M5 17v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2",
       settings: "M4 4h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V6q0-2 2-2ZM12 18v3m-5 0h10",
       backup: "M3 3h18v5H3zM5 8v12h14V8m-9 4h4",
       help: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9a3 3 0 1 1 5 2.2c-1 .8-2 1-2 3M12 17h.1",
@@ -362,11 +639,12 @@
     panels.className = "set-panels";
 
     const pColors = buildColorsPanel();
+    const pLineage = buildLineagePanel();
     const pPrefs = buildPrefsPanel();
     const pBackup = buildBackupPanel();
     const pHelp = buildHelpPanel();
     const pAuthor = buildAuthorPanel();
-    panels.append(pColors, pPrefs, pBackup, pHelp, pAuthor);
+    panels.append(pColors, pLineage, pPrefs, pBackup, pHelp, pAuthor);
     for (const row of panels.querySelectorAll(".ft-switch-row")) {
       row.querySelector("input").setAttribute("aria-label", row.querySelector(".ft-switch-title").textContent);
     }
@@ -405,13 +683,35 @@
       panels.scrollTop = 0;
       panels.querySelectorAll(".set-panel").forEach(p => p.classList.toggle("hidden", p.dataset.panel !== tab));
       if(tab === "colors") pColors._refresh?.();
+      if(tab === "lineage") pLineage._refresh?.();
       if(tab === "settings") pPrefs._refresh?.();
     });
 
-    window.addEventListener("ft:people", () => pColors._refresh?.());
+    const tabLabelKeys = {
+      colors: "tabAppearance",
+      lineage: "tabLineage",
+      settings: "tabDisplay",
+      backup: "tabBackup",
+      help: "tabHelp",
+      author: "tabAuthor",
+    };
+    window.FTSettingsUI.refresh = () => {
+      for (const tab of tabs.children) {
+        const key = tabLabelKeys[tab.dataset.tab];
+        if (!key) continue;
+        const svg = tab.querySelector("svg");
+        tab.textContent = t(key);
+        if (svg) tab.prepend(svg);
+      }
+      pColors._refresh?.();
+      pLineage._refresh?.();
+      pPrefs._refresh?.();
+    };
+    window.addEventListener("ft:people", () => { pColors._refresh?.(); pLineage._refresh?.(); });
+    window.addEventListener("ft:branches", () => { pColors._refresh?.(); pLineage._refresh?.(); });
   }
 
-  window.FTSettingsUI = { boot };
+  window.FTSettingsUI = { boot, refresh: () => {} };
   if(document.readyState !== "loading") boot();
   else document.addEventListener("DOMContentLoaded", boot, { once: true });
   window.addEventListener("ft:session", boot);

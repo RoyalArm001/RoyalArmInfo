@@ -20,7 +20,7 @@
     #account-loading a{color:#87e8c2}
   </style>
   <link rel="stylesheet" href="/gen/assets/css/mcp.css?v=1">
-  <link rel="stylesheet" href="/gen/assets/css/mobile.tree.css?v=1">
+  <link rel="stylesheet" href="/gen/assets/css/mobile.tree.css?v=2">
   <script defer src="/gen/assets/js/mcp.js?v=2"></script>
 </head>
 <body class="ft-mobile mobile-tree">
@@ -30,11 +30,17 @@
   <div class="m-top-left">
     <div class="m-logo" aria-hidden="true"></div>
     <div class="m-title">
-      <div class="m-title-name">Տոհմածառ</div>
+      <div class="m-title-name" data-gen-i18n="title">Տոհմածառ</div>
       <div class="m-title-time" data-ft="mobile-time">--:--</div>
     </div>
   </div>
 </header>
+
+<div id="mLineageChip" class="m-lineage-chip" hidden role="status">
+  <span class="m-lc-dot"></span>
+  <span class="m-lc-text"></span>
+  <button type="button" id="mLineageClear">×</button>
+</div>
 
 <div id="mInfobar" class="m-infobar" aria-live="polite"></div>
 
@@ -92,8 +98,27 @@
     <span><strong>Claude AI / MCP</strong><small>Հասանելիություն, դերեր, աշխատակիցների իրավունքներ, ախտորոշում և MCP ստուդիա</small></span>
     <span aria-hidden="true">→</span>
   </button>
+  <section class="m-card" id="mLineageCard">
+    <div class="m-card-h" data-gen-i18n="drawerLineage">Տոհմ և ազգ</div>
+    <div class="m-hint" id="mLineagePatriarch"></div>
+    <div class="m-ln-pills" id="mLineagePills"></div>
+    <div class="m-ln-actions">
+      <button class="m-mini-btn" type="button" id="mLnAutoCreate">+ Ստեղծել ազգեր</button>
+      <button class="m-mini-btn" type="button" id="mLnAutoSurnames">Ավտո «յան»</button>
+    </div>
+    <div class="m-ln-list" id="mLineageList"></div>
+  </section>
+
   <section class="m-card">
     <div class="m-card-h">Ցուցադրում</div>
+    <div class="m-color-row" style="margin-bottom:8px;">
+      <div class="m-color-lbl" data-gen-i18n="drawerLang">Լեզու</div>
+      <select id="mLangSelect" aria-label="Լեզու" style="padding:6px 10px;border-radius:10px;border:1px solid rgba(15,23,42,.18);background:#fff;color:#0f172a;font-size:14px;">
+        <option value="hy">Հայերեն</option>
+        <option value="en">English</option>
+        <option value="ru">Русский</option>
+      </select>
+    </div>
 
     <div class="m-toggle">
       <div class="m-toggle-l">Գծերի անիմացիա</div>
@@ -151,10 +176,11 @@
 </script>
 
 <!-- JS -->
+<script src="/gen/assets/js/core/i18n.js?v=v14"></script>
 <script src="/gen/assets/js/modules/users.js?v=v4"></script>
-<script src="/gen/assets/js/modules/users-ui.js?v=v4"></script>
-<script src="/gen/assets/js/core/kinship.js?v=v8"></script>
-<script src="/gen/assets/js/mobile.app.js?v=6"></script>
+<script src="/gen/assets/js/modules/users-ui.js?v=v8"></script>
+<script src="/gen/assets/js/core/kinship.js?v=v9"></script>
+<script src="/gen/assets/js/mobile.app.js?v=7"></script>
 
   <!-- Add / Edit Person Modal -->
   <div id="mAddModal" class="m-modal" aria-hidden="true">
@@ -227,6 +253,47 @@
       <div class="actions" style="justify-content:flex-end;display:flex;gap:10px;margin-top:10px;">
         <button class="m-btn" type="button" id="mDeleteCancel">Ոչ</button>
         <button class="m-btn danger" type="button" id="mDeleteSave">Այո, ջնջել</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Lineage Share Sheet -->
+  <div id="mShareModal" class="m-modal" aria-hidden="true">
+    <div class="m-modal-dim" id="mShareDim"></div>
+    <div class="m-modal-sheet" role="dialog" aria-modal="true" aria-labelledby="mShareTitle">
+      <h3 id="mShareTitle">Կիսվել ազգով</h3>
+      <div class="m-form">
+        <div id="mShareScopeName" class="m-hint"></div>
+        <div>
+          <label for="mShareLabel">Անվանում</label>
+          <input id="mShareLabel" type="text" maxlength="60" placeholder="Օր․ Ընտանեկան խմբի համար" />
+        </div>
+        <div class="row">
+          <div>
+            <label for="mShareMode">Ռեժիմ</label>
+            <select id="mShareMode">
+              <option value="view">Դիտում</option>
+              <option value="edit">Խմբագրում</option>
+            </select>
+          </div>
+          <div>
+            <label for="mShareDays">Ժամկետ</label>
+            <select id="mShareDays">
+              <option value="7">7 օր</option>
+              <option value="30" selected>30 օր</option>
+              <option value="90">90 օր</option>
+              <option value="0">Անժամկետ</option>
+            </select>
+          </div>
+        </div>
+        <div id="mShareResult" hidden>
+          <input id="mShareUrl" type="text" readonly />
+          <button class="m-btn primary" type="button" id="mShareCopy" style="width:100%;margin-top:8px;">Պատճենել</button>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="m-btn" type="button" id="mShareCancel">Փակել</button>
+        <button class="m-btn primary" type="button" id="mShareCreate">Ստեղծել հղում</button>
       </div>
     </div>
   </div>

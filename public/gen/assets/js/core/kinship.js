@@ -235,8 +235,32 @@
     };
   }
 
+  // Generate Armenian "-յան" surname from a given first name (safe for Latin too).
+  // Preserves multi-word trimming and avoids double "յ" / "յա" artifacts.
+  function surnameFromName(firstName) {
+    const raw = String(firstName || "").trim().normalize("NFC");
+    if (!raw) return "";
+    const first = raw.split(/\s+/)[0].replace(/[^\p{L}\-]/gu, "");
+    if (!first) return "";
+    if (/[\u0531-\u0587]/u.test(first)) {
+      if (first.length > 2 && /իա$/iu.test(first)) return (first.slice(0, -1) + "յան").slice(0, 80);
+      if (first.length > 2 && /յա$/iu.test(first)) return (first + "ն").slice(0, 80);
+      if (first.length > 2 && /յ$/iu.test(first)) return (first + "ան").slice(0, 80);
+      if (first.length > 2 && /ի$/iu.test(first)) return (first.slice(0, -1) + "յան").slice(0, 80);
+      return (first + "յան").slice(0, 80);
+    }
+    if (/[a-z]/i.test(first)) {
+      if (first.length > 2 && /ya$/i.test(first)) return (first + "n").slice(0, 80);
+      if (first.length > 2 && /y$/i.test(first)) return (first + "an").slice(0, 80);
+      if (first.length > 2 && /i$/i.test(first)) return (first.slice(0, -1) + "yan").slice(0, 80);
+      return (first + "yan").slice(0, 80);
+    }
+    return "";
+  }
+
   // Resolve descendants in parent-first order, including unsorted imports.
-  // Explicit surnames start a new line. Marriage links never transfer names.
+  // Explicit surnames AND lineage-founder auto surnames start a new line.
+  // Marriage links never transfer names.
   function fillSurnames(people) {
     const byId = new Map(people.filter(p => p && idStr(p.id)).map(p => [idStr(p.id), p]));
     const children = new Map();
@@ -244,7 +268,10 @@
     for (const person of byId.values()) {
       const parent = byId.get(idStr(person.fatherId)) || byId.get(idStr(person.motherId)) ||
         byId.get(idStr(person.parentId));
-      if (!parent || (person.autoLastName !== true && splitLegacyName(person).lastName)) {
+      const ln = splitLegacyName(person).lastName;
+      const isManual = person.autoLastName !== true && Boolean(ln);
+      const isLineageRoot = person.autoFromLineage === true && Boolean(ln);
+      if (!parent || isManual || isLineageRoot) {
         queue.push(person);
         continue;
       }
@@ -260,6 +287,9 @@
           child.lastName = lastName;
           child.name = composeName(child.firstName, lastName);
           child.autoLastName = true;
+          if (!lastName && child.autoFromLineage === true) {
+            delete child.autoFromLineage;
+          }
         }
         queue.push(child);
       }
@@ -572,8 +602,8 @@
     }
 
     const rootId = idStr(patriarchId);
-    const branchOfPerson = new Map(); // personId -> { key, name, color, founderId }
-    const branchDefs = new Map(); // key -> { key, name, color, founderId }
+    const branchOfPerson = new Map(); // personId -> branchDef
+    const branchDefs = new Map(); // key -> branchDef
 
     const rootKids = rootId ? (graph.childrenOf.get(rootId) || []) : [];
     rootKids.forEach((kid, idx) => {
@@ -585,14 +615,21 @@
         key: slug,
         name: saved?.name || founderName || slug,
         color: saved?.color || BRANCH_PALETTE[idx % BRANCH_PALETTE.length],
-        founderId: kidId,
+        founderId: saved?.founderId ? idStr(saved.founderId) : kidId,
+        isSonLineage: normSex(kid) === "M",
+        surname: String(saved?.surname || "").trim(),
+        autoSurname: saved?.autoSurname === true,
+        customName: saved?.customName === true,
+        customColor: saved?.customColor === true,
+        autoCreated: saved?.autoCreated === true,
       };
       branchDefs.set(slug, def);
       branchOfPerson.set(kidId, def);
     });
 
     // BFS downward from each branch founder (never double-assigning if reachable via 2 lines)
-    for (const [slug, def] of branchDefs.entries()) {
+    for (const [, def] of branchDefs.entries()) {
+      if (!def.founderId) continue;
       const queue = [def.founderId];
       const seen = new Set([def.founderId]);
       while (queue.length) {
@@ -615,7 +652,7 @@
       }
     }
 
-    // Fallback for any orphan people with explicit clan field
+    // Fallback for any orphan people or saved custom branches
     for (const p of graph.list) {
       const id = idStr(p.id);
       if (id === rootId || branchOfPerson.has(id)) continue;
@@ -627,13 +664,231 @@
           key: slug,
           name: saved?.name || slug,
           color: saved?.color || hashColor(slug),
-          founderId: null,
+          founderId: saved?.founderId ? idStr(saved.founderId) : null,
+          isSonLineage: false,
+          surname: String(saved?.surname || "").trim(),
+          autoSurname: saved?.autoSurname === true,
+          customName: saved?.customName === true,
+          customColor: saved?.customColor === true,
+          autoCreated: saved?.autoCreated === true,
         });
       }
       branchOfPerson.set(id, branchDefs.get(slug));
     }
 
     return { branchDefs, branchOfPerson };
+  }
+
+  // Idempotently create one independent lineage entry per direct SON of the patriarch.
+  // Preserves custom names, colors, surnames, and existing manual clan assignments.
+  function ensureSonLineages(people, branches, savedRootId) {
+    const list = Array.isArray(people) ? people : [];
+    const curBranches = Array.isArray(branches) ? branches.map((b) => ({ ...b })) : [];
+    const graph = buildGraph(list);
+    const patriarch = pickPatriarch(graph, savedRootId);
+    if (!patriarch) {
+      return { people: list, branches: curBranches, patriarch: null, createdCount: 0, updatedCount: 0 };
+    }
+    const rootId = idStr(patriarch.id);
+    const sons = (graph.childrenOf.get(rootId) || []).filter((k) => normSex(k) === "M");
+    const byClan = new Map(curBranches.filter((b) => b && b.clan).map((b) => [String(b.clan), b]));
+    const usedColors = new Set(curBranches.map((b) => b?.color).filter(Boolean));
+    let createdCount = 0;
+    let updatedCount = 0;
+
+    for (let i = 0; i < sons.length; i++) {
+      const son = sons[i];
+      const sonId = idStr(son.id);
+      const slug = idStr(son.clan) || `branch-${sonId}`;
+      let br = byClan.get(slug);
+      if (!br) {
+        const freeColor = BRANCH_PALETTE.find((c) => !usedColors.has(c)) || BRANCH_PALETTE[i % BRANCH_PALETTE.length];
+        usedColors.add(freeColor);
+        const parts = splitLegacyName(son);
+        br = {
+          clan: slug,
+          name: parts.firstName || getFullName(son) || slug,
+          color: freeColor,
+          founderId: sonId,
+          autoCreated: true,
+          customName: false,
+          customColor: false,
+          surname: "",
+          autoSurname: false,
+        };
+        curBranches.push(br);
+        byClan.set(slug, br);
+        createdCount += 1;
+      } else if (!br.founderId) {
+        br.founderId = sonId;
+        updatedCount += 1;
+      }
+      if (!idStr(son.clan)) {
+        son.clan = slug;
+        updatedCount += 1;
+      }
+      // Assign empty descendant clan fields without overwriting explicitly reassigned clans.
+      const q = [sonId];
+      const seen = new Set([sonId]);
+      while (q.length) {
+        const cur = q.shift();
+        for (const ch of graph.childrenOf.get(cur) || []) {
+          const cid = idStr(ch.id);
+          if (!cid || seen.has(cid) || cid === rootId) continue;
+          seen.add(cid);
+          if (!idStr(ch.clan)) {
+            ch.clan = slug;
+            updatedCount += 1;
+          }
+          q.push(cid);
+        }
+      }
+    }
+
+    return { people: list, branches: curBranches, patriarch, createdCount, updatedCount };
+  }
+
+  // Safely generate/apply lineage surnames ("-յան" or explicit branch.surname) down descendants.
+  // NEVER overwrites a manually supplied lastName (autoLastName !== true && non-empty).
+  function applyLineageSurnames(people, branches, savedRootId, opts = {}) {
+    const dryRun = Boolean(opts.dryRun);
+    const work = dryRun ? JSON.parse(JSON.stringify(people || [])) : (Array.isArray(people) ? people : []);
+    const graph = buildGraph(work);
+    const patriarch = pickPatriarch(graph, savedRootId);
+    const rootId = patriarch ? idStr(patriarch.id) : null;
+    const { branchDefs } = computeBranchMap(graph, rootId, branches);
+    const onlyKey = opts.onlyBranchKey ? String(opts.onlyBranchKey) : null;
+    const branchSurnames = {};
+
+    const beforeNames = new Map(work.filter((p) => p && idStr(p.id)).map((p) => [idStr(p.id), {
+      lastName: splitLegacyName(p).lastName,
+      name: getFullName(p),
+    }]));
+
+    for (const [key, def] of branchDefs.entries()) {
+      if (onlyKey && key !== onlyKey && def.founderId !== onlyKey) continue;
+      const founder = def.founderId ? graph.byId.get(def.founderId) : null;
+      if (!founder) continue;
+      const explicitSurname = String(def.surname || "").trim();
+      const useAutoGen = opts.generateFromName === true || def.autoSurname === true;
+      const generated = explicitSurname || (useAutoGen ? surnameFromName(splitLegacyName(founder).firstName) : "");
+      if (!generated) continue;
+      branchSurnames[key] = generated;
+
+      const fParts = splitLegacyName(founder);
+      const isManual = founder.autoLastName !== true && Boolean(fParts.lastName);
+      if (!isManual && (opts.overwriteAuto !== false || !fParts.lastName)) {
+        founder.firstName = fParts.firstName;
+        founder.lastName = generated;
+        founder.name = composeName(fParts.firstName, generated);
+        founder.autoLastName = true;
+        founder.autoFromLineage = true;
+      }
+    }
+
+    // Propagate updated surname roots down descendants (respecting every manual override!).
+    fillSurnames(work);
+
+    const changes = [];
+    for (const p of work) {
+      if (!p || !idStr(p.id)) continue;
+      const prev = beforeNames.get(idStr(p.id));
+      const nextLn = splitLegacyName(p).lastName;
+      if (prev && prev.lastName !== nextLn) {
+        changes.push({ id: idStr(p.id), name: getFullName(p), from: prev.lastName, to: nextLn });
+      }
+    }
+
+    return {
+      people: dryRun ? (people || []) : work,
+      changedCount: changes.length,
+      changes,
+      branchSurnames,
+    };
+  }
+
+  // Deterministic lineage filter shared by Desktop view-only mode, Mobile focus mode, and stats.
+  function filterPeopleByLineage(people, branches, savedRootId, lineageKey) {
+    const key = idStr(lineageKey);
+    if (!key) return null;
+    const graph = buildGraph(people);
+    const patriarch = pickPatriarch(graph, savedRootId);
+    const rootId = patriarch ? idStr(patriarch.id) : null;
+    const { branchDefs } = computeBranchMap(graph, rootId, branches);
+
+    let def = branchDefs.get(key) || null;
+    if (!def) {
+      for (const cand of branchDefs.values()) {
+        if (cand.founderId === key) { def = cand; break; }
+      }
+    }
+    if (!def) return null;
+
+    const memberIds = new Set();
+    if (def.founderId && graph.byId.has(def.founderId)) {
+      const q = [def.founderId];
+      memberIds.add(def.founderId);
+      while (q.length) {
+        const cur = q.shift();
+        for (const u of graph.unionsOf.get(cur) || []) {
+          if (u.partnerId && u.partnerId !== rootId && graph.byId.has(u.partnerId) && !memberIds.has(u.partnerId)) {
+            memberIds.add(u.partnerId);
+          }
+        }
+        for (const ch of graph.childrenOf.get(cur) || []) {
+          const cid = idStr(ch.id);
+          if (cid && cid !== rootId && !memberIds.has(cid)) {
+            memberIds.add(cid);
+            q.push(cid);
+          }
+        }
+      }
+    }
+
+    // Include explicitly tagged members of this lineage (excluding patriarch unless founder).
+    for (const p of graph.list) {
+      const pid = idStr(p.id);
+      if (idStr(p.clan) === def.key && (pid !== rootId || def.founderId === rootId)) {
+        memberIds.add(pid);
+      }
+    }
+
+    const subset = graph.list.filter((p) => memberIds.has(idStr(p.id)));
+    return {
+      key: def.key,
+      name: def.name,
+      color: def.color,
+      founderId: def.founderId,
+      rootId: def.founderId && memberIds.has(def.founderId) ? def.founderId : (subset[0] ? idStr(subset[0].id) : null),
+      branch: def,
+      memberIds,
+      people: subset,
+    };
+  }
+
+  function computeLineageStats(people, branches, savedRootId, lineageKey) {
+    const scoped = filterPeopleByLineage(people, branches, savedRootId, lineageKey);
+    if (!scoped) return null;
+    const stats = computeTreeStats(scoped.people, branches, scoped.rootId);
+    const surnameCounts = new Map();
+    for (const p of scoped.people) {
+      const ln = splitLegacyName(p).lastName;
+      if (!ln) continue;
+      surnameCounts.set(ln, (surnameCounts.get(ln) || 0) + 1);
+    }
+    const surnames = [...surnameCounts.entries()]
+      .sort((a, b) => (b[1] - a[1]) || a[0].localeCompare(b[0], "hy"))
+      .map(([surname, count]) => ({ surname, count }));
+    return {
+      ...stats,
+      key: scoped.key,
+      name: scoped.name,
+      color: scoped.color,
+      founderId: scoped.founderId,
+      founder: scoped.founderId ? stats.graph.byId.get(scoped.founderId) || null : null,
+      branch: scoped.branch,
+      surnames,
+    };
   }
 
   function computeTreeStats(people, branches, savedRootId) {
@@ -658,6 +913,12 @@
         name: def.name,
         color: def.color,
         founderId: def.founderId,
+        isSonLineage: Boolean(def.isSonLineage),
+        surname: def.surname || "",
+        autoSurname: Boolean(def.autoSurname),
+        customName: Boolean(def.customName),
+        customColor: Boolean(def.customColor),
+        autoCreated: Boolean(def.autoCreated),
         total: 0,
         male: 0,
         female: 0,
@@ -723,6 +984,12 @@
         name: b.name,
         color: b.color,
         founderId: b.founderId,
+        isSonLineage: b.isSonLineage,
+        surname: b.surname,
+        autoSurname: b.autoSurname,
+        customName: b.customName,
+        customColor: b.customColor,
+        autoCreated: b.autoCreated,
         total: b.total,
         male: b.male,
         female: b.female,
@@ -884,6 +1151,7 @@
     getFullName,
     composeName,
     splitLegacyName,
+    surnameFromName,
     fillSurnames,
     patronymicFromFather,
     fillPatronymics,
@@ -892,6 +1160,10 @@
     pickPatriarch,
     computeGenerations,
     computeBranchMap,
+    ensureSonLineages,
+    applyLineageSurnames,
+    filterPeopleByLineage,
+    computeLineageStats,
     computeTreeStats,
     wouldCreateCycle,
     validateRelation,

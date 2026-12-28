@@ -399,7 +399,7 @@ export function validateAndNormalizeTree(
       }
     }
 
-    cleanPeople.push({
+    const cleanPerson: Record<string, unknown> = {
       ...p,
       id,
       name,
@@ -433,7 +433,11 @@ export function validateAndNormalizeTree(
       documents,
       note,
       clan: hasExplicitStringId(p.clan) ? String(p.clan).trim().slice(0, 80) : null,
-    });
+    };
+    if (typeof p.autoLastName === "boolean") cleanPerson.autoLastName = p.autoLastName;
+    if (typeof p.autoFromLineage === "boolean") cleanPerson.autoFromLineage = p.autoFromLineage;
+    if (typeof p.autoPatronymic === "boolean") cleanPerson.autoPatronymic = p.autoPatronymic;
+    cleanPeople.push(cleanPerson);
   }
 
   // Also collect optional top-level GEDCOM-style unions array
@@ -619,7 +623,11 @@ export function validateAndNormalizeTree(
     };
     const founderId = hasExplicitStringId(obj.founderId);
     if (founderId) outBranch.founderId = founderId;
+    const surname = cleanStr(obj.surname, 80);
+    if (surname) outBranch.surname = surname;
+    if (obj.autoSurname === true) outBranch.autoSurname = true;
     if (obj.customName === true) outBranch.customName = true;
+    if (obj.customColor === true) outBranch.customColor = true;
     if (obj.autoCreated === true) outBranch.autoCreated = true;
     cleanBranches.push(outBranch);
   }

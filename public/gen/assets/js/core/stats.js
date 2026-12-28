@@ -211,25 +211,27 @@
   }
 
   function runMobile() {
-    const stats = window.FTKinship.computeTreeStats(
+    const K = window.FTKinship;
+    const stats = K.computeTreeStats(
       getPeople(), getBranches(), window.FTAppState?.getRootId?.() || localStorage.getItem("ft_root_id_v1")
     );
     setText("stTotal", stats.total);
     setText("stAlive", stats.alive);
     setText("stMale", stats.male);
     setText("stFemale", stats.female);
-    setText("stDeadNote", "(" + stats.deceased + " մահացած)");
-    setText("stSub", stats.generationsCount + " սերունդ · " + stats.branchCount + " ճյուղ");
+    setText("stDeadNote", `(${stats.deceased} ${t("deadShort")})`);
+    setText("stSub", `${stats.generationsCount} ${t("genLabelShort")} · ${stats.branchCount} ${t("branchSuffix")}`);
 
     const mount = document.getElementById("stClans");
     mount.replaceChildren();
     if (!stats.branches.length) {
       const empty = document.createElement("div");
       empty.className = "st-empty";
-      empty.textContent = "Դեռ ճյուղեր չկան։";
+      empty.textContent = t("noData");
       mount.appendChild(empty);
     }
     for (const branch of stats.branches) {
+      const ls = K.computeLineageStats(getPeople(), getBranches(), window.FTAppState?.getRootId?.() || localStorage.getItem("ft_root_id_v1"), branch.key);
       const row = document.createElement("div");
       row.className = "st-clan";
       row.style.borderLeft = "4px solid " + branch.color;
@@ -238,8 +240,15 @@
       name.textContent = branch.name;
       const meta = document.createElement("div");
       meta.className = "st-clan-meta";
-      meta.textContent = branch.total + " մարդ · " + branch.male + " տղամարդ · " + branch.female + " կին";
+      meta.textContent = `${branch.total} ${t("statsTotal").toLowerCase()} · ${branch.alive} ${t("aliveShort")} · ${branch.deceased} ${t("deadShort")} · ${branch.male} ${t("maleShort")} / ${branch.female} ${t("femaleShort")} · ${branch.generations} ${t("genLabelShort")}`;
       row.append(name, meta);
+      if (ls?.surnames?.length) {
+        const sur = document.createElement("div");
+        sur.className = "st-clan-meta";
+        sur.style.marginTop = "2px";
+        sur.textContent = `${t("lineageTopSurnames")}: ` + ls.surnames.slice(0, 3).map((s) => `${s.surname} (${s.count})`).join(", ");
+        row.appendChild(sur);
+      }
       mount.appendChild(row);
     }
   }

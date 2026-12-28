@@ -13,13 +13,100 @@
       return lm === "radial" || lm === "fan";
     };
     const isOverview = () => !isRadialLike() && scale < 0.42;
+    const map = document.getElementById("scheme-map");
+    const atlas = document.createElement("canvas");
+    let mapView, space;
+
+    // Cache one miniature per layout. Panning only moves the viewport rectangle.
+    function buildMap(bb) {
+      mapView = null;
+      if (!map || isRadialLike()) return;
+      const hint = window.FTI18N.t("schemeMap");
+      map.title = hint;
+      map.setAttribute("aria-label", hint);
+      const ratio = Math.min((map.width - 28) / bb.width, (map.height - 28) / bb.height);
+      const x = map.width / 2 - (bb.x + bb.width / 2) * ratio;
+      const y = map.height / 2 - (bb.y + bb.height / 2) * ratio;
+      atlas.width = map.width;
+      atlas.height = map.height;
+      const ctx = atlas.getContext("2d");
+      const { width, height } = window.FTScheme;
+      for (const node of viewport.querySelectorAll(".node")) {
+        const pt = window.FT_NODE_POS.get(node.dataset.personId);
+        if (!pt) continue;
+        ctx.fillStyle = node.style.getPropertyValue("--branch");
+        ctx.fillRect(x + (pt.x - width / 2) * ratio, y + (pt.y - height / 2) * ratio,
+          width * ratio, Math.max(2, height * ratio));
+      }
+      mapView = { ratio, x, y };
+    }
+
+    function drawMap() {
+      if (!map) return;
+      map.hidden = !mapView || scale <= fit * 1.1;
+      if (map.hidden) return;
+      const ctx = map.getContext("2d");
+      const { ratio, x, y } = mapView;
+      ctx.clearRect(0, 0, map.width, map.height);
+      ctx.globalAlpha = 0.72;
+      ctx.drawImage(atlas, 0, 0);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "#9bfce62e";
+      ctx.strokeStyle = "#edfffc";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.rect(x + (space.left - tx) / scale * ratio, y + (space.top - ty) / scale * ratio,
+        space.w / scale * ratio, space.h / scale * ratio);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    function jump(e) {
+      if (!mapView) return;
+      const rect = map.getBoundingClientRect();
+      const { x, y, ratio } = mapView;
+      mode = "manual";
+      const px = ((e.clientX - rect.left) / rect.width * map.width - x) / ratio;
+      const py = ((e.clientY - rect.top) / rect.height * map.height - y) / ratio;
+      tx = space.cx - px * scale;
+      ty = space.cy - py * scale;
+      // Clicking empty space lands on the nearest family. Dragging stays smooth.
+      if (e.type !== "pointermove") {
+        let distance = Infinity, nearest;
+        for (const pt of window.FT_NODE_POS.values()) {
+          const d = (pt.x - px) ** 2 + (pt.y - py) ** 2;
+          if (d < distance) { distance = d; nearest = pt; }
+        }
+        if (nearest) {
+          tx = space.cx - nearest.x * scale;
+          ty = space.cy - nearest.y * scale;
+        }
+      }
+      apply();
+    }
+    map?.addEventListener("pointerdown", e => {
+      map.setPointerCapture(e.pointerId);
+      jump(e);
+    });
+    map?.addEventListener("pointermove", e => { if (map.hasPointerCapture(e.pointerId)) jump(e); });
+    map?.addEventListener("pointerup", jump);
+    map?.addEventListener("keydown", e => {
+      const offset = {ArrowLeft:[1,0], ArrowRight:[-1,0], ArrowUp:[0,1], ArrowDown:[0,-1]}[e.key];
+      if (!offset) return;
+      e.preventDefault();
+      mode = "manual";
+      tx += space.w * offset[0] / 2;
+      ty += space.h * offset[1] / 2;
+      apply();
+    });
 
     function apply() {
       viewport.setAttribute("transform", `translate(${tx.toFixed(1)},${ty.toFixed(1)}) scale(${scale.toFixed(4)})`);
       viewport.classList.toggle("tree-overview", isOverview());
       viewport.classList.toggle("radial-far", isRadialLike() && scale < 0.30);
+      drawMap();
       if (toggle) {
-        toggle.hidden = fit >= 0.92 && mode !== "manual";
+        toggle.hidden = mode !== "manual" && fit >= (isRadialLike() ? 0.92 : 0.9);
         const action = mode === "fit" ? "treeReadable" : "backToFullTree";
         const span = toggle.querySelector("span");
         const out = toggle.querySelector("output");
@@ -46,12 +133,17 @@
     function layout(nextMode) {
       const lm = currentLayout();
       // A data redraw must not undo a pan, zoom or search focus.
-      const resolved = nextMode ?? (lastLayout && lastLayout !== lm ? "fit" : mode);
+      const home = lm === "scheme" ? "read" : "fit";
+      const changedLayout = lastLayout !== lm && (lastLayout !== undefined || mode !== "manual");
+      const resolved = nextMode ?? (changedLayout ? home : mode);
       viewport.classList.remove("tree-overview", "radial-far");
       let bb;
       try { bb = viewport.getBBox(); } catch { return; }
       const w = container.clientWidth, h = container.clientHeight;
-      if (!bb.width || !bb.height || !w || !h) return;
+      if (!bb.width || !bb.height || !w || !h) {
+        if (map) map.hidden = true;
+        return;
+      }
       mode = resolved;
       lastLayout = lm;
 
@@ -80,8 +172,10 @@
       fit = Math.max(0.02, Math.min(1.14, chosenFit * 0.93));
       const centerX = pickAbove ? w / 2 : sideLeft + sideW / 2;
       const centerY = pickAbove ? aboveTop + aboveH / 2 : top + sideH / 2;
+      space = {left:sideLeft, top, w:sideW, h:sideH, cx:sideLeft + sideW / 2, cy:top + sideH / 2};
+      buildMap(bb);
 
-      if (mode === "fit") {
+      if (mode === "fit" || (lm === "scheme" && mode === "read" && fit >= 0.9)) {
         scale = fit;
         tx = centerX - (bb.x + bb.width / 2) * scale;
         ty = centerY - (bb.y + bb.height / 2) * scale;
@@ -92,16 +186,26 @@
           tx = w / 2 - 0 * scale;
           ty = (lm === "fan" ? h * 0.72 : h / 2) - 0 * scale;
         } else {
-          scale = Math.max(0.82, Math.min(1.06, fit < 0.7 ? 0.92 : fit));
-          const root = window.FT_TREE_SHIFT || { x: 0, y: 0 };
-          tx = w / 2 - root.x * scale;
-          ty = Math.max(top + 80, Math.min(h * 0.34, centerY - (bb.y + 120) * scale)) - root.y * scale;
+          scale = 1;
+          const root = window.FT_TREE_SHIFT;
+          tx = space.cx - root.x * scale;
+          ty = top + 78 - root.y * scale;
         }
       }
       apply();
     }
 
-    function reset() { layout("fit"); }
+    function showBranch(id, opening) {
+      const pt = window.FT_NODE_POS?.get(String(id));
+      if (!pt || !space || isRadialLike()) return;
+      if (!opening && fit >= 0.9) return reset();
+      mode = "manual";
+      scale = Math.max(0.94, Math.min(scale, 1.15));
+      tx = space.cx - pt.x * scale;
+      ty = (opening ? space.top + 74 : space.cy) - pt.y * scale;
+      apply();
+    }
+    function reset() { layout(isRadialLike() ? "fit" : "read"); }
     function autoFitBottom() { layout("fit"); }
     toggle?.addEventListener("click", () => layout(mode === "fit" ? "read" : "fit"));
     window.addEventListener("resize", () => layout(mode === "manual" ? undefined : mode));
@@ -206,6 +310,7 @@
       centerToContent: reset,
       autoFitBottom,
       layout,
+      showBranch,
       focus,
       isOverview,
       zoomIn() { zoomAt(1.18, container.clientWidth / 2, container.clientHeight / 2); },

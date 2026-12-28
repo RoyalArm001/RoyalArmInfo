@@ -60,7 +60,7 @@
     return rootId;
   }
 
-  function renderShareBanner(mode, label) {
+  function renderShareBanner(mode, label, scopeName) {
     document.body.dataset.shareMode = mode;
     let banner = document.getElementById("share-banner");
     if (!banner) {
@@ -75,7 +75,10 @@
     const text = document.createElement("span");
     const modeKey = mode === "edit" ? "shareBannerEdit" : "shareBannerView";
     const prefix = window.FTI18N?.t ? window.FTI18N.t(modeKey) : (mode === "edit" ? "Խմբագրման հղում" : "Դիտման հղում");
-    text.textContent = label ? `${prefix} · ${label}` : prefix;
+    const parts = [prefix];
+    if (scopeName) parts.push(scopeName);
+    if (label && label !== scopeName) parts.push(label);
+    text.textContent = parts.join(" · ");
     banner.append(dot, text);
   }
 
@@ -139,14 +142,18 @@
       }];
       const branches = data.branches || [];
       lastKnownUpdatedAt = typeof data.updatedAt === "number" ? data.updatedAt : null;
+      const shareScopeClan = typeof data.scopeClan === "string" && data.scopeClan.trim() ? data.scopeClan.trim() : null;
+      const shareScopeName = typeof data.scopeName === "string" && data.scopeName.trim() ? data.scopeName.trim() : "";
       const shareUser = {
         id: "share",
         username: "",
         fullName: data.ownerName || "Տոհմածառ",
         role: shareMode === "edit" ? "user" : "viewer",
-        allowedClans: shareMode === "edit" ? ["*"] : [],
+        allowedClans: shareMode === "edit" ? (shareScopeClan ? [shareScopeClan] : ["*"]) : [],
         shareMode,
         shareLabel: data.label || "",
+        scopeClan: shareScopeClan,
+        scopeName: shareScopeName,
       };
       sessionStorage.setItem(keys[0], JSON.stringify(shareUser));
       sessionStorage.setItem(keys[1], JSON.stringify(people));
@@ -155,7 +162,7 @@
       userId = "share";
       window.FT.people = people;
       window.FT.branches = branches;
-      renderShareBanner(shareMode, data.label || "");
+      renderShareBanner(shareMode, data.label || "", shareScopeName);
       document.getElementById("account-loading")?.remove();
       document.documentElement.removeAttribute("data-loading");
       window.dispatchEvent(new Event("ft:people"));

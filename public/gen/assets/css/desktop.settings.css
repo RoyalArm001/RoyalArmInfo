@@ -3,10 +3,16 @@
   --mint: #99efd1;
   --muted: #acc4c6;
   --line: #294249;
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
   background: rgb(3 11 18 / 63%) !important;
   backdrop-filter: blur(9px) !important;
   color-scheme: dark;
 }
+#usersModal.hidden { display: none !important; }
 #usersModal * {box-sizing:border-box}
 #usersModal .modal-card {
   width:min(880px, 96vw);
@@ -144,6 +150,192 @@
 #usersModal #set-import-file {padding:12px;width:100%;background:#162c34;border:1px dashed #456268;border-radius:10px}
 #usersModal li {padding:9px 0}
 #usersModal li::marker {color:var(--mint)}
+
+/* Lineage & Clan Settings Tab */
+#usersModal .ln-head-card {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+  padding:14px 16px;
+  border-radius:14px;
+  background:linear-gradient(125deg, #163a3e, #122731);
+  border:1px solid #2e5960;
+  margin-bottom:14px;
+}
+#usersModal .ln-head-card strong {display:block;font-size:15px;color:#f3fcfa}
+#usersModal .ln-head-meta {display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#usersModal .ln-pill {
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  padding:4px 10px;
+  border-radius:999px;
+  font-size:12px;
+  font-weight:600;
+  background:rgba(153,239,209,.12);
+  color:var(--mint);
+  border:1px solid rgba(153,239,209,.28);
+}
+#usersModal .ln-toolbar {
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+  margin:0 0 12px;
+}
+#usersModal .ln-toolbar button {padding:8px 12px;font-size:12.5px}
+#usersModal .ln-list {
+  display:grid;
+  gap:12px;
+}
+#usersModal .ln-card {
+  display:grid;
+  gap:10px;
+  padding:14px 15px;
+  border-radius:14px;
+  background:#142831;
+  border:1px solid var(--line);
+  border-left:4px solid var(--ln-color, #55C9A5);
+}
+#usersModal .ln-card-top {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  flex-wrap:wrap;
+}
+#usersModal .ln-card-title {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  min-width:0;
+}
+#usersModal .ln-dot {
+  width:12px;
+  height:12px;
+  border-radius:50%;
+  flex:none;
+  background:var(--ln-color, #55C9A5);
+  box-shadow:0 0 10px rgba(255,255,255,.15);
+}
+#usersModal .ln-tag {
+  font-size:11px;
+  padding:2px 8px;
+  border-radius:999px;
+  background:#1e3a43;
+  color:#b6d3d6;
+  border:1px solid #35545e;
+}
+#usersModal .ln-grid {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;
+  gap:9px;
+  align-items:end;
+}
+#usersModal .ln-field {
+  display:grid;
+  gap:4px;
+  font-size:12px;
+  color:var(--muted);
+}
+#usersModal .ln-field input[type="text"] {
+  width:100%;
+  padding:8px 10px;
+  border-radius:9px;
+  border:1px solid #35525a;
+  background:#0d1f26;
+  color:#eff9f8;
+  font:500 13px/1.3 "Segoe UI", "Noto Sans Armenian", Arial, sans-serif;
+}
+#usersModal .ln-surname-row {
+  display:flex;
+  gap:6px;
+  align-items:center;
+}
+#usersModal .ln-surname-row input[type="text"] {flex:1;min-width:0}
+#usersModal .ln-mini-btn {
+  padding:7px 9px;
+  font-size:12px;
+  white-space:nowrap;
+}
+#usersModal .ln-color-inp {
+  width:42px;
+  height:35px;
+  padding:2px;
+  border-radius:9px;
+  border:1px solid #35525a;
+  background:#0d1f26;
+  cursor:pointer;
+}
+#usersModal .ln-stats-row {
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px 12px;
+  font-size:12px;
+  color:#c8dfe1;
+  font-variant-numeric:tabular-nums;
+}
+#usersModal .ln-stats-row b {color:#f0fafa}
+#usersModal .ln-surnames-row {
+  font-size:11.5px;
+  color:var(--muted);
+  overflow-wrap:anywhere;
+}
+#usersModal .ln-card-foot {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  flex-wrap:wrap;
+  padding-top:8px;
+  border-top:1px solid rgba(255,255,255,.07);
+}
+#usersModal .ln-check {
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  font-size:12.5px;
+  color:#cfe5e7;
+  cursor:pointer;
+  white-space:nowrap;
+}
+#usersModal .ln-check input[type="checkbox"] {
+  width:16px;
+  height:16px;
+  min-width:16px;
+  min-height:16px;
+  margin:0;
+  padding:0;
+  flex:none;
+  accent-color:var(--mint);
+}
+#usersModal .ln-card-actions {
+  display:flex;
+  gap:6px;
+  flex-wrap:wrap;
+}
+#usersModal .ln-card-actions button {
+  padding:6px 10px;
+  font-size:12px;
+}
+#toast {
+  bottom: 78px !important;
+  z-index: 1350 !important;
+}
+#usersModal .ln-save-bar {
+  display:flex;
+  gap:10px;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  margin-top:14px;
+  padding-top:12px;
+  border-top:1px solid var(--line);
+}
+@media (max-width:660px) {
+  #usersModal .ln-grid {grid-template-columns:1fr}
+}
 @media (max-width:780px) {
   #usersModal .set-wrap {grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
   #usersModal .set-tabs {flex-direction:row;padding:10px;gap:4px;border:0}

@@ -13,12 +13,12 @@
   <link rel="stylesheet" href="/gen/assets/css/ui.css?v=v5">
   <link rel="stylesheet" href="/gen/assets/css/anim.effects.css?v=v5">
   <link rel="stylesheet" href="/gen/assets/css/bg.presets.css?v=v5">
-  <link rel="stylesheet" href="/gen/assets/css/tree.css?v=v9">
+  <link rel="stylesheet" href="/gen/assets/css/tree.css?v=v11">
   <link rel="stylesheet" href="/gen/assets/css/splash.css?v=v5">
   <link rel="stylesheet" href="/gen/assets/css/themes/theme.colorful.css?v=v5">
   <link rel="stylesheet" href="/gen/assets/css/overrides.css?v=v5">
   <link rel="stylesheet" href="/gen/assets/css/ui.comfort.css?v=v5">
-  <link rel="stylesheet" href="/gen/assets/css/desktop.settings.css?v=2">
+  <link rel="stylesheet" href="/gen/assets/css/desktop.settings.css?v=4">
   <link rel="apple-touch-icon" href="/gen/img/icons/icon-192.png" />
 
   <script>
@@ -55,9 +55,9 @@
   <link rel="stylesheet" href="/gen/assets/css/desktop.mcp.css?v=1">
   <link rel="stylesheet" href="/gen/assets/css/desktop.profile.css?v=4">
   <link rel="stylesheet" href="/gen/assets/css/desktop.person.css?v=8">
-  <link rel="stylesheet" href="/gen/assets/css/desktop.share.css?v=1">
+  <link rel="stylesheet" href="/gen/assets/css/desktop.share.css?v=2">
   <script defer src="/gen/assets/js/mcp.js?v=3"></script>
-  <script defer src="/gen/assets/js/share.js?v=1"></script>
+  <script defer src="/gen/assets/js/share.js?v=2"></script>
 </head>
 <body>
 <div id="account-loading" role="status">Բացվում է ձեր տոհմածառը… <a href="/login">Մուտք</a></div>
@@ -79,6 +79,7 @@
     </svg>
   </div>
 
+  <canvas id="scheme-map" width="400" height="264" hidden tabindex="0" role="group"></canvas>
   <nav id="tree-layout-bar" aria-label="Տոհմածառի դասավորություն">
     <button type="button" data-layout="radial" aria-pressed="true">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
@@ -467,10 +468,10 @@
   </dialog>
 
   <script src="/gen/assets/js/store.js?v=v5"></script>
-  <script src="/gen/assets/js/core/i18n.js?v=v12"></script>
-  <script src="/gen/assets/js/core/kinship.js?v=v8"></script>
+  <script src="/gen/assets/js/core/i18n.js?v=v14"></script>
+  <script src="/gen/assets/js/core/kinship.js?v=v9"></script>
   <script src="/gen/assets/js/modules/users.js?v=v6"></script>
-  <script src="/gen/assets/js/modules/users-ui.js?v=v7"></script>
+  <script src="/gen/assets/js/modules/users-ui.js?v=v8"></script>
   <script src="/gen/assets/js/core/autobackup.js?v=v5"></script>
   <script src="/gen/assets/js/modules/title.banner.js?v=v7"></script>
   <script src="/gen/assets/js/ui/title.clock.ui.js?v=v5"></script>
@@ -478,13 +479,14 @@
   <script src="/gen/assets/js/core/app.state.js?v=v8"></script>
   <script src="/gen/assets/js/core/app.permissions.js?v=v5"></script>
   <script src="/gen/assets/js/ui/panel.ui.js?v=v10"></script>
-  <script src="/gen/assets/js/ui/legend.ui.js?v=v9"></script>
-  <script src="/gen/assets/js/modals/person.modal.js?v=v10"></script>
-  <script src="/gen/assets/js/modules/settings-ui.js?v=v7"></script>
-  <script src="/gen/assets/js/tree.js?v=v14"></script>
-  <script src="/gen/assets/js/interaction.js?v=v10"></script>
+  <script src="/gen/assets/js/ui/legend.ui.js?v=v11"></script>
+  <script src="/gen/assets/js/modals/person.modal.js?v=v11"></script>
+  <script src="/gen/assets/js/modules/settings-ui.js?v=v8"></script>
+  <script src="/gen/assets/js/core/scheme.js?v=1"></script>
+  <script src="/gen/assets/js/tree.js?v=v16"></script>
+  <script src="/gen/assets/js/interaction.js?v=v11"></script>
   <script src="/gen/assets/js/core/stats.js?v=v3"></script>
-  <script src="/gen/assets/js/core/app.boot.js?v=v11"></script>
+  <script src="/gen/assets/js/core/app.boot.js?v=v12"></script>
   <script src="/gen/assets/js/bg.preset.js?v=v5"></script>
   <script src="/gen/assets/js/app.js?v=v5"></script>
   <script src="/gen/assets/js/ui/modal.behavior.js?v=v5"></script>

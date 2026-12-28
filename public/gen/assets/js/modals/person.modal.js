@@ -437,6 +437,7 @@
       const motherId = parentSex === "F" ? parentId : null;
       if (automatic && d.patronymic === automatic) d.autoPatronymic = true;
       if (defLastName && d.lastName === defLastName) d.autoLastName = true;
+      else if (d.lastName && d.lastName !== defLastName) d.autoLastName = false;
 
       const childDraft = { birthYear: d.birthYear, birthDate: d.birthDate, deathYear: d.deathYear, deathDate: d.deathDate };
       if (fatherId) {
@@ -454,8 +455,9 @@
 
       const id = nextId(arr);
       const { unionMeta, clanName, birthYearRaw, deathYearRaw, ...personFields } = d;
-      const clan = isDirectChildOfPatriarch
-        ? ensureBranchForChild(id, d.name, clanName)
+      const isPatriarchSon = isDirectChildOfPatriarch && d.sex === "M";
+      const clan = isPatriarchSon || (isDirectChildOfPatriarch && clanName)
+        ? ensureBranchForChild(id, d.firstName || d.name, clanName)
         : (parent.clan || null);
 
       const sibCount = arr.filter((p) => p && ((fatherId && p.fatherId === fatherId) || (motherId && p.motherId === motherId) || p.parentId === parentId)).length;
@@ -667,7 +669,10 @@
       for (const f of scalarFields) {
         if (d[f] !== initialSnap[f]) {
           next[f] = d[f];
-          if (f === "lastName") next.autoLastName = !d[f];
+          if (f === "lastName") {
+            next.autoLastName = !d[f];
+            if (d[f]) delete next.autoFromLineage;
+          }
           if (f === "patronymic") next.autoPatronymic = !d[f];
           if (f === "sex") next.gender = d.sex ? d.sex.toLowerCase() : "";
         }

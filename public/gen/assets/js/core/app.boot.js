@@ -24,11 +24,18 @@
     const sb = $("#share-banner");
     if (sb && document.body.dataset.shareMode) {
       const m = document.body.dataset.shareMode;
-      const lbl = window.FTAppState?.getSession?.()?.shareLabel || "";
+      const sess = window.FTAppState?.getSession?.();
+      const lbl = sess?.shareLabel || "";
+      const scopeName = sess?.scopeName || "";
       const prefix = t(m === "edit" ? "shareBannerEdit" : "shareBannerView");
+      const parts = [prefix];
+      if (scopeName) parts.push(scopeName);
+      if (lbl && lbl !== scopeName) parts.push(lbl);
       const span = sb.querySelector("span:last-child");
-      if (span) span.textContent = lbl ? `${prefix} · ${lbl}` : prefix;
+      if (span) span.textContent = parts.join(" · ");
     }
+    // Refresh Settings tab labels & lineage panel on language switch
+    window.FTSettingsUI?.refresh?.();
     // Re-render live views so dynamic labels update immediately
     window.FTApp?.redraw?.();
     if ($("#panel") && !$("#panel").classList.contains("hidden") && window.FTAppSelectedPerson) {

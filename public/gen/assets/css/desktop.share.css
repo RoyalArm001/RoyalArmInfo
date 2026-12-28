@@ -298,6 +298,20 @@ body.gen-light #sh-dialog .sh-item {
   background: rgba(251, 191, 36, 0.18);
   color: #fcd34d;
 }
+#sh-dialog .sh-scope-badge {
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+}
+#sh-dialog .sh-scope-badge[data-scoped="0"] {
+  background: rgba(148, 163, 184, 0.16);
+  color: #cbd5e1;
+}
+body.gen-light #sh-dialog .sh-scope-badge {
+  color: #0369a1;
+}
+body.gen-light #sh-dialog .sh-scope-badge[data-scoped="0"] {
+  color: #475569;
+}
 body.gen-light #sh-dialog .sh-badge {
   color: #065f46;
 }

@@ -18,6 +18,10 @@
   window.FTMobileUI = window.FTMobileUI || {};
 
   const K = window.FTKinship;
+  const tr = (k, ...a) => (window.FTI18N?.t ? window.FTI18N.t(k, ...a) : k);
+  let activeLineageKey = null; // strict mobile lineage filter
+  let shareScopeTarget = null; // { key, name } | null
+
   const LS = {
     PEOPLE: 'ft_people_v1',
     FOCUS:  'ft_mobile_focus_id_v1',
@@ -62,6 +66,230 @@
   function writeBool(key, on){ try{ localStorage.setItem(key, on ? '1':'0'); }catch{} }
 
   // ----- Account data -----
+  function getBranches(){
+    const list = jparse(sessionStorage.getItem('ft_branches_v1'), []);
+    return Array.isArray(list) ? list : (window.FT?.branches || []);
+  }
+
+  function applyMobileLang(lang){
+    const safeLang = (lang === 'en' || lang === 'ru') ? lang : 'hy';
+    document.documentElement.lang = safeLang;
+    try { localStorage.setItem('ft_lang_v1', safeLang); } catch {}
+    document.querySelectorAll('[data-gen-i18n]').forEach(el=>{
+      const k = el.getAttribute('data-gen-i18n');
+      if(k && window.FTI18N) el.textContent = window.FTI18N.t(k);
+    });
+    const sel = $('#mLangSelect');
+    if(sel) sel.value = safeLang;
+    const ac = $('#mLnAutoCreate');
+    if(ac) ac.textContent = '+ ' + tr('lineageAutoCreate');
+    const as = $('#mLnAutoSurnames');
+    if(as) as.textContent = tr('lineageAutoSurnames');
+    renderMobileLineageDrawer();
+    renderFocusTree();
+  }
+
+  function getActiveScopedTree(people){
+    if(!activeLineageKey) return null;
+    const branches = getBranches();
+    const rootId = localStorage.getItem('ft_root_id_v1') || null;
+    const scoped = K.filterPeopleByLineage(people, branches, rootId, activeLineageKey);
+    if(!scoped || !scoped.people.length){
+      activeLineageKey = null;
+      return null;
+    }
+    return scoped;
+  }
+
+  function syncMobileLineageChip(scoped){
+    const chip = $('#mLineageChip');
+    if(!chip) return;
+    if(!scoped){ chip.hidden = true; return; }
+    chip.hidden = false;
+    chip.querySelector('.m-lc-dot').style.background = scoped.color || '#55C9A5';
+    chip.querySelector('.m-lc-text').textContent = `${scoped.name} · ${scoped.people.length}`;
+  }
+
+  function openMobileShare(clanKey, clanName){
+    if(!isAdminOn()) { toast('Նախ մուտք գործեք։'); return; }
+    shareScopeTarget = clanKey ? { key: clanKey, name: clanName || clanKey } : null;
+    const m = $('#mShareModal');
+    if(!m) return;
+    $('#mShareTitle').textContent = tr('mShareTitle');
+    $('#mShareScopeName').textContent = shareScopeTarget
+      ? `${tr('shareScopeLabel')}: ${shareScopeTarget.name}`
+      : `${tr('shareScopeLabel')}: ${tr('shareScopeAll')}`;
+    $('#mShareLabel').value = shareScopeTarget ? shareScopeTarget.name : '';
+    $('#mShareUrl').value = '';
+    $('#mShareResult').hidden = true;
+    openDrawer(false);
+    m.classList.add('is-open');
+    m.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('m-modal-open');
+  }
+
+  function closeMobileShare(){
+    const m = $('#mShareModal');
+    if(!m) return;
+    m.classList.remove('is-open');
+    m.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('m-modal-open');
+  }
+
+  async function submitMobileShare(){
+    const label = ($('#mShareLabel').value || '').trim();
+    if(!label) return toast(tr('shareLabelRequired'));
+    const mode = $('#mShareMode').value === 'edit' ? 'edit' : 'view';
+    const days = Number($('#mShareDays').value);
+    const btn = $('#mShareCreate');
+    btn.disabled = true;
+    try{
+      const payload = { action: 'create', label, mode, days };
+      if(shareScopeTarget?.key){
+        payload.scopeClan = shareScopeTarget.key;
+        payload.scopeName = shareScopeTarget.name;
+      }
+      const res = await fetch('/api/gen/share', {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(()=>({}));
+      if(!res.ok || !data?.ok || !data?.url){
+        return toast(data?.error || tr('shareErrGeneric'));
+      }
+      $('#mShareUrl').value = data.url;
+      $('#mShareResult').hidden = false;
+      toast(tr('shareCreatedTitle'));
+    }catch{
+      toast(tr('shareErrGeneric'));
+    }finally{
+      btn.disabled = false;
+    }
+  }
+
+  function renderMobileLineageDrawer(){
+    const pillsWrap = $('#mLineagePills');
+    const listWrap = $('#mLineageList');
+    const patEl = $('#mLineagePatriarch');
+    if(!pillsWrap || !listWrap) return;
+
+    const people = getPeople();
+    const branches = getBranches();
+    const savedRoot = localStorage.getItem('ft_root_id_v1') || null;
+    const stats = K.computeTreeStats(people, branches, savedRoot);
+    if(patEl){
+      patEl.textContent = stats.patriarch
+        ? `${tr('lineagePatriarch')}: ${K.getFullName(stats.patriarch)}`
+        : tr('lineageNoPatriarch');
+    }
+
+    pillsWrap.replaceChildren();
+    const allBtn = document.createElement('button');
+    allBtn.type = 'button';
+    allBtn.className = 'm-ln-pill' + (!activeLineageKey ? ' is-active' : '');
+    allBtn.textContent = `${tr('mAllTree')} (${stats.total})`;
+    allBtn.addEventListener('click', ()=>{
+      activeLineageKey = null;
+      resetView();
+      renderMobileLineageDrawer();
+      renderFocusTree();
+      openDrawer(false);
+    });
+    pillsWrap.appendChild(allBtn);
+
+    listWrap.replaceChildren();
+    for(const b of stats.branches){
+      const isAct = activeLineageKey && (activeLineageKey === b.key || activeLineageKey === String(b.founderId));
+      const pill = document.createElement('button');
+      pill.type = 'button';
+      pill.className = 'm-ln-pill' + (isAct ? ' is-active' : '');
+      const dot = document.createElement('span');
+      dot.className = 'dot';
+      dot.style.background = b.color || '#55C9A5';
+      pill.append(dot, document.createTextNode(`${b.name} (${b.total})`));
+      pill.addEventListener('click', ()=>{
+        activeLineageKey = b.key;
+        if(b.founderId) try{ localStorage.setItem(LS.FOCUS, String(b.founderId)); }catch{}
+        resetView();
+        renderMobileLineageDrawer();
+        renderFocusTree();
+        openDrawer(false);
+      });
+      pillsWrap.appendChild(pill);
+
+      const item = document.createElement('div');
+      item.className = 'm-ln-item';
+      item.style.setProperty('--ln-c', b.color || '#55C9A5');
+      const top = document.createElement('div');
+      top.className = 'm-ln-item-top';
+      const title = document.createElement('strong');
+      title.textContent = b.name;
+      const cnt = document.createElement('span');
+      cnt.className = 'm-ln-item-stats';
+      cnt.textContent = `${b.total} · ${b.male}${tr('maleShort')}/${b.female}${tr('femaleShort')} · ${b.generations}${tr('genLabelShort')}`;
+      top.append(title, cnt);
+
+      const editRow = document.createElement('div');
+      editRow.className = 'm-ln-item-edit';
+      const nameInp = document.createElement('input');
+      nameInp.type = 'text';
+      nameInp.maxLength = 120;
+      nameInp.value = b.name;
+      nameInp.placeholder = tr('lineageNameLabel');
+      const surInp = document.createElement('input');
+      surInp.type = 'text';
+      surInp.maxLength = 80;
+      surInp.value = b.surname || '';
+      surInp.placeholder = tr('lineageSurnamePlaceholder');
+      const colInp = document.createElement('input');
+      colInp.type = 'color';
+      colInp.value = /^#[0-9a-f]{6}$/i.test(b.color || '') ? b.color : '#55C9A5';
+      colInp.setAttribute('aria-label', tr('lineageColorLabel'));
+      editRow.append(nameInp, surInp, colInp);
+
+      const btns = document.createElement('div');
+      btns.className = 'm-ln-item-btns';
+      const saveBtn = document.createElement('button');
+      saveBtn.type = 'button';
+      saveBtn.className = 'primary';
+      saveBtn.textContent = tr('save');
+      saveBtn.addEventListener('click', ()=>{
+        const nextBranches = getBranches().map(x=>({...x}));
+        const idx = nextBranches.findIndex(x => String(x.clan) === String(b.key));
+        const nm = nameInp.value.trim() || b.key;
+        const sr = surInp.value.trim();
+        const entry = {
+          ...(idx >= 0 ? nextBranches[idx] : { clan: b.key, founderId: b.founderId }),
+          clan: b.key,
+          name: nm,
+          customName: true,
+          color: colInp.value,
+          customColor: true,
+          surname: sr,
+          autoSurname: Boolean(sr),
+        };
+        if(idx >= 0) nextBranches[idx] = entry;
+        else nextBranches.push(entry);
+        if(!setPeople(getPeople(), nextBranches)) return;
+        notifySave(tr('lineageSaved'));
+        renderMobileLineageDrawer();
+        renderFocusTree();
+      });
+
+      const shareBtn = document.createElement('button');
+      shareBtn.type = 'button';
+      shareBtn.textContent = tr('lineageShareBtn');
+      shareBtn.addEventListener('click', ()=>openMobileShare(b.key, nameInp.value.trim() || b.name));
+
+      btns.append(saveBtn, shareBtn);
+      item.append(top, editRow, btns);
+      listWrap.appendChild(item);
+    }
+  }
+
   function getPeople(){
     const list = jparse(sessionStorage.getItem(LS.PEOPLE), []);
     return Array.isArray(list) ? K.fillSurnames(list.filter(Boolean)) : [];
@@ -673,13 +901,28 @@ document.addEventListener('click', (e)=>{
     const siblings = graph.childrenOf.get(_addParentId) || [];
     let clan = parentObj.clan || null;
     const branches = jparse(sessionStorage.getItem('ft_branches_v1'), []) || [];
-    if (_addParentId === getRootId(people, graph)) {
+    if (_addParentId === getRootId(people, graph) && g === 'm') {
       clan = 'branch-' + id;
-      branches.push({clan, name, color:K.BRANCH_PALETTE[branches.length % K.BRANCH_PALETTE.length]});
+      const parts = K.splitLegacyName({name});
+      branches.push({
+        clan,
+        name: parts.firstName || name,
+        color: K.BRANCH_PALETTE[branches.length % K.BRANCH_PALETTE.length],
+        founderId: id,
+        autoCreated: true,
+        customName: false,
+        customColor: false,
+        surname: '',
+        autoSurname: false,
+      });
     }
+    const parentParts = K.splitLegacyName(parentObj);
+    const childParts = K.splitLegacyName({name});
     const child = {
       id,
       name,
+      firstName: childParts.firstName,
+      lastName: childParts.lastName,
       parentId: _addParentId,
       fatherId: role === 'M' ? _addParentId : null,
       motherId: role === 'F' ? _addParentId : null,
@@ -694,6 +937,7 @@ document.addEventListener('click', (e)=>{
       spouse,
       photoUrl,
       note,
+      autoLastName: Boolean(!childParts.lastName || (parentParts.lastName && childParts.lastName === parentParts.lastName)),
     };
 
     people.push(child);
@@ -808,9 +1052,12 @@ document.addEventListener('click', (e)=>{
   function renderFocusTree({highlightId}={}){
     const wrap = $('#mFocusTree');
     const nodes = $('#mFocusNodes');
-    const people = getPeople();
+    const fullPeople = getPeople();
+    const scoped = getActiveScopedTree(fullPeople);
+    syncMobileLineageChip(scoped);
+    const people = scoped ? scoped.people : fullPeople;
     const graph = K.buildGraph(people);
-    const id = getFocusId(people,graph);
+    const id = scoped && (!graph.byId.has(localStorage.getItem(LS.FOCUS))) ? scoped.rootId : getFocusId(people,graph);
     const focus = graph.byId.get(id);
     clearFocusTree();
     if(!focus) return;
@@ -879,7 +1126,9 @@ document.addEventListener('click', (e)=>{
   function renderSearch(q){
     const results = $('#mSearchResults');
     results.replaceChildren();
-    const people = getPeople();
+    const fullPeople = getPeople();
+    const scoped = getActiveScopedTree(fullPeople);
+    const people = scoped ? scoped.people : fullPeople;
     const graph = K.buildGraph(people);
     const pool = searchParent ? graph.childrenOf.get(searchParent) || [] : people;
     const query = q.trim().toLowerCase();
@@ -1000,15 +1249,59 @@ document.addEventListener('click', (e)=>{
     if(inp){
       inp.addEventListener('input', ()=>renderSearch(inp.value));
     }
+
+    $('#mLineageClear')?.addEventListener('click', ()=>{
+      activeLineageKey = null;
+      resetView();
+      renderMobileLineageDrawer();
+      renderFocusTree();
+    });
+    $('#mLangSelect')?.addEventListener('change', (e)=>applyMobileLang(e.target.value));
+    $('#mLnAutoCreate')?.addEventListener('click', ()=>{
+      const res = K.ensureSonLineages(getPeople().slice(), getBranches(), localStorage.getItem('ft_root_id_v1'));
+      if(!setPeople(res.people, res.branches)) return;
+      notifySave(tr('lineageCreatedMsg', res.createdCount));
+      renderMobileLineageDrawer();
+      renderFocusTree();
+    });
+    $('#mLnAutoSurnames')?.addEventListener('click', ()=>{
+      const curPeople = getPeople().slice();
+      const curBranches = getBranches().map(x=>({...x}));
+      const rootId = localStorage.getItem('ft_root_id_v1');
+      const preview = K.applyLineageSurnames(curPeople, curBranches, rootId, { generateFromName: true, dryRun: true });
+      if(!preview.changedCount) return toast(tr('lineageNoSurnamesMsg'));
+      if(!confirm(tr('lineageApplyConfirm', preview.changedCount))) return;
+      const nextBranches = curBranches.map(br=>({
+        ...br,
+        surname: br.surname || preview.branchSurnames[br.clan] || '',
+        autoSurname: br.autoSurname === true || Boolean(preview.branchSurnames[br.clan]),
+      }));
+      const res = K.applyLineageSurnames(curPeople, nextBranches, rootId, { generateFromName: true });
+      if(!setPeople(res.people, nextBranches)) return;
+      notifySave(tr('lineageUpdatedSurnamesMsg', res.changedCount));
+      renderMobileLineageDrawer();
+      renderFocusTree();
+    });
+    $('#mShareDim')?.addEventListener('click', closeMobileShare);
+    $('#mShareCancel')?.addEventListener('click', closeMobileShare);
+    $('#mShareCreate')?.addEventListener('click', submitMobileShare);
+    $('#mShareCopy')?.addEventListener('click', async ()=>{
+      const inp = $('#mShareUrl');
+      if(!inp?.value) return;
+      try { await navigator.clipboard.writeText(inp.value); toast(tr('shareCopied')); }
+      catch { inp.select(); toast(tr('shareCopyManual')); }
+    });
   }
 
   async function boot(){
     if (!await window.FTGenSync.ready) return;
     LS.FOCUS += ":" + window.FTGenSync.getUserId();
     applyPrefs();
+    try { applyMobileLang(localStorage.getItem('ft_lang_v1') || 'hy'); } catch {}
 
     initSwitches();
     initColorPickers();
+    renderMobileLineageDrawer();
     if(window.visualViewport){
       const viewport = window.visualViewport;
       function fitKeyboard(){
