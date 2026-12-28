@@ -140,12 +140,31 @@ test("filterPeopleByLineage and computeLineageStats isolate one lineage cleanly 
   assert.equal(scoped.people.some((p) => p.id === "M-0003"), false); // Hovsep excluded
 
   const ls = K.computeLineageStats(people, branches, "M-0001", "branch-M-0002");
-  assert.equal(ls.total, 6);
+  // Married-in wife M-0006 stays in scoped.people/tree data, but is excluded from list/stats headcounts.
+  assert.equal(ls.total, 5);
+  assert.equal(ls.excludedWives, 1);
   assert.equal(ls.male, 4);
-  assert.equal(ls.female, 2);
+  assert.equal(ls.female, 1); // Bloodline daughter M-0008 stays counted!
   assert.equal(ls.generationsCount, 4);
   assert.ok(ls.surnames.some((s) => s.surname === "Ստեփանյան" && s.count === 3));
   assert.ok(ls.surnames.some((s) => s.surname === "Կարապետյան" && s.count === 2));
+
+  // Married bloodline daughter stays counted; unflagged wife (union only, no parents) is excluded.
+  const extra = makeFixtureTree();
+  extra.push(
+    { id: "M-0012", firstName: "Մարիամ", lastName: "Պետրոսյան", name: "Մարիամ Պետրոսյան", sex: "F", fatherId: null, motherId: null, parentId: null, clan: null, unions: [] },
+    { id: "M-0013", firstName: "Սարգիս", lastName: "Գրիգորյան", name: "Սարգիս Գրիգորյան", sex: "M", isSpouseCard: true, fatherId: null, motherId: null, parentId: null, clan: null, unions: [] },
+  );
+  K.addUnionSymmetrical(extra, "M-0009", "M-0012", { status: "married" });
+  K.addUnionSymmetrical(extra, "M-0008", "M-0013", { status: "married" }); // daughter M-0008 marries
+  const eStats = K.computeTreeStats(extra, branches, "M-0001");
+  assert.equal(eStats.excludedWives, 2); // M-0006 + M-0012
+  assert.equal(eStats.total, extra.length - 2);
+  const stepBranch = eStats.branches.find((b) => b.key === "branch-M-0002");
+  assert.ok(stepBranch);
+  assert.equal(stepBranch.female, 1); // daughter M-0008 still counted, wives M-0006 & M-0012 excluded
+  assert.equal(eStats.graph.byId.has("M-0006"), true);
+  assert.equal(eStats.graph.byId.has("M-0012"), true);
 });
 
 test("scoped share links enforce zero-leak GET projection and safe isolated POST merges", async () => {

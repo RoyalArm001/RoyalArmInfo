@@ -971,7 +971,7 @@
     syncLayoutUi(totalCount);
   }
 
-  function syncFilterChip(scoped) {
+  function syncFilterChip(scoped, K, branches) {
     let chip = document.getElementById("lineage-filter-chip");
     if (!scoped) {
       if (chip) chip.hidden = true;
@@ -987,9 +987,12 @@
         window.FTLayout?.clearViewOnlyBranch?.();
       });
     }
+    const counted = K?.computeTreeStats
+      ? K.computeTreeStats(scoped.people, branches, scoped.rootId).total
+      : scoped.people.length;
     chip.hidden = false;
     chip.querySelector(".lfc-dot").style.background = scoped.color || "#55C9A5";
-    chip.querySelector(".lfc-text").textContent = `${tr("lineageFilterActive")} ${scoped.name} · ${tr("statsPeopleCount", scoped.people.length)}`;
+    chip.querySelector(".lfc-text").textContent = `${tr("lineageFilterActive")} ${scoped.name} · ${tr("statsPeopleCount", counted)}`;
     chip.querySelector(".lfc-clear").textContent = `× ${tr("lineageShowAll")}`;
   }
 
@@ -1019,7 +1022,7 @@
         scoped = null;
       }
     }
-    syncFilterChip(scoped);
+    syncFilterChip(scoped, K, branches);
 
     const graph = K.buildGraph(people);
     const chosenPatriarch = K.pickPatriarch(graph, effectiveSavedRoot);

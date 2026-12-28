@@ -891,6 +891,25 @@
     };
   }
 
+  /** Returns true for a wife who married into the family (no bloodline parents
+   * in this tree, never the patriarch). Bloodline daughters are never excluded. */
+  function isMarriedInWife(p, graph, patriarchId) {
+    if (!p) return false;
+    const id = idStr(p.id);
+    if (!id || id === idStr(patriarchId)) return false;
+    if (normSex(p) !== "F") return false;
+    const pInfo = graph?.parentsOf?.get(id);
+    if (pInfo && (pInfo.fatherId || pInfo.motherId || pInfo.legacyParentId)) return false;
+    if (p.isSpouseCard === true) return true;
+    const unions = graph?.unionsOf?.get(id) || [];
+    if (unions.length > 0) return true;
+    const children = graph?.childrenOf?.get(id) || [];
+    return children.some((ch) => {
+      const ci = graph?.parentsOf?.get(idStr(ch.id));
+      return Boolean(ci?.fatherId && ci.fatherId !== id);
+    });
+  }
+
   function computeTreeStats(people, branches, savedRootId) {
     const graph = buildGraph(people);
     const patriarch = pickPatriarch(graph, savedRootId);
@@ -898,7 +917,7 @@
     const gens = computeGenerations(graph, patriarchId);
     const { branchDefs, branchOfPerson } = computeBranchMap(graph, patriarchId, branches);
 
-    let male = 0, female = 0, unknownGender = 0, alive = 0, deceased = 0;
+    let male = 0, female = 0, unknownGender = 0, alive = 0, deceased = 0, excludedWives = 0;
     let maxGen = 0;
     let oldestLiving = null;
     let youngestPerson = null;
@@ -930,6 +949,10 @@
     }
 
     for (const p of graph.list) {
+      if (isMarriedInWife(p, graph, patriarchId)) {
+        excludedWives += 1;
+        continue;
+      }
       const id = idStr(p.id);
       const sx = normSex(p);
       const dead = isDeceased(p);
@@ -1010,7 +1033,8 @@
       patriarchId,
       generations: gens,
       branchOfPerson,
-      total: graph.list.length,
+      total: male + female + unknownGender,
+      excludedWives,
       male,
       female,
       unknownGender,
@@ -1140,6 +1164,7 @@
     UNION_STATUSES,
     normSex,
     isDeceased,
+    isMarriedInWife,
     parseYear,
     parseFullDate,
     isValidPartialDate,

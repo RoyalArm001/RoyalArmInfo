@@ -194,7 +194,9 @@ test("5-generation 56-person tree computes accurate generations, descendants, br
   assert.equal(normalized.unions.length, 12); // 2 + 3 + 5 + 2 unique marriages, deduplicated!
 
   const stats = K.computeTreeStats(normalized.people, normalized.branches, "M-0001");
-  assert.equal(stats.total, 56);
+  // 56 people in DB minus 9 married-in wives (excluded from list/stats headcounts) = 47.
+  assert.equal(stats.total, 47);
+  assert.equal(stats.excludedWives, 9);
   assert.equal(stats.generationsCount, 5);
   assert.equal(stats.patriarchId, "M-0001");
   assert.equal(stats.branchCount, 3);
@@ -210,18 +212,18 @@ test("5-generation 56-person tree computes accurate generations, descendants, br
   // Total blood descendants = 3 + 10 + 18 + 12 = 43 (spouses are NOT descendants!)
   assert.equal(patDesc.totalDescendants, 43);
 
-  // Both men AND women counted in branch stats! (Fixes legacy legend bug!)
+  // Both men AND bloodline women counted in branch stats; married-in wives excluded!
   const sumBranchTotals = stats.branches.reduce((a, b) => a + b.total, 0);
   const sumBranchFemales = stats.branches.reduce((a, b) => a + b.female, 0);
-  assert.equal(sumBranchTotals, 53); // 56 total minus Patriarch + his 2 wives = 53
-  assert.ok(sumBranchFemales > 15, `Expected women counted in branches, got ${sumBranchFemales}`);
+  assert.equal(sumBranchTotals, 46); // 47 counted minus Patriarch = 46 (2 patriarch wives + 7 branch wives excluded)
+  assert.ok(sumBranchFemales > 15, `Expected bloodline women counted in branches, got ${sumBranchFemales}`);
 
   // Male + Female + Unknown === Total
   assert.equal(stats.male + stats.female + stats.unknownGender, stats.total);
   assert.equal(stats.alive + stats.deceased, stats.total);
 
-  // Age, oldest living, youngest, average lifespan
-  assert.equal(stats.oldestLiving.person.id, "M-0005"); // born 1940, alive
+  // Age, oldest living, youngest, average lifespan (M-0005 is a married-in wife, excluded)
+  assert.equal(stats.oldestLiving.person.id, "M-0006");
   assert.equal(stats.youngestPerson.birthYear, 2025); // 2014 + 11
   assert.ok(stats.averageAge > 0 && stats.averageAge < 100);
   assert.ok(stats.averageLifespan > 50 && stats.averageLifespan < 100);
