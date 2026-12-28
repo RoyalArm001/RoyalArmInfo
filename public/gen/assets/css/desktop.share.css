@@ -1,4 +1,4 @@
-/* Desktop Share-by-Link dialog & active share banner */
+/* Desktop Share-by-Link dialog & active share banner — RoyalArm GEN */
 body[data-share-mode] :is(#btn-backup, #gm-open, #btn-share, #btn-users, #btn-logout) {
   display: none !important;
 }
@@ -49,213 +49,559 @@ body.gen-light #share-banner[data-mode="edit"] {
   color: #78350f;
 }
 
+/* Modal shell: fixed header + sleek internal scrolling body */
 #sh-dialog {
+  box-sizing: border-box;
   width: min(560px, calc(100vw - 24px));
-  max-height: min(86dvh, 760px);
+  max-height: min(88dvh, 780px);
   padding: 0;
-  border: 1px solid rgba(226, 232, 240, 0.16);
-  border-radius: 18px;
-  background: color-mix(in srgb, #0f1621 94%, var(--profile-deep, #0e2228));
-  color: #f1f5f9;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
-  font: 14px/1.45 "Segoe UI", "Noto Sans Armenian", Arial, sans-serif;
-  overflow: auto;
+  border: 1px solid rgba(148, 210, 224, 0.22);
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(13, 27, 40, 0.97) 0%, rgba(9, 19, 30, 0.98) 100%);
+  color: #eff7fa;
+  box-shadow: 0 28px 72px rgba(2, 8, 18, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  font: 14px/1.45 system-ui, "Segoe UI", "Noto Sans Armenian", sans-serif;
+  overflow: hidden;
+  color-scheme: dark;
+}
+#sh-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+#sh-dialog *,
+#sh-dialog *::before,
+#sh-dialog *::after {
+  box-sizing: border-box;
 }
 #sh-dialog::backdrop {
-  background: rgba(3, 8, 16, 0.65);
-  backdrop-filter: blur(4px);
+  background: rgba(3, 8, 16, 0.66);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 body.gen-light #sh-dialog {
-  background: #ffffff;
-  color: #182536;
-  border-color: rgba(15, 23, 42, 0.16);
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  color: #0f2336;
+  border-color: rgba(15, 23, 42, 0.14);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+  color-scheme: light;
 }
 
+/* Header */
 #sh-dialog .sh-head {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
   padding: 16px 20px;
-  border-bottom: 1px solid rgba(226, 232, 240, 0.12);
+  border-bottom: 1px solid rgba(148, 210, 224, 0.16);
+  background: rgba(255, 255, 255, 0.02);
 }
 body.gen-light #sh-dialog .sh-head {
-  border-bottom-color: rgba(15, 23, 42, 0.1);
+  border-bottom-color: rgba(15, 23, 42, 0.09);
+  background: rgba(15, 23, 42, 0.015);
+}
+#sh-dialog .sh-head-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+#sh-dialog .sh-mark {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  color: #7ee9c6;
+  background: rgba(85, 201, 165, 0.14);
+  border: 1px solid rgba(110, 231, 183, 0.36);
+}
+body.gen-light #sh-dialog .sh-mark {
+  color: #0f766e;
+  background: rgba(15, 118, 110, 0.10);
+  border-color: rgba(15, 118, 110, 0.28);
 }
 #sh-dialog .sh-head h2 {
   margin: 0;
   font-size: 17px;
   font-weight: 700;
+  line-height: 1.25;
+  color: inherit;
 }
 #sh-dialog .sh-head small {
   display: block;
+  margin-top: 2px;
   opacity: 0.72;
-  font-size: 12px;
+  font-size: 12.5px;
+}
+
+/* Override global button resets cleanly for #sh-close & all dialog buttons */
+#sh-dialog button {
+  appearance: none;
+  -webkit-appearance: none;
+  box-shadow: none;
+  transform: none;
+  font-family: inherit;
+}
+#sh-dialog button::before,
+#sh-dialog button::after {
+  display: none !important;
+  content: none !important;
 }
 #sh-dialog #sh-close {
-  width: 34px;
-  height: 34px;
+  flex: none;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  margin: 0;
   border-radius: 10px;
-  border: 1px solid rgba(226, 232, 240, 0.16);
-  background: transparent;
-  color: inherit;
-  font-size: 20px;
-  line-height: 1;
-  cursor: pointer;
-}
-#sh-dialog .sh-body {
-  padding: 18px 20px 20px;
+  border: 1px solid rgba(148, 210, 224, 0.22);
+  background: rgba(255, 255, 255, 0.04);
+  color: #dcebf2;
   display: grid;
-  gap: 16px;
+  place-items: center;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
+#sh-dialog #sh-close:hover {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(248, 113, 113, 0.55);
+  color: #fee2e2;
+}
+body.gen-light #sh-dialog #sh-close {
+  background: rgba(15, 23, 42, 0.04);
+  border-color: rgba(15, 23, 42, 0.14);
+  color: #334155;
+}
+body.gen-light #sh-dialog #sh-close:hover {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(220, 38, 38, 0.42);
+  color: #b91c1c;
+}
+
+/* Scrollable body with subtle themed scrollbar */
+#sh-dialog .sh-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 18px 20px 22px;
+  display: grid;
+  gap: 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 208, 224, 0.34) transparent;
+}
+#sh-dialog .sh-body::-webkit-scrollbar {
+  width: 8px;
+}
+#sh-dialog .sh-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+#sh-dialog .sh-body::-webkit-scrollbar-thumb {
+  background: rgba(148, 208, 224, 0.28);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+#sh-dialog .sh-body::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 208, 224, 0.48);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+body.gen-light #sh-dialog .sh-body {
+  scrollbar-color: rgba(15, 23, 42, 0.22) transparent;
+}
+body.gen-light #sh-dialog .sh-body::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.20);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+/* Status banner */
 #sh-dialog #sh-notice {
   font-size: 13px;
-  min-height: 0;
-  color: #55C9A5;
+  font-weight: 600;
+  padding: 9px 12px;
+  border-radius: 11px;
+  border: 1px solid rgba(85, 201, 165, 0.36);
+  background: rgba(85, 201, 165, 0.12);
+  color: #8af0cf;
 }
 #sh-dialog #sh-notice:empty {
   display: none;
 }
 #sh-dialog #sh-notice[data-kind="error"] {
-  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.42);
+  background: rgba(239, 68, 68, 0.13);
+  color: #fecaca;
+}
+body.gen-light #sh-dialog #sh-notice {
+  color: #0f766e;
+  background: rgba(15, 118, 110, 0.08);
+  border-color: rgba(15, 118, 110, 0.28);
 }
 body.gen-light #sh-dialog #sh-notice[data-kind="error"] {
   color: #b91c1c;
+  background: rgba(239, 68, 68, 0.08);
+  border-color: rgba(220, 38, 38, 0.28);
 }
 
-#sh-dialog .sh-form {
+/* Cards */
+#sh-dialog .sh-form,
+#sh-dialog .sh-secret,
+#sh-dialog .sh-list {
   display: grid;
   gap: 12px;
-  padding: 14px;
-  border-radius: 14px;
-  border: 1px solid rgba(226, 232, 240, 0.12);
+  padding: 16px;
+  border-radius: 15px;
+  border: 1px solid rgba(148, 210, 224, 0.16);
   background: rgba(255, 255, 255, 0.03);
 }
-body.gen-light #sh-dialog .sh-form {
-  border-color: rgba(15, 23, 42, 0.1);
-  background: rgba(15, 23, 42, 0.03);
+body.gen-light #sh-dialog .sh-form,
+body.gen-light #sh-dialog .sh-list {
+  border-color: rgba(15, 23, 42, 0.10);
+  background: rgba(15, 23, 42, 0.025);
 }
 #sh-dialog .sh-form h3,
 #sh-dialog .sh-list h3,
 #sh-dialog .sh-secret h3 {
-  margin: 0 0 2px;
-  font-size: 14px;
+  margin: 0;
+  font-size: 14.5px;
   font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Generated one-time URL panel */
+#sh-dialog .sh-secret {
+  gap: 10px;
+  border-color: rgba(85, 201, 165, 0.52);
+  background: linear-gradient(180deg, rgba(85, 201, 165, 0.12) 0%, rgba(16, 54, 52, 0.18) 100%);
+}
+#sh-dialog .sh-secret[hidden] {
+  display: none;
+}
+#sh-dialog .sh-secret-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#sh-dialog .sh-ok-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #55C9A5;
+  box-shadow: 0 0 0 4px rgba(85, 201, 165, 0.22);
+}
+#sh-dialog .sh-secret p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  opacity: 0.84;
+}
+#sh-dialog #sh-url {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(110, 231, 183, 0.34);
+  background: rgba(5, 11, 20, 0.72);
+  color: #e6fbf4;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12.2px;
+}
+body.gen-light #sh-dialog #sh-url {
+  background: #f0fdfa;
+  color: #0f3e3b;
+  border-color: rgba(15, 118, 110, 0.32);
+}
+#sh-dialog .sh-secret-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+#sh-dialog .sh-secret-actions .sh-primary {
+  flex: 1 1 auto;
+}
+
+/* Form fields */
+#sh-dialog .sh-row-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.9fr);
+  gap: 10px;
+}
+@media (max-width: 480px) {
+  #sh-dialog .sh-row-2,
+  #sh-dialog .sh-modes {
+    grid-template-columns: 1fr;
+  }
 }
 #sh-dialog label.sh-field {
   display: grid;
-  gap: 5px;
+  gap: 6px;
   font-size: 12.5px;
+  font-weight: 600;
+  color: #c8dce6;
+}
+body.gen-light #sh-dialog label.sh-field {
+  color: #334155;
 }
 #sh-dialog input[type="text"],
 #sh-dialog select {
   width: 100%;
-  box-sizing: border-box;
-  padding: 9px 11px;
+  min-height: 40px;
+  padding: 9px 12px;
   border-radius: 10px;
-  border: 1px solid rgba(226, 232, 240, 0.2);
-  background: rgba(7, 12, 20, 0.65);
+  border: 1px solid rgba(148, 210, 224, 0.22);
+  background: rgba(5, 11, 20, 0.62);
   color: inherit;
   font: inherit;
+  font-weight: 500;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+#sh-dialog input[type="text"]:focus,
+#sh-dialog select:focus {
+  border-color: #55C9A5;
+  box-shadow: 0 0 0 3px rgba(85, 201, 165, 0.16);
+}
+#sh-dialog option {
+  background: #0d1b28;
+  color: #eff7fa;
 }
 body.gen-light #sh-dialog input[type="text"],
 body.gen-light #sh-dialog select {
-  background: #f8fafc;
-  border-color: rgba(15, 23, 42, 0.2);
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.18);
+  color: #0f2336;
+}
+body.gen-light #sh-dialog option {
+  background: #ffffff;
+  color: #0f2336;
 }
 
+/* Mode selector cards */
 #sh-dialog .sh-modes {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 9px;
-}
-@media (max-width: 480px) {
-  #sh-dialog .sh-modes { grid-template-columns: 1fr; }
+  gap: 10px;
 }
 #sh-dialog .sh-mode-card {
   position: relative;
   display: grid;
-  gap: 3px;
-  padding: 11px 12px;
-  border-radius: 12px;
-  border: 1px solid rgba(226, 232, 240, 0.16);
-  background: rgba(255, 255, 255, 0.02);
+  gap: 6px;
+  align-content: start;
+  padding: 12px 13px;
+  border-radius: 13px;
+  border: 1px solid rgba(148, 210, 224, 0.18);
+  background: rgba(255, 255, 255, 0.025);
+  color: #e6f2f7;
   cursor: pointer;
-  transition: border-color 0.15s, background-color 0.15s;
+  transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+}
+#sh-dialog .sh-mode-card:hover {
+  border-color: rgba(148, 210, 224, 0.36);
 }
 #sh-dialog .sh-mode-card input {
   position: absolute;
   opacity: 0;
   pointer-events: none;
 }
+#sh-dialog .sh-mode-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#sh-dialog .sh-mode-top svg {
+  flex: none;
+  opacity: 0.85;
+}
 #sh-dialog .sh-mode-card strong {
   font-size: 13.5px;
+  flex: 1;
+}
+#sh-dialog .sh-mode-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid rgba(148, 210, 224, 0.35);
+  flex: none;
+  transition: border-color 0.16s ease, background 0.16s ease;
 }
 #sh-dialog .sh-mode-card small {
-  font-size: 11.5px;
-  opacity: 0.72;
-  line-height: 1.35;
+  font-size: 11.8px;
+  opacity: 0.74;
+  line-height: 1.4;
 }
 #sh-dialog .sh-mode-card:has(input:checked) {
   border-color: #55C9A5;
   background: rgba(85, 201, 165, 0.12);
+  box-shadow: 0 0 0 1px rgba(85, 201, 165, 0.25);
+}
+#sh-dialog .sh-mode-card:has(input:checked) .sh-mode-top svg {
+  color: #6ee7b7;
+}
+#sh-dialog .sh-mode-card:has(input:checked) .sh-mode-dot {
+  border-color: #55C9A5;
+  background: radial-gradient(circle, #55C9A5 0 48%, transparent 52%);
 }
 #sh-dialog .sh-mode-card[data-mode="edit"]:has(input:checked) {
   border-color: #fbbf24;
-  background: rgba(251, 191, 36, 0.11);
+  background: rgba(251, 191, 36, 0.10);
+  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.22);
+}
+#sh-dialog .sh-mode-card[data-mode="edit"]:has(input:checked) .sh-mode-top svg {
+  color: #fcd34d;
+}
+#sh-dialog .sh-mode-card[data-mode="edit"]:has(input:checked) .sh-mode-dot {
+  border-color: #fbbf24;
+  background: radial-gradient(circle, #fbbf24 0 48%, transparent 52%);
+}
+body.gen-light #sh-dialog .sh-mode-card {
+  border-color: rgba(15, 23, 42, 0.14);
+  background: #ffffff;
+  color: #0f2336;
+}
+body.gen-light #sh-dialog .sh-mode-card small {
+  color: #475569;
+  opacity: 1;
+}
+body.gen-light #sh-dialog .sh-mode-dot {
+  border-color: rgba(15, 23, 42, 0.28);
+}
+body.gen-light #sh-dialog .sh-mode-card:has(input:checked) {
+  border-color: #0f766e;
+  background: rgba(15, 118, 110, 0.07);
+  color: #0f3e3b;
+  box-shadow: 0 0 0 1px rgba(15, 118, 110, 0.22);
+}
+body.gen-light #sh-dialog .sh-mode-card:has(input:checked) .sh-mode-top svg {
+  color: #0f766e;
+}
+body.gen-light #sh-dialog .sh-mode-card:has(input:checked) .sh-mode-dot {
+  border-color: #0f766e;
+  background: radial-gradient(circle, #0f766e 0 48%, transparent 52%);
+}
+body.gen-light #sh-dialog .sh-mode-card[data-mode="edit"]:has(input:checked) {
+  border-color: #b45309;
+  background: rgba(245, 158, 11, 0.09);
+  color: #78350f;
+  box-shadow: 0 0 0 1px rgba(180, 83, 9, 0.22);
+}
+body.gen-light #sh-dialog .sh-mode-card[data-mode="edit"]:has(input:checked) .sh-mode-top svg {
+  color: #b45309;
+}
+body.gen-light #sh-dialog .sh-mode-card[data-mode="edit"]:has(input:checked) .sh-mode-dot {
+  border-color: #b45309;
+  background: radial-gradient(circle, #b45309 0 48%, transparent 52%);
 }
 
+/* Legal confirmation card */
+#sh-dialog .sh-confirm-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 11px;
+  border: 1px solid rgba(148, 210, 224, 0.16);
+  background: rgba(255, 255, 255, 0.025);
+  font-size: 12.2px;
+  line-height: 1.5;
+  color: #c9dde7;
+  cursor: pointer;
+}
+#sh-dialog .sh-confirm-card input[type="checkbox"] {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin: 2px 0 0;
+  accent-color: #55C9A5;
+  cursor: pointer;
+}
+#sh-dialog .sh-confirm-card a {
+  color: #7ee9c6;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+body.gen-light #sh-dialog .sh-confirm-card {
+  background: rgba(15, 23, 42, 0.02);
+  border-color: rgba(15, 23, 42, 0.12);
+  color: #334155;
+}
+body.gen-light #sh-dialog .sh-confirm-card a {
+  color: #0f766e;
+}
+
+/* Action buttons */
 #sh-dialog .sh-primary {
-  min-height: 38px;
-  padding: 8px 14px;
+  min-height: 40px;
+  padding: 9px 16px;
   border: 0;
-  border-radius: 10px;
-  background: #55C9A5;
-  color: #062119;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: linear-gradient(135deg, #55C9A5 0%, #3fb592 100%);
+  color: #042219;
   font-weight: 700;
   font-size: 13.5px;
   cursor: pointer;
+  transition: filter 0.15s ease, opacity 0.15s ease;
+}
+#sh-dialog .sh-primary:hover:not(:disabled) {
+  filter: brightness(1.07);
 }
 #sh-dialog .sh-primary:disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }
-#sh-dialog .sh-secret {
-  display: grid;
-  gap: 8px;
-  padding: 14px;
-  border-radius: 14px;
-  border: 1px solid rgba(85, 201, 165, 0.5);
-  background: rgba(85, 201, 165, 0.08);
-}
-#sh-dialog .sh-secret[hidden] {
-  display: none;
-}
-#sh-dialog .sh-secret p {
-  margin: 0;
-  font-size: 12.5px;
-  opacity: 0.85;
-}
-#sh-dialog .sh-secret-row {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-#sh-dialog #sh-url {
-  flex: 1 1 260px;
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 12px;
+#sh-dialog .sh-submit {
+  width: 100%;
+  min-height: 42px;
 }
 #sh-dialog .sh-secondary {
-  min-height: 36px;
-  padding: 7px 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(226, 232, 240, 0.2);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 12.5px;
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 11px;
+  border: 1px solid rgba(148, 210, 224, 0.24);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e2eff5;
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+#sh-dialog .sh-secondary:hover {
+  background: rgba(255, 255, 255, 0.10);
+  border-color: rgba(148, 210, 224, 0.40);
+}
+body.gen-light #sh-dialog .sh-secondary {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.18);
+  color: #1e293b;
+}
+
+/* Active links list */
+#sh-dialog .sh-count-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: rgba(148, 210, 224, 0.14);
+  color: #cde3ed;
+}
+body.gen-light #sh-dialog .sh-count-pill {
+  background: rgba(15, 23, 42, 0.08);
+  color: #334155;
 }
 #sh-dialog .sh-links {
   display: grid;
@@ -266,14 +612,14 @@ body.gen-light #sh-dialog select {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 12px;
+  padding: 11px 13px;
   border-radius: 12px;
-  border: 1px solid rgba(226, 232, 240, 0.12);
-  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(148, 210, 224, 0.14);
+  background: rgba(5, 11, 20, 0.36);
 }
 body.gen-light #sh-dialog .sh-item {
-  border-color: rgba(15, 23, 42, 0.1);
-  background: rgba(15, 23, 42, 0.025);
+  border-color: rgba(15, 23, 42, 0.10);
+  background: #ffffff;
 }
 #sh-dialog .sh-item-main {
   min-width: 0;
@@ -281,9 +627,10 @@ body.gen-light #sh-dialog .sh-item {
 #sh-dialog .sh-item-title {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   flex-wrap: wrap;
   font-weight: 600;
+  font-size: 13.5px;
 }
 #sh-dialog .sh-badge {
   display: inline-block;
@@ -320,25 +667,35 @@ body.gen-light #sh-dialog .sh-badge[data-mode="edit"] {
 }
 #sh-dialog .sh-item small {
   display: block;
+  margin-top: 2px;
   opacity: 0.68;
   font-size: 11.5px;
 }
 #sh-dialog .sh-revoke {
-  padding: 6px 10px;
-  border-radius: 8px;
-  border: 1px solid rgba(248, 113, 113, 0.45);
+  flex: none;
+  min-height: 32px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(248, 113, 113, 0.42);
   background: rgba(239, 68, 68, 0.12);
   color: #fca5a5;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  flex: none;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+#sh-dialog .sh-revoke:hover {
+  background: rgba(239, 68, 68, 0.24);
+  border-color: rgba(248, 113, 113, 0.65);
 }
 body.gen-light #sh-dialog .sh-revoke {
   color: #b91c1c;
+  background: rgba(239, 68, 68, 0.08);
 }
 #sh-dialog .sh-empty {
   margin: 0;
   font-size: 13px;
-  opacity: 0.7;
+  opacity: 0.68;
+  text-align: center;
+  padding: 10px 0;
 }

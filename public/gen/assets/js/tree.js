@@ -613,7 +613,7 @@
       return 31;
     };
     const minStepByDepth = (d) => {
-      if (d === 1) return isFan ? 340 : 285;
+      if (d === 1) return Math.max(isFan ? 350 : 300, rootKids.length * (isFan ? 82 : 46));
       if (d === 2) return 245;
       if (d === 3) return 220;
       return 205;
@@ -623,6 +623,95 @@
       const neededByCount = (list.length * minChordByDepth(d)) / (spanTotal * 0.86);
       const r = Math.max(R[d - 1] + minStepByDepth(d), neededByCount);
       R.push(r);
+    }
+
+    // Relax Ring 1 horizontal pill angles so skewed subtrees (e.g. 169 vs 3 vs 1)
+    // NEVER stack pills on top of each other, while preserving clockwise order & outer slices.
+    const ring1PillAngles = new Map();
+    if (rootKids.length > 0) {
+      const items = rootKids.map((son) => {
+        const sid = String(son.id);
+        const [first] = splitName2(K.getFullName(son));
+        const dCount = descCount.get(sid) || 0;
+        const w = Math.max(122, Math.min(182, (first.length + (dCount ? 5 : 1)) * 10 + 28)) + 26;
+        const h = (son.birthYear ? 48 : 38) + (K.isDeceased(son) ? 28 : 20);
+        return { id: sid, ang: branchAngles.get(sid) ?? startTotal, w, h };
+      });
+      const fanMin = startTotal + 0.04;
+      const fanMax = startTotal + spanTotal - 0.04;
+      const boxesOverlap = (a, b, rad) => {
+        const ax = rad * Math.cos(a.ang), ay = rad * Math.sin(a.ang);
+        const bx = rad * Math.cos(b.ang), by = rad * Math.sin(b.ang);
+        return Math.abs(ax - bx) < (a.w + b.w) / 2 && Math.abs(ay - by) < (a.h + b.h) / 2;
+      };
+      const relaxRing1 = (rad) => {
+        // Keep items strictly sorted clockwise so relaxation NEVER crosses branches.
+        items.sort((a, b) => a.ang - b.ang);
+        const minGapAng = (a, b, r) => {
+          const mid = (a.ang + b.ang) / 2;
+          const tx = Math.abs(-Math.sin(mid));
+          const ty = Math.abs(Math.cos(mid));
+          const need = (tx * (a.w + b.w) + ty * (a.h + b.h)) / 2;
+          return need / Math.max(120, r);
+        };
+        for (let pass = 0; pass < 200; pass++) {
+          let moved = false;
+          const step = pass < 90 ? 0.03 : 0.012;
+          const count = isFan ? items.length - 1 : items.length;
+          for (let i = 0; i < count; i++) {
+            const j = (i + 1) % items.length;
+            if (i === j) break;
+            if (!boxesOverlap(items[i], items[j], rad)) continue;
+            // Push apart strictly in their sorted order (prevents inversion/crossing).
+            items[i].ang -= step;
+            items[j].ang += step;
+            moved = true;
+          }
+          // Enforce monotonic clockwise ordering (never let sibling i cross sibling i+1)
+          for (let i = 0; i < items.length - 1; i++) {
+            if (items[i + 1].ang <= items[i].ang + 0.02) {
+              const mid = (items[i].ang + items[i + 1].ang) / 2;
+              const mg = Math.max(0.03, minGapAng(items[i], items[i + 1], rad) * 0.25);
+              items[i].ang = mid - mg / 2;
+              items[i + 1].ang = mid + mg / 2;
+              moved = true;
+            }
+          }
+          if (isFan) {
+            for (const it of items) {
+              if (it.ang < fanMin) it.ang = fanMin;
+              if (it.ang > fanMax) it.ang = fanMax;
+            }
+            for (let i = 1; i < items.length; i++) {
+              if (items[i].ang < items[i - 1].ang + 0.02) {
+                items[i].ang = Math.min(fanMax, items[i - 1].ang + 0.02);
+              }
+            }
+            for (let i = items.length - 2; i >= 0; i--) {
+              if (items[i].ang > items[i + 1].ang - 0.02) {
+                items[i].ang = Math.max(fanMin, items[i + 1].ang - 0.02);
+              }
+            }
+          }
+          if (!moved) {
+            // Final verification across ALL pairs (including non-adjacent)
+            let anyHit = false;
+            for (let i = 0; i < items.length && !anyHit; i++) {
+              for (let j = i + 1; j < items.length; j++) {
+                if (boxesOverlap(items[i], items[j], rad)) { anyHit = true; break; }
+              }
+            }
+            return !anyHit;
+          }
+        }
+        return false;
+      };
+      for (let grow = 0; grow < 8; grow++) {
+        if (relaxRing1(R[1])) break;
+        R[1] += 75;
+        for (let d = 2; d <= maxDepth; d++) R[d] += 75;
+      }
+      for (const it of items) ring1PillAngles.set(it.id, it.ang);
     }
 
     // Assign coordinates; on outer dense rings apply a subtle radial stagger to double effective label room!
@@ -635,7 +724,7 @@
     }
 
     for (const [id, d] of depths.entries()) {
-      const a = branchAngles.get(id) ?? 0;
+      const a = d === 1 && ring1PillAngles.has(id) ? ring1PillAngles.get(id) : (branchAngles.get(id) ?? 0);
       const baseR = R[d] || 0;
       let r = baseR;
       if (d >= 3 && (nodesByDepth.get(d)?.length || 0) > 28) {
@@ -682,7 +771,7 @@
         const lbl = el("text");
         lbl.setAttribute("class", "gen-ring-label");
         lbl.setAttribute("x", "0");
-        lbl.setAttribute("y", String(-r - 8));
+        lbl.setAttribute("y", String(-r - (d === 1 ? 46 : 8)));
         lbl.setAttribute("text-anchor", "middle");
         lbl.textContent = tr("generationFmt", d + 1);
         gRings.appendChild(lbl);
@@ -697,7 +786,7 @@
         const lbl = el("text");
         lbl.setAttribute("class", "gen-ring-label");
         lbl.setAttribute("x", "0");
-        lbl.setAttribute("y", String(-r - 10));
+        lbl.setAttribute("y", String(-r - (d === 1 ? 46 : 10)));
         lbl.setAttribute("text-anchor", "middle");
         lbl.textContent = tr("generationFmt", d + 1);
         gRings.appendChild(lbl);

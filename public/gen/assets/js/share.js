@@ -32,64 +32,87 @@
 
     dialog.innerHTML = `
       <header class="sh-head">
-        <div>
-          <h2 id="sh-title">${t("shareTitle")}</h2>
-          <small>${t("shareSubtitle")}</small>
+        <div class="sh-head-left">
+          <span class="sh-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5 15.4 17.5M15.4 6.5 8.6 10.5"/></svg>
+          </span>
+          <div>
+            <h2 id="sh-title">${esc(t("shareTitle"))}</h2>
+            <small>${esc(t("shareSubtitle"))}</small>
+          </div>
         </div>
-        <button type="button" id="sh-close" aria-label="${t("close")}">×</button>
+        <button type="button" id="sh-close" aria-label="${esc(t("close"))}">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
       </header>
       <div class="sh-body">
         <div id="sh-notice" role="status" aria-live="polite"></div>
 
         <section class="sh-secret" id="sh-secret" hidden>
-          <h3>${t("shareCreatedTitle")}</h3>
-          <p>${t("shareOnceNote")}</p>
-          <div class="sh-secret-row">
-            <input type="text" id="sh-url" readonly aria-label="${t("shareTitle")}" autocomplete="off" />
-            <button type="button" id="sh-copy" class="sh-primary">${t("shareCopy")}</button>
-            <button type="button" id="sh-done" class="sh-secondary">${t("shareDone")}</button>
+          <div class="sh-secret-head">
+            <span class="sh-ok-dot" aria-hidden="true"></span>
+            <h3>${esc(t("shareCreatedTitle"))}</h3>
+          </div>
+          <p>${esc(t("shareOnceNote"))}</p>
+          <input type="text" id="sh-url" readonly aria-label="${esc(t("shareTitle"))}" autocomplete="off" />
+          <div class="sh-secret-actions">
+            <button type="button" id="sh-copy" class="sh-primary">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span>${esc(t("shareCopy"))}</span>
+            </button>
+            <button type="button" id="sh-done" class="sh-secondary">${esc(t("shareDone"))}</button>
           </div>
         </section>
 
         <form class="sh-form" id="sh-create-form" novalidate>
-          <h3>${t("shareNew")}</h3>
+          <h3>${esc(t("shareNew"))}</h3>
           <label class="sh-field">
-            <span>${t("shareLabel")}</span>
-            <input type="text" id="sh-label" maxlength="60" placeholder="${t("shareLabelPlaceholder")}" autocomplete="off" required />
+            <span>${esc(t("shareLabel"))}</span>
+            <input type="text" id="sh-label" maxlength="60" placeholder="${esc(t("shareLabelPlaceholder"))}" autocomplete="off" required />
           </label>
-          <label class="sh-field">
-            <span>${t("shareScopeLabel")}</span>
-            <select id="sh-scope">${scopeOpts}</select>
-          </label>
+          <div class="sh-row-2">
+            <label class="sh-field">
+              <span>${esc(t("shareScopeLabel"))}</span>
+              <select id="sh-scope">${scopeOpts}</select>
+            </label>
+            <label class="sh-field">
+              <span>${esc(t("shareExpiry"))}</span>
+              <select id="sh-days">
+                <option value="7" selected>${esc(t("shareDays7"))}</option>
+                <option value="30">${esc(t("shareDays30"))}</option>
+                <option value="90">${esc(t("shareDays90"))}</option>
+              </select>
+            </label>
+          </div>
           <div class="sh-modes">
             <label class="sh-mode-card" data-mode="view">
               <input type="radio" name="sh-mode" value="view" checked />
-              <strong>${t("shareModeView")}</strong>
-              <small>${t("shareModeViewDesc")}</small>
+              <div class="sh-mode-top">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                <strong>${esc(t("shareModeView"))}</strong>
+                <span class="sh-mode-dot" aria-hidden="true"></span>
+              </div>
+              <small>${esc(t("shareModeViewDesc"))}</small>
             </label>
             <label class="sh-mode-card" data-mode="edit">
               <input type="radio" name="sh-mode" value="edit" />
-              <strong>${t("shareModeEdit")}</strong>
-              <small>${t("shareModeEditDesc")}</small>
+              <div class="sh-mode-top">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                <strong>${esc(t("shareModeEdit"))}</strong>
+                <span class="sh-mode-dot" aria-hidden="true"></span>
+              </div>
+              <small>${esc(t("shareModeEditDesc"))}</small>
             </label>
           </div>
-          <label class="sh-field">
-            <span>${t("shareExpiry")}</span>
-            <select id="sh-days">
-              <option value="7" selected>${t("shareDays7")}</option>
-              <option value="30">${t("shareDays30")}</option>
-              <option value="90">${t("shareDays90")}</option>
-            </select>
+          <label class="sh-confirm-card" for="sh-confirm">
+            <input type="checkbox" id="sh-confirm" required />
+            <span>${esc(t("shareConfirmLegal"))} <a href="/privacy#gen" target="_blank" rel="noopener noreferrer">${esc(t("shareRules"))} ↗</a></span>
           </label>
-          <label style="display:flex;gap:10px;align-items:flex-start;line-height:1.6;font-size:13px">
-            <input type="checkbox" id="sh-confirm" required style="flex:none;width:18px;height:18px;margin-top:2px">
-            <span>${t("shareConfirmLegal")} <a href="/privacy#gen" target="_blank" rel="noopener noreferrer">${t("shareRules")}</a></span>
-          </label>
-          <button type="submit" class="sh-primary" id="sh-submit">${t("shareCreateBtn")}</button>
+          <button type="submit" class="sh-primary sh-submit" id="sh-submit">${esc(t("shareCreateBtn"))}</button>
         </form>
 
         <section class="sh-list">
-          <h3>${t("shareActive")} (<span id="sh-count">0</span> / 10)</h3>
+          <h3>${esc(t("shareActive"))} <span class="sh-count-pill"><span id="sh-count">0</span> / 10</span></h3>
           <div class="sh-links" id="sh-links"></div>
         </section>
       </div>
