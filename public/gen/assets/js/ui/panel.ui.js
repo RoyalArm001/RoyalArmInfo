@@ -24,7 +24,8 @@
     if (!card) return;
     const node = id
       ? (document.querySelector(`#tree-group .node[data-person-id="${CSS.escape(String(id))}"] > .person-surface`)
-         || document.querySelector(`#tree-group .r-node[data-person-id="${CSS.escape(String(id))}"]`))
+         || document.querySelector(`#tree-group .r-node[data-person-id="${CSS.escape(String(id))}"]`)
+         || document.querySelector(`#tree-group .r-daughter-chip[data-person-id="${CSS.escape(String(id))}"]`))
       : null;
     const r = node?.getBoundingClientRect();
     const edge = 12, gap = 14;
@@ -367,10 +368,190 @@
     b.classList.remove("hidden");
   }
 
+  let ctxMenuEl = null;
+
+  function closeContextMenu() {
+    if (!ctxMenuEl) return;
+    ctxMenuEl.hidden = true;
+    ctxMenuEl.replaceChildren();
+  }
+
+  function ensureContextMenu() {
+    if (ctxMenuEl) return ctxMenuEl;
+    const menu = document.createElement("div");
+    menu.id = "person-ctx-menu";
+    menu.className = "person-ctx-menu";
+    menu.setAttribute("role", "menu");
+    menu.hidden = true;
+    menu.addEventListener("click", (e) => e.stopPropagation());
+    menu.addEventListener("contextmenu", (e) => e.preventDefault());
+    menu.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { e.preventDefault(); closeContextMenu(); return; }
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      const items = [...menu.querySelectorAll("button.ctx-item:not(:disabled)")];
+      if (!items.length) return;
+      e.preventDefault();
+      const idx = items.indexOf(document.activeElement);
+      const next = e.key === "ArrowDown"
+        ? (idx + 1) % items.length
+        : (idx <= 0 ? items.length - 1 : idx - 1);
+      items[next]?.focus();
+    });
+    document.body.appendChild(menu);
+    ctxMenuEl = menu;
+    return menu;
+  }
+
+  function addCtxItem(menu, label, onClick, opts = {}) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "ctx-item" + (opts.danger ? " is-danger" : "");
+    btn.setAttribute("role", "menuitem");
+    const span = document.createElement("span");
+    span.textContent = label;
+    btn.appendChild(span);
+    if (opts.disabled) {
+      btn.disabled = true;
+      if (opts.title) btn.title = opts.title;
+    } else {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        closeContextMenu();
+        onClick?.();
+      });
+    }
+    menu.appendChild(btn);
+  }
+
+  function addCtxSep(menu) {
+    const sep = document.createElement("div");
+    sep.className = "ctx-sep";
+    sep.setAttribute("role", "separator");
+    menu.appendChild(sep);
+  }
+
+  function openContextMenu(personId, clientX, clientY) {
+    const K = window.FTKinship;
+    const people = window.FTAppState?.getPeople?.() || [];
+    const graph = K.buildGraph(people);
+    const current = graph.byId.get(String(personId));
+    if (!current) return;
+
+    const savedRoot = window.FTAppState?.getRootId?.() || null;
+    const patriarch = K.pickPatriarch(graph, savedRoot);
+    const isPatriarch = Boolean(patriarch && String(patriarch.id) === String(current.id));
+    const gens = K.computeGenerations(graph, patriarch?.id);
+    const genNum = gens.get(String(current.id));
+    const parents = graph.parentsOf.get(String(current.id)) || {};
+    const sex = K.normSex(current);
+    const sess = window.FTAppState?.getSession?.() || null;
+    const can = Boolean(window.FTAppPerm?.canEdit?.(sess, current));
+
+    close();
+    const menu = ensureContextMenu();
+    menu.replaceChildren();
+
+    const hdr = document.createElement("div");
+    hdr.className = "ctx-header";
+    const nm = document.createElement("div");
+    nm.className = "ctx-name";
+    nm.textContent = K.getFullName(current) || "—";
+    hdr.appendChild(nm);
+    const subParts = [];
+    if (isPatriarch) subParts.push(t("patriarch"));
+    if (genNum) subParts.push(t("generationFmt", genNum));
+    if (subParts.length) {
+      const sub = document.createElement("div");
+      sub.className = "ctx-sub";
+      sub.textContent = subParts.join(" · ");
+      hdr.appendChild(sub);
+    }
+    menu.appendChild(hdr);
+
+    addCtxItem(menu, t("openCard"), () => open(current, people));
+
+    if (can) {
+      addCtxItem(menu, t("edit"), () => window.FTAppModal?.person?.openEdit?.(current));
+      addCtxSep(menu);
+      addCtxItem(menu, t("addSon"), () => window.FTAppModal?.person?.openAddChild?.(current, "M"));
+      addCtxItem(menu, t("addDaughter"), () => window.FTAppModal?.person?.openAddChild?.(current, "F"));
+      addCtxItem(
+        menu,
+        sex === "M" ? t("addWife") : (sex === "F" ? t("addHusband") : t("addSpouse")),
+        () => window.FTAppModal?.person?.openAddSpouse?.(current),
+      );
+      if (!parents.fatherId) {
+        addCtxItem(menu, t("addFather"), () => window.FTAppModal?.person?.openAddParentByRole?.(current, "father"));
+      }
+      if (!parents.motherId) {
+        addCtxItem(menu, t("addMother"), () => window.FTAppModal?.person?.openAddParentByRole?.(current, "mother"));
+      }
+      addCtxSep(menu);
+      addCtxItem(menu, t("changeLinks"), () => window.FTAppModal?.person?.openManageLinks?.(current));
+      if (!isPatriarch && !current.isSpouseCard) {
+        addCtxItem(menu, t("setPatriarch"), async () => {
+          if (!confirm(t("confirmSetPatriarch", K.getFullName(current)))) return;
+          window.FTAppState?.setRootId?.(String(current.id));
+          const res = window.FTGenSync?.pushNow ? await window.FTGenSync.pushNow() : { ok: true };
+          if (!res?.ok) {
+            window.FTAppUI?.toast?.show?.(res?.error || t("saveFailed"));
+            return;
+          }
+          window.dispatchEvent(new Event("ft:people"));
+          window.FTApp?.redraw?.();
+          open(current, window.FTAppState.getPeople());
+          window.FTAppUI?.toast?.show?.(t("patriarchUpdated"));
+        });
+      }
+      addCtxSep(menu);
+      addCtxItem(menu, t("delete"), () => window.FTAppModal?.person?.askDelete?.(current), {
+        danger: true,
+        disabled: isPatriarch,
+        title: isPatriarch ? t("cannotDeletePatriarch") : "",
+      });
+    }
+
+    menu.style.left = "0px";
+    menu.style.top = "0px";
+    menu.hidden = false;
+    const mw = menu.offsetWidth || 220;
+    const mh = menu.offsetHeight || 220;
+    const pad = 10;
+    const dock = document.getElementById("tree-layout-bar")?.getBoundingClientRect();
+    const bottomLimit = dock?.height ? Math.min(innerHeight - pad, dock.top - 10) : innerHeight - pad;
+    const x = Math.max(pad, Math.min(clientX, innerWidth - mw - pad));
+    const y = Math.max(pad, Math.min(clientY, bottomLimit - mh));
+    menu.style.left = `${Math.round(x)}px`;
+    menu.style.top = `${Math.round(y)}px`;
+  }
+
   function wire() {
     $("#panel-close")?.addEventListener("click", close);
     const pnl = panelEl();
     if (!pnl) return;
+
+    const treeSvg = $("#tree-svg");
+    treeSvg?.addEventListener("contextmenu", (e) => {
+      const nodeEl = e.target?.closest?.("[data-person-id]");
+      if (!nodeEl || !treeSvg.contains(nodeEl)) return;
+      const pid = nodeEl.getAttribute("data-person-id");
+      if (!pid) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openContextMenu(pid, e.clientX, e.clientY);
+    });
+    document.addEventListener("click", (e) => {
+      if (ctxMenuEl && !ctxMenuEl.hidden && !ctxMenuEl.contains(e.target)) closeContextMenu();
+    });
+    document.addEventListener("pointerdown", (e) => {
+      if (e.button === 0 && ctxMenuEl && !ctxMenuEl.hidden && !ctxMenuEl.contains(e.target)) closeContextMenu();
+    });
+    document.addEventListener("wheel", closeContextMenu, { passive: true });
+    window.addEventListener("resize", closeContextMenu);
+    window.addEventListener("blur", closeContextMenu);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeContextMenu();
+    });
 
     const reposition = () => {
       if (!pnl.classList.contains("hidden") && window.FTAppSelectedPerson) {
@@ -425,6 +606,6 @@
   else document.addEventListener("DOMContentLoaded", wire, { once: true });
 
   window.FTAppUI = window.FTAppUI || {};
-  window.FTAppUI.panel = { open, close, bubble, placeNearPerson };
+  window.FTAppUI.panel = { open, close, bubble, placeNearPerson, openContextMenu, closeContextMenu };
   window.FT_refreshPanelLinks = () => {};
 })();
