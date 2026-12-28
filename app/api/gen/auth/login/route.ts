@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import {
+  attachGenActorCookie,
   attachGenSessionCookie,
   checkGenRateLimit,
   publicGenUser,
   verifyGenPassword,
 } from "../../../../../lib/gen-auth";
+import { authenticateCollaborator, publicCollaboratorUser } from "../../../../../lib/gen-collaborators";
 import { callMainDb, isMainDbConfigured } from "../../../../../lib/main-db";
 import { verifySameOriginMutation } from "../../../../../lib/security";
 
@@ -48,7 +50,25 @@ export async function POST(request: Request) {
   try {
     const found = await callMainDb("genealogy.find_user", { identifier });
     const row = found.user as Record<string, unknown> | null;
-    if (!row || Number(row.disabled) === 1) {
+    if (!row) {
+      const collabAuth = await authenticateCollaborator(callMainDb, identifier, password);
+      if (!collabAuth) {
+        return NextResponse.json({ ok: false, error: "Սխալ օգտանուն կամ գաղտնաբառ։" }, { status: 401 });
+      }
+      const res = NextResponse.json({
+        ok: true,
+        user: publicCollaboratorUser(collabAuth),
+      });
+      attachGenActorCookie(res, request, {
+        kind: "collaborator",
+        ownerId: collabAuth.ownerId,
+        slot: collabAuth.slot,
+        rev: collabAuth.rev,
+        sessionUserId: `collab:${collabAuth.ownerId}:${collabAuth.slot}`,
+      });
+      return res;
+    }
+    if (Number(row.disabled) === 1) {
       return NextResponse.json({ ok: false, error: "Սխալ տվյալներ կամ արգելափակված հաշիվ։" }, { status: 401 });
     }
     if (!(await verifyGenPassword(password, String(row.salt || ""), String(row.hash || "")))) {

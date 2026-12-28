@@ -76,5 +76,14 @@
         body: JSON.stringify({ backup }),
       });
     },
+    async listCollaborators() {
+      return await apiJson("/api/gen/collaborators", { method: "GET" });
+    },
+    async manageCollaborators(payload) {
+      return await apiJson("/api/gen/collaborators", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+    },
   };
 })();

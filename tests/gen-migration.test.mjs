@@ -91,5 +91,5 @@ test("public GEN static files do not leak legacy family names or personal phone 
   assert.doesNotMatch(branchesJs, /Մարտիրոս|Հարություն/);
   assert.doesNotMatch(authorHtml, /091733633/);
   assert.doesNotMatch(contactHtml, /091733633/);
-  assert.match(swJs, /royalarm-gen-static-v4/);
+  assert.match(swJs, /royalarm-gen-static-v5/);
 });

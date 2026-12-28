@@ -102,7 +102,45 @@
       apply();
     });
 
+    // One fixed-size nameplate for all zoom levels, including tucked daughters.
+    const reader = document.createElement("div");
+    reader.id = "gen-reader";
+    reader.hidden = true;
+    reader.setAttribute("aria-hidden", "true");
+    container.append(reader);
+    const hideReader = () => { reader.hidden = true; };
+    function preview(event) {
+      if (dragging || !isRadialLike() || event.pointerType === "touch") return;
+      const node = event.target.closest("[data-person-id]");
+      if (!node || node.contains(event.relatedTarget)) return;
+      const [name, ...details] = (node.getAttribute("aria-label") || "").split(" · ");
+      if (!name) return;
+      reader.textContent = name;
+      if (details.length) {
+        const line = document.createElement("small");
+        line.textContent = details.join(" · ");
+        reader.append(line);
+      }
+      reader.style.setProperty("--branch", node.style.getPropertyValue("--branch"));
+      reader.hidden = false;
+      const box = node.getBoundingClientRect();
+      const x = event.clientX ?? box.left + box.width / 2;
+      const y = event.clientY ?? box.top;
+      reader.style.left = Math.max(8, Math.min(x + 16, innerWidth - reader.offsetWidth - 12)) + "px";
+      reader.style.top = Math.max(8, y > reader.offsetHeight + 20
+        ? y - reader.offsetHeight - 12 : y + 18) + "px";
+    }
+    viewport.addEventListener("pointerover", preview);
+    viewport.addEventListener("focusin", preview);
+    viewport.addEventListener("pointerout", e => {
+      if (!e.target.closest("[data-person-id]")?.contains(e.relatedTarget)) hideReader();
+    });
+    viewport.addEventListener("focusout", hideReader);
+    container.addEventListener("pointerdown", hideReader);
+    viewport.addEventListener("keydown", e => { if (e.key === "Escape") hideReader(); });
+
     function apply() {
+      hideReader();
       viewport.setAttribute("transform", `translate(${tx.toFixed(1)},${ty.toFixed(1)}) scale(${scale.toFixed(4)})`);
       viewport.classList.toggle("tree-overview", isOverview());
       viewport.classList.toggle("radial-far", isRadialLike() && scale < 0.30);
@@ -135,7 +173,8 @@
     function layout(nextMode) {
       const lm = currentLayout();
       // A data redraw must not undo a pan, zoom or search focus.
-      const home = lm === "scheme" ? "read" : "fit";
+      const chart = !isRadialLike();
+      const home = chart ? "home" : "fit";
       const changedLayout = lastLayout !== lm && (lastLayout !== undefined || mode !== "manual");
       const resolved = nextMode ?? (changedLayout ? home : mode);
       viewport.classList.remove("tree-overview", "radial-far");
@@ -152,7 +191,7 @@
       const header = document.getElementById("title-banner")?.getBoundingClientRect();
       const legend = document.getElementById("legend")?.getBoundingClientRect();
       const dock = document.getElementById("tree-layout-bar")?.getBoundingClientRect();
-      const top = Math.max(28, header?.bottom && lm === "scheme" ? header.bottom + 14 : 28);
+      const top = Math.max(28, header?.bottom && chart ? header.bottom + 14 : 28);
       const bottom = Math.max(82, dock?.height ? h - dock.top + 20 : 82);
 
       // Measure free area both beside the legend AND above the legend (never overlap cards!)
@@ -169,29 +208,32 @@
       const aboveW = Math.max(120, w - 64);
       const aboveFit = hasLegend ? Math.min(aboveW / bb.width, aboveH / bb.height) : 0;
 
-      const pickAbove = lm === "scheme" && aboveFit >= sideFit * 0.96;
+      const pickAbove = chart && aboveFit >= sideFit * 0.96;
       const chosenFit = pickAbove ? aboveFit : sideFit;
-      fit = Math.max(0.02, Math.min(1.14, chosenFit * (lm === "scheme" ? 0.97 : 0.93)));
+      fit = Math.max(0.02, Math.min(1.14, chosenFit * (chart ? 0.97 : 0.93)));
       const centerX = pickAbove ? w / 2 : sideLeft + sideW / 2;
       const centerY = pickAbove ? aboveTop + aboveH / 2 : top + sideH / 2;
       space = {left:sideLeft, top, w:sideW, h:sideH, cx:sideLeft + sideW / 2, cy:top + sideH / 2};
       buildMap(bb);
 
-      if (mode === "fit" || (lm === "scheme" && mode === "read" && fit >= minReadable)) {
+      // Fit a compact family on smaller displays, retaining a readable
+      // starting point when the full chart spans many screens.
+      if (mode === "home") mode = fit >= 0.56 ? "fit" : "read";
+      if (mode === "fit" || (chart && mode === "read" && fit >= minReadable)) {
         scale = fit;
         tx = centerX - (bb.x + bb.width / 2) * scale;
         ty = centerY - (bb.y + bb.height / 2) * scale;
       } else if (mode === "read") {
         // "read" mode: zoom nicely near the founder/center so names are immediately readable
         if (lm === "radial" || lm === "fan") {
-          scale = Math.max(fit, Math.min(0.95, fit * 2.2));
-          tx = w / 2 - 0 * scale;
-          ty = (lm === "fan" ? h * 0.72 : h / 2) - 0 * scale;
+          scale = Math.max(fit, 1.08);
+          tx = space.cx;
+          ty = lm === "fan" ? h * 0.77 : space.cy;
         } else {
           scale = 1;
           const root = window.FT_TREE_SHIFT;
           tx = space.cx - root.x * scale;
-          ty = top + 78 - root.y * scale;
+          ty = top + 98 - root.y * scale;
         }
       }
       apply();
@@ -204,10 +246,10 @@
       mode = "manual";
       scale = Math.max(0.94, Math.min(scale, 1.15));
       tx = space.cx - pt.x * scale;
-      ty = (opening ? space.top + 74 : space.cy) - pt.y * scale;
+      ty = (opening ? space.top + 94 : space.cy) - pt.y * scale;
       apply();
     }
-    function reset() { layout(isRadialLike() ? "fit" : "read"); }
+    function reset() { layout(isRadialLike() ? "fit" : "home"); }
     function autoFitBottom() { layout("fit"); }
     toggle?.addEventListener("click", () => layout(mode === "fit" ? "read" : "fit"));
     window.addEventListener("resize", () => layout(mode === "manual" ? undefined : mode));

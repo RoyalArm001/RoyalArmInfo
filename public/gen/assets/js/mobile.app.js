@@ -25,6 +25,7 @@
   const LS = {
     PEOPLE: 'ft_people_v1',
     FOCUS:  'ft_mobile_focus_id_v1',
+    VIEW:   'ft_mobile_view_v1',
     ANIM: 'ft_ui_animations_v1',
     // clock is always shown on mobile now (no toggle)
     BG_MODE: 'ft_mobile_bg_mode_v1',
@@ -33,10 +34,32 @@
     COLOR_CHILD: 'ft_mobile_color_child_v1',
   };
 
+  function escH(s){
+    return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  }
 
+  function getSession(){
+    return jparse(sessionStorage.getItem('ft_session_v1'), null);
+  }
 
-  function isAdminOn(){
-    return !!sessionStorage.getItem('ft_session_v1');
+  function isMobileOwner(){
+    const s = getSession();
+    return Boolean(s && s.id !== 'share' && s.accessType !== 'collaborator' && s.role !== 'viewer' && !s.accessRole);
+  }
+
+  function canMobileEdit(person){
+    const s = getSession();
+    if(!s) return false;
+    if(s.role === 'viewer' || s.shareMode === 'view' || s.accessRole === 'view') return false;
+    const allowed = Array.isArray(s.allowedClans) ? s.allowedClans : [];
+    const scoped = Boolean(s.scopeClan) && !allowed.includes('*');
+    if(!person) return !scoped || allowed.length > 0;
+    if(!scoped && (s.role === 'admin' || s.role === 'user')) return true;
+    return Boolean(person?.clan && (allowed.includes('*') || allowed.includes(person.clan)));
+  }
+
+  function isAdminOn(person){
+    return person ? canMobileEdit(person) : canMobileEdit(null);
   }
 
   function toast(msg){
@@ -86,7 +109,7 @@
     const as = $('#mLnAutoSurnames');
     if(as) as.textContent = tr('lineageAutoSurnames');
     renderMobileLineageDrawer();
-    renderFocusTree();
+    renderActiveTree({ keepTransform: true });
   }
 
   function getActiveScopedTree(people){
@@ -194,8 +217,9 @@
     allBtn.addEventListener('click', ()=>{
       activeLineageKey = null;
       resetView();
+      RVIEW.manual = false;
       renderMobileLineageDrawer();
-      renderFocusTree();
+      renderActiveTree({ resetRadial: true });
       openDrawer(false);
     });
     pillsWrap.appendChild(allBtn);
@@ -214,8 +238,9 @@
         activeLineageKey = b.key;
         if(b.founderId) try{ localStorage.setItem(LS.FOCUS, String(b.founderId)); }catch{}
         resetView();
+        RVIEW.manual = false;
         renderMobileLineageDrawer();
-        renderFocusTree();
+        renderActiveTree({ resetRadial: true });
         openDrawer(false);
       });
       pillsWrap.appendChild(pill);
@@ -276,7 +301,7 @@
         if(!setPeople(getPeople(), nextBranches)) return;
         notifySave(tr('lineageSaved'));
         renderMobileLineageDrawer();
-        renderFocusTree();
+        renderActiveTree({ keepTransform: true });
       });
 
       const shareBtn = document.createElement('button');
@@ -284,6 +309,9 @@
       shareBtn.textContent = tr('lineageShareBtn');
       shareBtn.addEventListener('click', ()=>openMobileShare(b.key, nameInp.value.trim() || b.name));
 
+      const canEditLineage = canMobileEdit(null);
+      saveBtn.hidden = !canEditLineage;
+      shareBtn.hidden = !isMobileOwner();
       btns.append(saveBtn, shareBtn);
       item.append(top, editRow, btns);
       listWrap.appendChild(item);
@@ -317,10 +345,10 @@
     document.documentElement.classList.toggle('no-anim', !animOn);
 
     // background
-    const mode = (localStorage.getItem(LS.BG_MODE) || 'dark').toLowerCase();
+    const mode = background?.choice || 'auto';
     const anim = (localStorage.getItem(LS.BG_ANIM) || 'off').toLowerCase();
     document.body.classList.remove('bg-dark','bg-light','bg-anim1','bg-anim2');
-    document.body.classList.add(mode==='light' ? 'bg-light' : 'bg-dark');
+    document.body.classList.add(window.FTDaylight.light(mode) ? 'bg-light' : 'bg-dark');
     if(anim==='anim1') document.body.classList.add('bg-anim1');
     if(anim==='anim2') document.body.classList.add('bg-anim2');
 
@@ -335,7 +363,7 @@
     const modeSeg = document.querySelector('[data-bg-mode]');
     if(modeSeg){
       modeSeg.querySelectorAll('button[data-mode]').forEach(btn=>{
-        btn.classList.toggle('is-active', (btn.getAttribute('data-mode')||'dark').toLowerCase() === (mode==='light'?'light':'dark'));
+        btn.classList.toggle('is-active', (btn.getAttribute('data-mode')||'dark').toLowerCase() === mode);
       });
     }
     const animSeg = document.querySelector('[data-bg-anim]');
@@ -363,7 +391,7 @@
         sw.classList.toggle('is-on', next);
         sw.setAttribute('aria-checked', next ? 'true' : 'false');
         applyPrefs();
-        try{ renderFocusTree(); }catch{}
+        try{ renderActiveTree({ keepTransform: true }); }catch{}
       });
     });
   }
@@ -377,7 +405,7 @@
       inp.addEventListener('input', ()=>{
         try{ localStorage.setItem(key, inp.value); }catch{}
         applyPrefs();
-        renderFocusTree();
+        renderActiveTree({ keepTransform: true });
       });
     });
   }
@@ -515,6 +543,13 @@ document.addEventListener('click', (e)=>{
   function setFocus(id, opts={}){
     clearTimeout(focusTimer);
     if(!id) return;
+    if(getMobileView() === 'radial'){
+      try{ localStorage.setItem(LS.FOCUS, String(id)); }catch{}
+      renderRadialTree({ highlightId: String(id), keepTransform: !opts.fit });
+      if(opts.fit) fitRadialView();
+      else focusRadialPerson(String(id));
+      return;
+    }
     const animate = opts.animate !== false && !document.documentElement.classList.contains('no-anim') && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const prev = localStorage.getItem(LS.FOCUS);
     if(prev === id){
@@ -688,7 +723,7 @@ document.addEventListener('click', (e)=>{
     const meta = [person.birthYear,death].filter(Boolean).join(' – ');
     if(meta) label(el,'m-meta',meta);
     if(focus && person.spouse) label(el,'m-spouse','Կողակից՝ '+person.spouse);
-    if(focus && isAdminOn()){
+    if(focus && canMobileEdit(person)){
       const controls = label(el,'m-controls','');
       function action(cls,text,hint,fn){
         const btn = document.createElement('button');
@@ -756,7 +791,6 @@ document.addEventListener('click', (e)=>{
   }
 
   function openAddModal(parentId){
-    if(!isAdminOn()) { toast('Նախ մուտք գործեք։'); return; }
     _modalMode = 'add';
     _addParentId = String(parentId||'');
     _editPersonId = null;
@@ -764,6 +798,7 @@ document.addEventListener('click', (e)=>{
     if(!m) return;
     const parent = byId(getPeople(), _addParentId);
     if(!parent) return;
+    if(!canMobileEdit(parent)) { toast('Այս գործողությունը թույլատրված չէ։'); return; }
     const relation = { M:'Հայր', F:'Մայր', U:'Ծնող' }[K.normSex(parent)];
     $('#mAddContext').textContent = relation + '՝ ' + K.getFullName(parent);
     $('#mAddSpouse').readOnly = false;
@@ -788,9 +823,9 @@ document.addEventListener('click', (e)=>{
   }
 
   function openEditModal(personId){
-    if(!isAdminOn()) { toast('Նախ մուտք գործեք։'); return; }
     const p = byId(getPeople(), personId);
     if(!p) return;
+    if(!canMobileEdit(p)) { toast('Այս գործողությունը թույլատրված չէ։'); return; }
     _modalMode = 'edit';
     _editPersonId = String(p.id);
     _addParentId = p.parentId || p.fatherId || null;
@@ -888,7 +923,7 @@ document.addEventListener('click', (e)=>{
       if(!setPeople(people,branches)) return;
       closeAddModal();
       notifySave('Պահպանվեց');
-      renderFocusTree({animateIn:false});
+      renderActiveTree({ animateIn:false, keepTransform:true });
       return;
     }
 
@@ -944,13 +979,13 @@ document.addEventListener('click', (e)=>{
     if(!setPeople(people,branches)) return;
     closeAddModal();
     notifySave('Ավելացվեց');
-    renderFocusTree({animateIn:false, highlightId: child.id});
+    renderActiveTree({ animateIn:false, highlightId: child.id, keepTransform:true });
   }
 
   function openDeleteConfirm(id){
-    if(!isAdminOn()) { toast('Նախ մուտք գործեք։'); return; }
     _confirmDeleteId = String(id||'');
     const p = byId(getPeople(), _confirmDeleteId);
+    if(!p || !canMobileEdit(p)) { toast('Այս գործողությունը թույլատրված չէ։'); return; }
     const label = K.getFullName(p);
     const m = $('#mConfirmModal');
     if(!m) { if(confirm(`Ջնջե՞լ՝ ${label} ?`)) quickDeletePerson(_confirmDeleteId); return; }
@@ -994,7 +1029,7 @@ document.addEventListener('click', (e)=>{
       if(fallback) localStorage.setItem(LS.FOCUS, String(fallback.id));
     }
     notifySave('Ջնջվեց');
-    renderFocusTree();
+    renderActiveTree({ keepTransform: true });
   }
 
 
@@ -1049,6 +1084,449 @@ document.addEventListener('click', (e)=>{
       }
     }catch{}
   }
+  // ----- Mobile Circular Radial View, Person Action Sheet & Collaborators -----
+  const RVIEW = { x: 0, y: 0, scale: 0.2, manual: false, box: null };
+
+  function getMobileView(){
+    const saved = localStorage.getItem(LS.VIEW);
+    if(saved === 'focus' || saved === 'radial') return saved;
+    return getPeople().length >= 6 ? 'radial' : 'focus';
+  }
+
+  function setMobileView(mode, opts = {}){
+    const next = mode === 'radial' ? 'radial' : 'focus';
+    try{ localStorage.setItem(LS.VIEW, next); }catch{}
+    $('#mFocusTree')?.classList.toggle('hidden', next !== 'focus');
+    $('#mRadialTree')?.classList.toggle('hidden', next !== 'radial');
+    $$('#mModeBar .m-mode-btn').forEach(btn => {
+      const on = btn.dataset.mview === next;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-pressed', String(on));
+    });
+    if(opts.render !== false) renderActiveTree({ resetRadial: opts.resetRadial !== false });
+  }
+
+  function renderActiveTree(opts = {}){
+    if(getMobileView() === 'radial'){
+      renderRadialTree(opts);
+    }else{
+      renderFocusTree(opts);
+    }
+  }
+
+  function applyRadialView(){
+    const vp = $('#mRadialViewport');
+    if(!vp) return;
+    vp.setAttribute('transform', `translate(${RVIEW.x.toFixed(1)}, ${RVIEW.y.toFixed(1)}) scale(${RVIEW.scale.toFixed(4)})`);
+    const pct = $('#mZoomPct');
+    if(pct) pct.textContent = `${Math.max(1, Math.round(RVIEW.scale * 100))}%`;
+  }
+
+  function fitRadialView(){
+    const wrap = $('#mRadialTree');
+    const vp = $('#mRadialViewport');
+    if(!wrap || !vp) return;
+    const W = wrap.clientWidth, H = wrap.clientHeight;
+    if(!W || !H) return;
+    let bb = null;
+    try{ bb = vp.getBBox(); }catch{}
+    if(!bb || !bb.width || !bb.height){
+      bb = RVIEW.box || { x: -420, y: -420, width: 840, height: 840 };
+    }else{
+      RVIEW.box = { x: bb.x, y: bb.y, width: bb.width, height: bb.height };
+    }
+    const scale = Math.max(0.04, Math.min(1.15, Math.min((W - 18) / bb.width, (H - 34) / bb.height)));
+    RVIEW.scale = scale;
+    RVIEW.x = W / 2 - (bb.x + bb.width / 2) * scale;
+    RVIEW.y = H / 2 - (bb.y + bb.height / 2) * scale;
+    RVIEW.manual = false;
+    applyRadialView();
+  }
+
+  function zoomRadialBy(factor, cx, cy){
+    const wrap = $('#mRadialTree');
+    if(!wrap) return;
+    const W = wrap.clientWidth, H = wrap.clientHeight;
+    const fx = Number.isFinite(cx) ? cx : W / 2;
+    const fy = Number.isFinite(cy) ? cy : H / 2;
+    const nextScale = Math.max(0.04, Math.min(3.8, RVIEW.scale * factor));
+    const ratio = nextScale / RVIEW.scale;
+    RVIEW.x = fx - (fx - RVIEW.x) * ratio;
+    RVIEW.y = fy - (fy - RVIEW.y) * ratio;
+    RVIEW.scale = nextScale;
+    RVIEW.manual = true;
+    applyRadialView();
+  }
+
+  function focusRadialPerson(id){
+    const wrap = $('#mRadialTree');
+    const pt = window.FT_NODE_POS?.get?.(String(id));
+    if(!wrap || !pt) return;
+    const W = wrap.clientWidth, H = wrap.clientHeight;
+    if(!W || !H) return;
+    const nextScale = Math.max(RVIEW.scale, 0.72);
+    RVIEW.scale = Math.min(3.8, nextScale);
+    RVIEW.x = W / 2 - pt.x * RVIEW.scale;
+    RVIEW.y = H / 2 - pt.y * RVIEW.scale;
+    RVIEW.manual = true;
+    applyRadialView();
+  }
+
+  function initRadialPanZoom(){
+    const wrap = $('#mRadialTree');
+    if(!wrap) return;
+    const pointers = new Map();
+    let start = null;
+    let drag = false;
+
+    const ptOf = e => {
+      const r = wrap.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    };
+    const centerOf = () => {
+      const vals = Array.from(pointers.values());
+      if(vals.length < 2) return vals[0];
+      const [a, b] = vals;
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(b.x - a.x, b.y - a.y) };
+    };
+
+    wrap.addEventListener('pointerdown', e => {
+      if(e.button !== 0 || e.target.closest('#mRadialZoomBar')) return;
+      if(!pointers.size){ start = ptOf(e); drag = false; }
+      else drag = true;
+      pointers.set(e.pointerId, ptOf(e));
+      if(!e.target.closest('.r-node, .r-daughter-chip')){
+        try{ wrap.setPointerCapture(e.pointerId); }catch{}
+      }
+    });
+    wrap.addEventListener('pointermove', e => {
+      if(!pointers.has(e.pointerId)) return;
+      const before = centerOf();
+      const cur = ptOf(e);
+      if(!drag && start && Math.hypot(cur.x - start.x, cur.y - start.y) < 8) return;
+      drag = true;
+      pointers.set(e.pointerId, cur);
+      const after = centerOf();
+      if(!before || !after) return;
+      RVIEW.manual = true;
+      const factor = before.d ? after.d / Math.max(1, before.d) : 1;
+      const nextScale = Math.max(0.04, Math.min(3.8, RVIEW.scale * factor));
+      const ratio = nextScale / RVIEW.scale;
+      RVIEW.x = after.x - (before.x - RVIEW.x) * ratio;
+      RVIEW.y = after.y - (before.y - RVIEW.y) * ratio;
+      RVIEW.scale = nextScale;
+      applyRadialView();
+    });
+    for(const ev of ['pointerup', 'pointercancel', 'lostpointercapture']){
+      wrap.addEventListener(ev, e => pointers.delete(e.pointerId));
+    }
+    wrap.addEventListener('click', e => {
+      if(drag && e.detail && !e.target.closest('#mRadialZoomBar')) e.stopPropagation();
+    }, true);
+    wrap.addEventListener('wheel', e => {
+      if(getMobileView() !== 'radial') return;
+      e.preventDefault();
+      const p = ptOf(e);
+      zoomRadialBy(Math.exp(-0.0012 * e.deltaY), p.x, p.y);
+    }, { passive: false });
+
+    $('#mZoomIn')?.addEventListener('click', () => zoomRadialBy(1.35));
+    $('#mZoomOut')?.addEventListener('click', () => zoomRadialBy(1 / 1.35));
+    $('#mZoomFit')?.addEventListener('click', () => fitRadialView());
+  }
+
+  function renderRadialTree(opts = {}){
+    const svg = $('#mRadialSvg');
+    const vp = $('#mRadialViewport');
+    const wrap = $('#mRadialTree');
+    if(!svg || !vp || !wrap || !window.FTRadial) return;
+    if(!wrap.clientWidth || !wrap.clientHeight) return;
+
+    const fullPeople = getPeople();
+    const scoped = getActiveScopedTree(fullPeople);
+    syncMobileLineageChip(scoped);
+    const people = scoped ? scoped.people : fullPeople;
+    const branches = getBranches();
+    const savedRoot = (scoped && scoped.rootId) ? scoped.rootId : (localStorage.getItem('ft_root_id_v1') || null);
+    const model = window.FTRadial.buildSpanningModel(people, branches, savedRoot, K);
+    let defs = svg.querySelector('#mRadialDefs');
+    if(!defs){
+      defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+      defs.id = 'mRadialDefs';
+      svg.insertBefore(defs, vp);
+    }
+    defs.replaceChildren();
+    vp.replaceChildren();
+    if(!model) return;
+
+    const focusId = opts.highlightId || localStorage.getItem(LS.FOCUS) || model.chosenPatriarchId;
+    window.FTRadial.renderRadialOrFan({
+      mode: 'radial',
+      group: vp,
+      defs,
+      layoutRootId: model.layoutRootId,
+      chosenPatriarchId: model.chosenPatriarchId,
+      graph: model.graph,
+      K,
+      gens: model.gens,
+      branchOfPerson: model.branchOfPerson,
+      treeChildren: model.treeChildren,
+      attachedPartners: model.attachedPartners,
+      extraParentLinks: model.extraParentLinks,
+      activeBranchFilter: null,
+      state: {
+        highlightId: focusId,
+        canQuickEdit: () => false,
+        onSelect: p => openMobilePersonSheet(p),
+        onInfo: p => openMobilePersonSheet(p),
+        onContextMenu: (p, e) => { e?.preventDefault?.(); openMobilePersonSheet(p); },
+      },
+    });
+
+    const fPos = focusId && window.FT_NODE_POS?.get?.(String(focusId));
+    if(fPos){
+      const halo = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      halo.setAttribute('class', 'm-radial-focus-halo');
+      halo.setAttribute('cx', String(fPos.x.toFixed(1)));
+      halo.setAttribute('cy', String(fPos.y.toFixed(1)));
+      halo.setAttribute('r', '20');
+      vp.appendChild(halo);
+    }
+
+    if(opts.resetRadial || !opts.keepTransform || !RVIEW.manual){
+      fitRadialView();
+    }else{
+      applyRadialView();
+    }
+  }
+
+  let _sheetPersonId = null;
+  function closePersonSheet(){
+    const sh = $('#mPersonSheet');
+    if(!sh) return;
+    sh.classList.remove('is-open');
+    sh.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('m-modal-open');
+    _sheetPersonId = null;
+  }
+
+  function openMobilePersonSheet(person){
+    if(!person) return;
+    const id = String(person.id);
+    _sheetPersonId = id;
+    try{ localStorage.setItem(LS.FOCUS, id); }catch{}
+
+    const fullPeople = getPeople();
+    const scoped = getActiveScopedTree(fullPeople);
+    const people = scoped ? scoped.people : fullPeople;
+    const graph = K.buildGraph(people);
+    const live = graph.byId.get(id) || person;
+
+    $('#mPsName').textContent = K.getFullName(live);
+    const isDead = K.isDeceased(live);
+    const years = [live.birthYear, isDead ? (live.deathYear || '†') : null].filter(Boolean).join(' – ');
+    const sexLbl = K.normSex(live) === 'M' ? tr('male') : K.normSex(live) === 'F' ? tr('female') : '';
+    const gens = K.computeGenerations(graph, getRootId(people, graph));
+    const gNum = gens.get(id);
+    $('#mPsMeta').textContent = [years, sexLbl, gNum != null ? tr('generationFmt', gNum + 1) : ''].filter(Boolean).join(' · ');
+
+    const rows = [];
+    const pInfo = graph.parentsOf.get(id);
+    const father = pInfo?.fatherId ? graph.byId.get(pInfo.fatherId) : null;
+    const mother = pInfo?.motherId ? graph.byId.get(pInfo.motherId) : null;
+    const legacyParent = !father && !mother && pInfo?.legacyParentId ? graph.byId.get(pInfo.legacyParentId) : null;
+    if(father) rows.push(`Հայր՝ <b>${escH(K.getFullName(father))}</b>`);
+    if(mother) rows.push(`Մայր՝ <b>${escH(K.getFullName(mother))}</b>`);
+    if(legacyParent) rows.push(`Ծնող՝ <b>${escH(K.getFullName(legacyParent))}</b>`);
+    const kids = graph.childrenOf.get(id) || [];
+    if(kids.length) rows.push(`Երեխաներ՝ <b>${kids.length}</b>`);
+    if(live.spouse) rows.push(`Կողակից՝ <b>${escH(live.spouse)}</b>`);
+    if(live.note) rows.push(`<span>${escH(live.note)}</span>`);
+    $('#mPsDetails').innerHTML = rows.map(r => `<div>${r}</div>`).join('');
+
+    const editable = canMobileEdit(live);
+    const canDel = editable && !kids.length && !(graph.unionsOf.get(id)?.length) && id !== getRootId(people, graph) && people.length > 1;
+    $('#mPsEdit').hidden = !editable;
+    $('#mPsAddChild').hidden = !editable;
+    $('#mPsDelete').hidden = !canDel;
+
+    const sh = $('#mPersonSheet');
+    sh.classList.add('is-open');
+    sh.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('m-modal-open');
+  }
+
+  let mCollabItems = [];
+  let mCollabBusy = false;
+  let mCollabLastCreds = '';
+
+  function genMobilePass(len = 14){
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$';
+    const buf = new Uint8Array(len);
+    (window.crypto || crypto).getRandomValues(buf);
+    let out = '';
+    for(let i = 0; i < len; i += 1) out += chars[buf[i] % chars.length];
+    return out;
+  }
+
+  function mobileBranchOptions(chosenKey){
+    const people = getPeople();
+    const branches = getBranches();
+    const savedRoot = localStorage.getItem('ft_root_id_v1') || null;
+    const list = K?.computeTreeStats ? (K.computeTreeStats(people, branches, savedRoot)?.branches || []) : [];
+    const opts = ['<option value="">Ամբողջ տոհմածառը</option>'];
+    for(const b of list){
+      opts.push(`<option value="${escH(b.key)}" data-name="${escH(b.name)}">${escH(b.name)} (${b.total})</option>`);
+    }
+    if(chosenKey && !list.some(b => b.key === chosenKey)){
+      opts.push(`<option value="${escH(chosenKey)}">${escH(chosenKey)}</option>`);
+    }
+    return { html: opts.join(''), list };
+  }
+
+  function showMobileCollabSecret(username, password){
+    const box = $('#mCollabSecret');
+    const url = `${location.origin}/login`;
+    mCollabLastCreds = `${url}\nՄուտքանուն: ${username}\nԳաղտնաբառ: ${password}`;
+    if($('#mCollabSecUrl')) $('#mCollabSecUrl').textContent = url;
+    if($('#mCollabSecUser')) $('#mCollabSecUser').textContent = username;
+    if($('#mCollabSecPass')) $('#mCollabSecPass').textContent = password;
+    if(box) box.hidden = false;
+  }
+
+  function renderMobileCollabList(){
+    const listEl = $('#mCollabList');
+    const countEl = $('#mCollabCount');
+    if(countEl) countEl.textContent = `${mCollabItems.length} / 10`;
+    if(!listEl) return;
+    if(!mCollabItems.length){
+      listEl.innerHTML = `<div class="m-hint">${escH(tr('collabEmpty'))}</div>`;
+      return;
+    }
+    listEl.replaceChildren();
+    for(const c of mCollabItems){
+      const card = document.createElement('div');
+      card.className = 'cu-card' + ((c.disabled || c.expired) ? ' is-paused' : '');
+      const statusCls = c.expired ? 'is-exp' : c.disabled ? 'is-off' : 'is-on';
+      const statusTxt = c.expired ? tr('collabStatusExpired') : c.disabled ? tr('collabStatusPaused') : tr('collabStatusActive');
+      const roleCls = c.role === 'edit' ? 'is-edit' : 'is-view';
+      const roleTxt = c.role === 'edit' ? tr('collabRoleEdit') : tr('collabRoleView');
+      const scopeTxt = c.scopeName || c.scopeClan || 'Ամբողջ տոհմածառը';
+      const { html: scopeOpts } = mobileBranchOptions(c.scopeClan || '');
+      card.innerHTML = `
+        <div class="cu-card-top">
+          <div>
+            <strong>${escH(c.fullName)}</strong>
+            <span class="cu-user-handle">@${escH(c.username)}</span>
+          </div>
+          <div class="cu-badges">
+            <span class="cu-badge ${roleCls}">${escH(roleTxt)}</span>
+            <span class="cu-badge ${statusCls}">${escH(statusTxt)}</span>
+          </div>
+        </div>
+        <div class="cu-meta-row">
+          <span>${escH(scopeTxt)}</span>
+          <span>•</span>
+          <span>${c.expiresAt ? escH(new Date(c.expiresAt).toLocaleDateString()) : 'Անժամկետ'}</span>
+        </div>
+        <div class="cu-card-controls">
+          <select class="cu-row-role" aria-label="Role">
+            <option value="view">${escH(tr('collabRoleView'))}</option>
+            <option value="edit">${escH(tr('collabRoleEdit'))}</option>
+          </select>
+          <select class="cu-row-scope" aria-label="Scope">${scopeOpts}</select>
+          <button type="button" data-act="toggle">${escH(c.disabled ? tr('collabEnable') : tr('collabPause'))}</button>
+          <button type="button" data-act="reset">${escH(tr('collabResetPass'))}</button>
+          <button type="button" class="danger" data-act="revoke">${escH(tr('collabDelete'))}</button>
+        </div>
+      `;
+      const rSel = card.querySelector('.cu-row-role');
+      const sSel = card.querySelector('.cu-row-scope');
+      if(rSel) rSel.value = c.role === 'edit' ? 'edit' : 'view';
+      if(sSel) sSel.value = c.scopeClan || '';
+      rSel?.addEventListener('change', () => runMobileCollabManage({ action: 'update', slot: c.slot, role: rSel.value === 'edit' ? 'edit' : 'view' }));
+      sSel?.addEventListener('change', () => {
+        const val = sSel.value || null;
+        const nm = val ? (sSel.selectedOptions?.[0]?.dataset?.name || sSel.selectedOptions?.[0]?.textContent || val) : null;
+        runMobileCollabManage({ action: 'update', slot: c.slot, scopeClan: val, scopeName: nm });
+      });
+      card.querySelector('[data-act="toggle"]')?.addEventListener('click', () => runMobileCollabManage({ action: 'update', slot: c.slot, disabled: !c.disabled }));
+      card.querySelector('[data-act="reset"]')?.addEventListener('click', async () => {
+        const nextPass = prompt(`Նոր գաղտնաբառ @${c.username} համար (10+ նիշ).`, genMobilePass());
+        if(nextPass === null) return;
+        if(nextPass.length < 10) return toast('Գաղտնաբառը պետք է լինի առնվազն 10 նիշ։');
+        const res = await runMobileCollabManage({ action: 'reset_password', slot: c.slot, password: nextPass });
+        if(res?.ok){ showMobileCollabSecret(c.username, nextPass); toast('Գաղտնաբառը թարմացվեց ✅'); }
+      });
+      card.querySelector('[data-act="revoke"]')?.addEventListener('click', async () => {
+        if(!confirm(`Հեռացնե՞լ @${c.username} մուտքը։`)) return;
+        await runMobileCollabManage({ action: 'revoke', slot: c.slot });
+        toast('Հեռացվեց ✅');
+      });
+      listEl.appendChild(card);
+    }
+  }
+
+  async function runMobileCollabManage(payload){
+    if(mCollabBusy || !window.FTUsers?.manageCollaborators) return null;
+    mCollabBusy = true;
+    const submitBtn = $('#mCollabSubmit');
+    const st = $('#mCollabStatus');
+    if(submitBtn) submitBtn.disabled = true;
+    if(st) st.textContent = 'Պահպանվում է…';
+    try{
+      const res = await window.FTUsers.manageCollaborators(payload);
+      mCollabItems = Array.isArray(res?.collaborators) ? res.collaborators : mCollabItems;
+      if(st) st.textContent = '';
+      renderMobileCollabList();
+      return res;
+    }catch(err){
+      const msg = err?.message || 'Սխալ';
+      if(st) st.textContent = msg;
+      toast(msg);
+      return null;
+    }finally{
+      mCollabBusy = false;
+      if(submitBtn) submitBtn.disabled = false;
+    }
+  }
+
+  async function openMobileCollabModal(){
+    if(!isMobileOwner()) { toast('Հասանելի է միայն հաշվի սեփականատիրոջը։'); return; }
+    const m = $('#mCollabModal');
+    if(!m) return;
+    openDrawer(false);
+    const scopeSel = $('#mCollabScope');
+    if(scopeSel){
+      scopeSel.innerHTML = mobileBranchOptions('').html;
+    }
+    const passInp = $('#mCollabPass');
+    if(passInp && !passInp.value) passInp.value = genMobilePass();
+    m.classList.add('is-open');
+    m.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('m-modal-open');
+    if(window.FTUsers?.listCollaborators){
+      const st = $('#mCollabStatus');
+      if(st) st.textContent = 'Բեռնվում է…';
+      try{
+        const res = await window.FTUsers.listCollaborators();
+        mCollabItems = Array.isArray(res?.collaborators) ? res.collaborators : [];
+        if(st) st.textContent = '';
+        renderMobileCollabList();
+      }catch(err){
+        if(st) st.textContent = err?.message || 'Չհաջողվեց բեռնել';
+      }
+    }
+  }
+
+  function closeMobileCollabModal(){
+    const m = $('#mCollabModal');
+    if(!m) return;
+    m.classList.remove('is-open');
+    m.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('m-modal-open');
+  }
+
   function renderFocusTree({highlightId}={}){
     const wrap = $('#mFocusTree');
     const nodes = $('#mFocusNodes');
@@ -1172,7 +1650,10 @@ document.addEventListener('click', (e)=>{
     $('#mConfirmModal .m-modal-dim').addEventListener('click',closeDeleteConfirm);
     document.addEventListener('keydown',e=>{
       if(e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
-      if($('#mAddModal.is-open')) closeAddModal();
+      if($('#mCollabModal.is-open')) closeMobileCollabModal();
+      else if($('#mPersonSheet.is-open')) closePersonSheet();
+      else if($('#mShareModal.is-open')) closeMobileShare();
+      else if($('#mAddModal.is-open')) closeAddModal();
       else if($('#mConfirmModal.is-open')) closeDeleteConfirm();
       else if($('#mSearchSheet.is-open')) openSearch(false);
       else openDrawer(false);
@@ -1224,15 +1705,22 @@ document.addEventListener('click', (e)=>{
       const act = e.target.closest('[data-action]')?.dataset.action;
       if(act==='menu') openDrawer(true);
       if(act==='search') openSearch(true);
-      if(act==='home') setFocus(getRootId(getPeople()));
+      if(act==='home') setFocus(getRootId(getPeople()), { fit: true });
       if(act==='close-search') openSearch(false);
       if(act==='close-menu') openDrawer(false);
+      if(act==='close-ps') closePersonSheet();
+
+      const mviewBtn = e.target.closest && e.target.closest('#mModeBar [data-mview]');
+      if(mviewBtn){
+        setMobileView(mviewBtn.dataset.mview, { resetRadial: true });
+        return;
+      }
 
       // segmented background
       const modeBtn = e.target.closest && e.target.closest('[data-bg-mode] button[data-mode]');
       if(modeBtn){
         const mode = (modeBtn.getAttribute('data-mode')||'dark').toLowerCase();
-        localStorage.setItem(LS.BG_MODE, mode==='light' ? 'light':'dark');
+        background.set(mode);
         applyPrefs();
         return;
       }
@@ -1253,18 +1741,21 @@ document.addEventListener('click', (e)=>{
     $('#mLineageClear')?.addEventListener('click', ()=>{
       activeLineageKey = null;
       resetView();
+      RVIEW.manual = false;
       renderMobileLineageDrawer();
-      renderFocusTree();
+      renderActiveTree({ resetRadial: true });
     });
     $('#mLangSelect')?.addEventListener('change', (e)=>applyMobileLang(e.target.value));
     $('#mLnAutoCreate')?.addEventListener('click', ()=>{
+      if(!isMobileOwner()) return;
       const res = K.ensureSonLineages(getPeople().slice(), getBranches(), localStorage.getItem('ft_root_id_v1'));
       if(!setPeople(res.people, res.branches)) return;
       notifySave(tr('lineageCreatedMsg', res.createdCount));
       renderMobileLineageDrawer();
-      renderFocusTree();
+      renderActiveTree({ keepTransform: true });
     });
     $('#mLnAutoSurnames')?.addEventListener('click', ()=>{
+      if(!isMobileOwner()) return;
       const curPeople = getPeople().slice();
       const curBranches = getBranches().map(x=>({...x}));
       const rootId = localStorage.getItem('ft_root_id_v1');
@@ -1280,7 +1771,71 @@ document.addEventListener('click', (e)=>{
       if(!setPeople(res.people, nextBranches)) return;
       notifySave(tr('lineageUpdatedSurnamesMsg', res.changedCount));
       renderMobileLineageDrawer();
-      renderFocusTree();
+      renderActiveTree({ keepTransform: true });
+    });
+    $('#mPsFocus')?.addEventListener('click', ()=>{
+      const id = _sheetPersonId;
+      closePersonSheet();
+      setMobileView('focus', { render: false });
+      if(id) setFocus(id, { animate: false });
+      else renderFocusTree();
+    });
+    $('#mPsEdit')?.addEventListener('click', ()=>{
+      const id = _sheetPersonId;
+      closePersonSheet();
+      if(id) openEditModal(id);
+    });
+    $('#mPsAddChild')?.addEventListener('click', ()=>{
+      const id = _sheetPersonId;
+      closePersonSheet();
+      if(id) openAddModal(id);
+    });
+    $('#mPsDelete')?.addEventListener('click', ()=>{
+      const id = _sheetPersonId;
+      closePersonSheet();
+      if(id) openDeleteConfirm(id);
+    });
+    $('#mCollabOpen')?.addEventListener('click', openMobileCollabModal);
+    $('#mCollabDim')?.addEventListener('click', closeMobileCollabModal);
+    $('#mCollabClose')?.addEventListener('click', closeMobileCollabModal);
+    $('#mCollabGen')?.addEventListener('click', ()=>{
+      const inp = $('#mCollabPass');
+      if(inp) inp.value = genMobilePass();
+    });
+    $('#mCollabCopy')?.addEventListener('click', async ()=>{
+      if(!mCollabLastCreds) return;
+      try{ await navigator.clipboard.writeText(mCollabLastCreds); toast('Պատճենվեց ✅'); }
+      catch{ prompt('Պատճենեք մուտքի տվյալները.', mCollabLastCreds); }
+    });
+    $('#mCollabForm')?.addEventListener('submit', async (e)=>{
+      e.preventDefault();
+      const fullName = ($('#mCollabName')?.value || '').trim();
+      const username = ($('#mCollabUser')?.value || '').trim();
+      const password = String($('#mCollabPass')?.value || '');
+      const role = $('#mCollabRole')?.value === 'edit' ? 'edit' : 'view';
+      const days = Number($('#mCollabDays')?.value || 30);
+      const scopeSel = $('#mCollabScope');
+      const scopeClan = scopeSel?.value ? scopeSel.value : null;
+      const scopeName = scopeClan ? (scopeSel.selectedOptions?.[0]?.dataset?.name || scopeClan) : null;
+      if(!fullName || !username) return toast('Լրացրեք անունը և մուտքանունը։');
+      if(password.length < 10) return toast('Գաղտնաբառը պետք է լինի առնվազն 10 նիշ։');
+      const res = await runMobileCollabManage({
+        action: 'create',
+        fullName,
+        username,
+        password,
+        role,
+        days: [0, 7, 30, 90].includes(days) ? days : 30,
+        scopeClan,
+        scopeName,
+      });
+      if(res?.ok){
+        showMobileCollabSecret(res.collaborator?.username || username.toLowerCase(), password);
+        if($('#mCollabName')) $('#mCollabName').value = '';
+        if($('#mCollabUser')) $('#mCollabUser').value = '';
+        if($('#mCollabPass')) $('#mCollabPass').value = genMobilePass();
+        toast('Օգտատերը ստեղծվեց ✅');
+      }
     });
     $('#mShareDim')?.addEventListener('click', closeMobileShare);
     $('#mShareCancel')?.addEventListener('click', closeMobileShare);
@@ -1293,7 +1848,15 @@ document.addEventListener('click', (e)=>{
     });
   }
 
+  let background;
   async function boot(){
+    background = window.FTDaylight.watch(LS.BG_MODE, (light, choice) => {
+      document.body.classList.toggle('bg-light', light);
+      document.body.classList.toggle('bg-dark', !light);
+      document.querySelectorAll('[data-bg-mode] [data-mode]').forEach(button => {
+        button.classList.toggle('is-active', button.dataset.mode === choice);
+      });
+    });
     if (!await window.FTGenSync.ready) return;
     LS.FOCUS += ":" + window.FTGenSync.getUserId();
     applyPrefs();
@@ -1301,6 +1864,19 @@ document.addEventListener('click', (e)=>{
 
     initSwitches();
     initColorPickers();
+    if(!isMobileOwner()){
+      const collabBtn = $('#mCollabOpen');
+      if(collabBtn) collabBtn.hidden = true;
+      const navBk = $('.m-nav[data-action="backup"]');
+      if(navBk) navBk.hidden = true;
+      const expBtn = $('[data-action="export"]');
+      if(expBtn) expBtn.hidden = true;
+      const acBtn = $('#mLnAutoCreate');
+      if(acBtn) acBtn.hidden = true;
+      const asBtn = $('#mLnAutoSurnames');
+      if(asBtn) asBtn.hidden = true;
+    }
+    setMobileView(getMobileView(), { render: false });
     renderMobileLineageDrawer();
     if(window.visualViewport){
       const viewport = window.visualViewport;
@@ -1313,14 +1889,21 @@ document.addEventListener('click', (e)=>{
       fitKeyboard();
     }
     initPanZoom();
+    initRadialPanZoom();
     wireUI();
     tickClock();
     setInterval(tickClock, 1000*20);
     // render after first frame so layout has sizes
-    requestAnimationFrame(()=>{ renderFocusTree();  });
+    requestAnimationFrame(()=>{ renderActiveTree({ resetRadial: true }); });
     if(window.ResizeObserver){
       new ResizeObserver(()=>renderFocusTree()).observe($('#mFocusTree'));
-    }else window.addEventListener('resize', ()=>renderFocusTree());
+      new ResizeObserver(()=>{
+        if(getMobileView() === 'radial'){
+          if(!$('#mRadialViewport')?.childElementCount) renderRadialTree({ resetRadial: true });
+          else if(!RVIEW.manual) fitRadialView();
+        }
+      }).observe($('#mRadialTree'));
+    }else window.addEventListener('resize', ()=>renderActiveTree({ keepTransform: true }));
   }
 
   if(document.readyState==='loading'){

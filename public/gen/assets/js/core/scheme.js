@@ -2,8 +2,8 @@
    including its partner cards, children and the rails connecting them. */
 (function (root) {
   "use strict";
-  const width = 230, height = 88, gap = 32, rail = 24;
-  const step = height + 76, partnerStep = width + 18;
+  const width = 176, height = 148, gap = 24, rail = 24;
+  const step = height + 58, partnerStep = width + 18;
 
   // Keep siblings in birth order. Balance columns by the height of their
   // subtrees so a large family doesn't force every sibling onto a single row.
@@ -91,7 +91,45 @@
     return positions;
   }
 
-  const api = { layout, width, height, step, partnerStep };
+  // Root systems fan downwards. Reserve each family a disjoint horizontal
+  // interval, then bend each generation towards the central taproot.
+  function roots(rootId, children, partners) {
+    const positions = new Map();
+    function measure(id) {
+      const family = partners.get(id) || [];
+      const kids = (children.get(id) || []).map(child => measure(String(child.id)));
+      // Alternate two levels of tips only when every child is a leaf.
+      // Deeper families always have their entire interval to themselves.
+      const stagger = kids.length > 5 && kids.every(k => !k.kids.length && !k.family.length);
+      const span = stagger ? width + (kids.length - 1) * 122
+        : kids.reduce((sum, kid) => sum + kid.width + 12, 0) - 12;
+      return { id, family, kids, span, stagger, width: Math.max(width + family.length * partnerStep, span) };
+    }
+    function grow(block, center, y, depth) {
+      const { id, family, kids, span } = block;
+      const x = center - family.length * partnerStep / 2;
+      positions.set(id, { x, y, depth });
+      family.forEach((p, index) => positions.set(String(p.person.id), {
+        x: x + (index + 1) * partnerStep, y, depth, partnerId: id,
+        isSpouse: p.isUnion, isCoParent: !p.isUnion, union: p.union,
+      }));
+      let left = center - span / 2;
+      for (const [index, child] of kids.entries()) {
+        const childX = left + child.width / 2;
+        const inward = 1 - Math.abs(childX - center) / (span / 2);
+        const lower = block.stagger && index % 2 === 1;
+        const drop = block.stagger ? 42 + 74 * inward + (lower ? 192 : 0) : 64 + 110 * inward;
+        grow(child, childX, y + step + drop, depth + 1);
+        if (lower) positions.get(child.id).longRoot = true;
+        left += block.stagger ? 122 : child.width + 12;
+      }
+    }
+    const start = measure(rootId);
+    grow(start, start.family.length * partnerStep / 2, 0, 0);
+    return positions;
+  }
+
+  const api = { layout, roots, width, height, step, partnerStep };
   if (typeof module !== "undefined") module.exports = api;
   else root.FTScheme = api;
 })(globalThis);

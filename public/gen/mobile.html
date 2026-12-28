@@ -13,14 +13,14 @@
   <!-- CSS -->
   <!-- cache-bust to avoid stale SW/cache on mobile -->
   <link rel="stylesheet" href="/gen/assets/css/base.css?v=v4" />
-  <link rel="stylesheet" href="/gen/assets/css/mobile.app.css?v=5" />
+  <link rel="stylesheet" href="/gen/assets/css/mobile.app.css?v=6" />
   <style>
     html[data-loading] body > :not(#account-loading){display:none!important}
     #account-loading{position:fixed;inset:0;z-index:999999;display:grid;place-content:center;text-align:center;gap:16px;padding:24px;background:#0a2326;color:#e2fff0;font:16px/1.55 sans-serif}
     #account-loading a{color:#87e8c2}
   </style>
   <link rel="stylesheet" href="/gen/assets/css/mcp.css?v=1">
-  <link rel="stylesheet" href="/gen/assets/css/mobile.tree.css?v=2">
+  <link rel="stylesheet" href="/gen/assets/css/mobile.tree.css?v=4">
   <script defer src="/gen/assets/js/mcp.js?v=2"></script>
 </head>
 <body class="ft-mobile mobile-tree">
@@ -33,6 +33,10 @@
       <div class="m-title-name" data-gen-i18n="title">Տոհմածառ</div>
       <div class="m-title-time" data-ft="mobile-time">--:--</div>
     </div>
+  </div>
+  <div id="mModeBar" class="m-mode-bar" role="group" aria-label="Ցուցադրման ռեժիմ">
+    <button type="button" class="m-mode-btn is-active" data-mview="focus" aria-pressed="true" data-gen-i18n="mobileViewCard">Քարտ</button>
+    <button type="button" class="m-mode-btn" data-mview="radial" aria-pressed="false" data-gen-i18n="mobileViewTree">Ծառ</button>
   </div>
 </header>
 
@@ -49,6 +53,18 @@
   <div id="mFocusTree" class="m-tree-focus" aria-label="Տոհմածառ">
     <svg id="mFocusLines" class="m-lines" xmlns="http://www.w3.org/2000/svg"></svg>
     <div id="mFocusNodes" class="m-nodes" aria-live="polite"></div>
+  </div>
+  <!-- Mobile Circular Radial Tree (zoomable horizontal-label overview) -->
+  <div id="mRadialTree" class="m-tree-radial hidden" aria-label="Կլոր տոհմածառ">
+    <svg id="mRadialSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Կլոր տոհմածառ">
+      <g id="mRadialViewport"></g>
+    </svg>
+    <div id="mRadialZoomBar" class="m-zoom-bar" aria-label="Մասշտաբ">
+      <button type="button" id="mZoomOut" class="m-zoom-btn" aria-label="Փոքրացնել">−</button>
+      <span id="mZoomPct" class="m-zoom-pct">100%</span>
+      <button type="button" id="mZoomIn" class="m-zoom-btn" aria-label="Մեծացնել">+</button>
+      <button type="button" id="mZoomFit" class="m-zoom-btn is-fit" aria-label="Տեղավորել">⌖</button>
+    </div>
   </div>
 </main>
 
@@ -93,6 +109,11 @@
   
 
 
+  <button type="button" class="gm-launch m-collab-launch" id="mCollabOpen" aria-haspopup="dialog">
+    <span aria-hidden="true">👥</span>
+    <span><strong data-gen-i18n="collabMenuBtn">Օգտատերեր և մուտք</strong><small data-gen-i18n="collabSubtitle">Տրամադրեք անհատական մուտքանուն և գաղտնաբառ՝ տոհմածառը դիտելու կամ խմբագրելու համար (առանց հղման)։</small></span>
+    <span aria-hidden="true">→</span>
+  </button>
   <button type="button" class="gm-launch" id="gm-open" aria-haspopup="dialog">
     <span aria-hidden="true">🤖</span>
     <span><strong>Claude AI / MCP</strong><small>Հասանելիություն, դերեր, աշխատակիցների իրավունքներ, ախտորոշում և MCP ստուդիա</small></span>
@@ -125,8 +146,9 @@
       <button class="m-switch" type="button" role="switch" aria-checked="true" aria-label="Գծերի անիմացիա" data-pref="ft_pref_anim" data-default="1"></button>
     </div>
 <div class="m-seg" data-bg-mode>
-      <button type="button" data-mode="dark" class="is-active">Մուգ</button>
-      <button type="button" data-mode="light">Բաց</button>
+      <button type="button" data-mode="auto" class="is-active">Ավտո</button>
+      <button type="button" data-mode="dark">Գիշեր</button>
+      <button type="button" data-mode="light">Ցերեկ</button>
     </div>
 
     <div class="m-seg" data-bg-anim>
@@ -167,11 +189,13 @@
 <script src="/gen/assets/js/register-sw.js?v=1"></script>
 
 <!-- JS -->
-<script src="/gen/assets/js/core/i18n.js?v=v14"></script>
-<script src="/gen/assets/js/modules/users.js?v=v4"></script>
-<script src="/gen/assets/js/modules/users-ui.js?v=v8"></script>
+<script src="/gen/assets/js/core/i18n.js?v=v19"></script>
+<script src="/gen/assets/js/modules/users.js?v=v10"></script>
+<script src="/gen/assets/js/modules/users-ui.js?v=v9"></script>
 <script src="/gen/assets/js/core/kinship.js?v=v11"></script>
-<script src="/gen/assets/js/mobile.app.js?v=7"></script>
+<script src="/gen/assets/js/core/daylight.js?v=1"></script>
+<script src="/gen/assets/js/core/radial.js?v=v1"></script>
+<script src="/gen/assets/js/mobile.app.js?v=9"></script>
 
   <!-- Add / Edit Person Modal -->
   <div id="mAddModal" class="m-modal" aria-hidden="true">
@@ -285,6 +309,107 @@
       <div class="actions">
         <button class="m-btn" type="button" id="mShareCancel">Փակել</button>
         <button class="m-btn primary" type="button" id="mShareCreate">Ստեղծել հղում</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Person Action Sheet (used in Circular Tree view) -->
+  <div id="mPersonSheet" class="m-sheet" role="dialog" aria-modal="true" aria-labelledby="mPsName" aria-hidden="true">
+    <div class="m-sheet-backdrop" data-action="close-ps"></div>
+    <div class="m-sheet-card m-ps-card">
+      <div class="m-sheet-head">
+        <div style="min-width:0;">
+          <div class="m-sheet-title" id="mPsName">—</div>
+          <div class="m-ps-meta" id="mPsMeta"></div>
+        </div>
+        <button class="m-icon" type="button" data-action="close-ps" aria-label="Փակել">✕</button>
+      </div>
+      <div class="m-sheet-body m-ps-body">
+        <div id="mPsDetails" class="m-ps-details"></div>
+        <div class="m-ps-actions">
+          <button type="button" class="m-btn primary" id="mPsFocus">Բացել քարտում</button>
+          <button type="button" class="m-btn" id="mPsEdit">Խմբագրել</button>
+          <button type="button" class="m-btn" id="mPsAddChild">+ Երեխա</button>
+          <button type="button" class="m-btn danger" id="mPsDelete">Ջնջել</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Collaborator Users Sheet -->
+  <div id="mCollabModal" class="m-modal" aria-hidden="true">
+    <div class="m-modal-dim" id="mCollabDim"></div>
+    <div class="m-modal-sheet" role="dialog" aria-modal="true" aria-labelledby="mCollabTitle">
+      <div class="m-sheet-head" style="margin-bottom:8px;">
+        <div>
+          <h3 id="mCollabTitle" data-gen-i18n="collabTitle" style="margin:0;">Օգտատերերի մուտքի իրավունքներ</h3>
+          <div id="mCollabSub" class="m-hint" data-gen-i18n="collabSubtitle">Տրամադրեք անհատական մուտքանուն և գաղտնաբառ՝ տոհմածառը դիտելու կամ խմբագրելու համար (առանց հղման)։</div>
+        </div>
+        <button class="m-icon" type="button" id="mCollabClose" aria-label="Փակել">✕</button>
+      </div>
+      <div class="m-form">
+        <div id="mCollabSecret" class="cu-secret" hidden>
+          <div class="cu-secret-head">
+            <strong data-gen-i18n="collabCreatedTitle">Մուտքի տվյալները պատրաստ են</strong>
+            <button type="button" class="m-btn primary" id="mCollabCopy" data-gen-i18n="collabCopyCreds" style="flex:none;padding:6px 12px;">Պատճենել տվյալները</button>
+          </div>
+          <div class="m-hint" data-gen-i18n="collabOnceNote">Գաղտնաբառը ցուցադրվում է միայն մեկ անգամ։ Պատճենեք և ուղարկեք վստահելի անձին։</div>
+          <div class="cu-creds-box">
+            <div><span>URL</span><code id="mCollabSecUrl"></code></div>
+            <div><span>Մուտքանուն</span><code id="mCollabSecUser"></code></div>
+            <div><span>Գաղտնաբառ</span><code id="mCollabSecPass"></code></div>
+          </div>
+        </div>
+
+        <form id="mCollabForm" autocomplete="off" class="cu-m-form">
+          <div class="row">
+            <div>
+              <label for="mCollabName" data-gen-i18n="collabFullName">Անուն և ազգանուն</label>
+              <input id="mCollabName" type="text" maxlength="120" required placeholder="Օր․ Արամ Դանիելյան" />
+            </div>
+            <div>
+              <label for="mCollabUser" data-gen-i18n="collabUsername">Մուտքանուն (լատինատառ / թիվ)</label>
+              <input id="mCollabUser" type="text" maxlength="32" required autocomplete="off" spellcheck="false" pattern="[A-Za-z0-9._-]{3,32}" placeholder="aram.danielyan" />
+            </div>
+          </div>
+          <div>
+            <label for="mCollabPass" data-gen-i18n="collabPassword">Գաղտնաբառ (առնվազն 10 նիշ)</label>
+            <div style="display:flex;gap:6px;">
+              <input id="mCollabPass" type="text" maxlength="128" minlength="10" required autocomplete="off" spellcheck="false" style="flex:1;min-width:0;" />
+              <button type="button" class="m-mini-btn" id="mCollabGen" data-gen-i18n="collabGenPass" style="padding:0 12px;flex:none;">Գեներացնել</button>
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label for="mCollabRole">Դեր</label>
+              <select id="mCollabRole">
+                <option value="view">Ընթերցող</option>
+                <option value="edit">Խմբագրիչ</option>
+              </select>
+            </div>
+            <div>
+              <label for="mCollabDays">Ժամկետ</label>
+              <select id="mCollabDays">
+                <option value="7">7 օր</option>
+                <option value="30" selected>30 օր</option>
+                <option value="90">90 օր</option>
+                <option value="0">Անժամկետ</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label for="mCollabScope">Հասանելիության շրջանակ</label>
+            <select id="mCollabScope"></select>
+          </div>
+          <button class="m-btn primary" type="submit" id="mCollabSubmit" data-gen-i18n="collabCreateBtn" style="width:100%;margin-top:4px;min-height:42px;">Ստեղծել մուտքի իրավունք</button>
+          <div id="mCollabStatus" class="m-hint"></div>
+        </form>
+
+        <div class="cu-list-head" style="margin-top:12px;">
+          <strong data-gen-i18n="collabActive">Մուտքի հաշիվներ</strong>
+          <span id="mCollabCount" class="m-hint">0 / 10</span>
+        </div>
+        <div id="mCollabList" class="cu-list"></div>
       </div>
     </div>
   </div>

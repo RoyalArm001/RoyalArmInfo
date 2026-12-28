@@ -324,13 +324,24 @@
           <button type="button" class="bgp" data-bgp="4" aria-pressed="false">Մանուշակ</button>
         </div>
         <div class="ft-switch-list" style="margin-top:10px;">
+          <label class="ft-switch-row" for="gen-theme">
+            <span class="ft-switch-text">
+              <span class="ft-switch-title">Ցերեկ ու գիշեր</span>
+              <span class="ft-switch-sub">Ցերեկը՝ 07։00–19։00 Երևանի ժամով</span>
+            </span>
+            <select id="gen-theme">
+              <option value="auto">Ավտոմատ</option>
+              <option value="light">Ցերեկ</option>
+              <option value="dark">Գիշեր</option>
+            </select>
+          </label>
           <div class="ft-switch-row">
             <div class="ft-switch-text">
               <div class="ft-switch-title">Անիմացիա</div>
-              <div class="ft-switch-sub">Շարժման էֆեկտներ տոհմածառում</div>
+              <div class="ft-switch-sub">Ֆոնի և տոհմածառի շարժում</div>
             </div>
             <label class="ft-switch">
-              <input id="animToggle" type="checkbox">
+              <input id="animToggle" aria-label="Անիմացիա" type="checkbox">
               <span class="ft-slider"></span>
             </label>
           </div>
@@ -345,6 +356,9 @@
     `;
 
     const list = p.querySelector("#colors-list");
+    const theme = p.querySelector("#gen-theme");
+    theme.value = window.FTTheme?.choice || "auto";
+    theme.addEventListener("change", () => window.FTTheme.set(theme.value));
     const BGP_KEY = "ft_bg_preset_v1";
     const ANIM_KEY = "ft_anim_on";
 
@@ -406,10 +420,7 @@
         const nm = document.createElement("div");
         nm.className = "nm";
         nm.textContent = b.name || b.clan;
-        const slg = document.createElement("div");
-        slg.className = "slg";
-        slg.textContent = b.clan;
-        meta.append(nm, slg);
+        meta.append(nm);
         left.append(dot, meta);
 
         const inp = document.createElement("input");
@@ -579,6 +590,359 @@
     return p;
   }
 
+  function escH(s) {
+    return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function genStrongPassword(len = 14) {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$";
+    const buf = new Uint8Array(len);
+    (window.crypto || crypto).getRandomValues(buf);
+    let out = "";
+    for (let i = 0; i < len; i += 1) out += chars[buf[i] % chars.length];
+    return out;
+  }
+
+  function copyCredsText(text) {
+    if (navigator.clipboard?.writeText) {
+      return navigator.clipboard.writeText(text).then(() => true).catch(() => false);
+    }
+    return Promise.resolve(false);
+  }
+
+  function buildCollaboratorsPanel(){
+    const p = document.createElement("div");
+    p.className = "set-panel hidden";
+    p.dataset.panel = "collaborators";
+
+    let items = [];
+    let busy = false;
+    let lastSecret = null;
+
+    function branchList() {
+      const K = window.FTKinship;
+      const people = getPeople();
+      const branches = getBranches();
+      const savedRoot = window.FTAppState?.getRootId?.() || null;
+      return K?.computeTreeStats ? (K.computeTreeStats(people, branches, savedRoot)?.branches || []) : [];
+    }
+
+    p.innerHTML = `
+      <div class="set-box">
+        <h3>${escH(t("collabTitle"))}</h3>
+        <div class="set-note">${escH(t("collabSubtitle"))}</div>
+
+        <div id="cu-secret" class="cu-secret hidden" role="region" aria-live="polite">
+          <div class="cu-secret-head">
+            <strong>${escH(t("collabCreatedTitle"))}</strong>
+            <button type="button" id="cu-copy-creds" class="btn primary">${escH(t("collabCopyCreds"))}</button>
+          </div>
+          <div class="set-note" style="margin-top:6px;">${escH(t("collabOnceNote"))}</div>
+          <div class="cu-creds-box">
+            <div><span>Մուտք / URL</span><code id="cu-sec-url"></code></div>
+            <div><span>Մուտքանուն</span><code id="cu-sec-user"></code></div>
+            <div><span>Գաղտնաբառ</span><code id="cu-sec-pass"></code></div>
+          </div>
+        </div>
+
+        <form id="cu-form" class="cu-form" autocomplete="off">
+          <div class="cu-form-head">+ ${escH(t("collabNew"))}</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;">
+            <label style="display:grid;gap:5px;font-size:12.5px;color:var(--muted);">
+              <span>${escH(t("collabFullName"))}</span>
+              <input id="cu-fullname" class="inp" type="text" maxlength="120" required placeholder="Օր․ Արամ Դանիելյան" />
+            </label>
+            <label style="display:grid;gap:5px;font-size:12.5px;color:var(--muted);">
+              <span>${escH(t("collabUsername"))}</span>
+              <input id="cu-username" class="inp" type="text" maxlength="32" required autocomplete="off" spellcheck="false" pattern="[A-Za-z0-9._-]{3,32}" placeholder="aram.danielyan" />
+            </label>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:10px;">
+            <label style="display:grid;gap:5px;font-size:12.5px;color:var(--muted);">
+              <span>${escH(t("collabPassword"))}</span>
+              <div style="display:flex;gap:6px;">
+                <input id="cu-password" class="inp" type="text" maxlength="128" minlength="10" required autocomplete="off" spellcheck="false" style="flex:1;min-width:0;" />
+                <button type="button" id="cu-gen-pass" class="btn">${escH(t("collabGenPass"))}</button>
+              </div>
+            </label>
+            <label style="display:grid;gap:5px;font-size:12.5px;color:var(--muted);">
+              <span>Հասանելիության շրջանակ</span>
+              <select id="cu-scope" class="inp"></select>
+            </label>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:10px;align-items:end;">
+            <div>
+              <div style="font-size:12.5px;color:var(--muted);margin-bottom:5px;">Մուտքի դեր</div>
+              <div class="cu-role-pills">
+                <label class="cu-role-pill">
+                  <input type="radio" name="cu-role" value="view" checked />
+                  <span>${escH(t("collabRoleView"))}</span>
+                </label>
+                <label class="cu-role-pill">
+                  <input type="radio" name="cu-role" value="edit" />
+                  <span>${escH(t("collabRoleEdit"))}</span>
+                </label>
+              </div>
+            </div>
+            <label style="display:grid;gap:5px;font-size:12.5px;color:var(--muted);">
+              <span>Ժամկետ</span>
+              <select id="cu-days" class="inp">
+                <option value="7">7 օր</option>
+                <option value="30" selected>30 օր</option>
+                <option value="90">90 օր</option>
+                <option value="0">Անժամկետ</option>
+              </select>
+            </label>
+          </div>
+
+          <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            <button type="submit" id="cu-create" class="btn primary">${escH(t("collabCreateBtn"))}</button>
+            <span id="cu-status" class="set-note"></span>
+          </div>
+        </form>
+
+        <div class="cu-list-head">
+          <span>${escH(t("collabActive"))}</span>
+          <span id="cu-count" class="pill">0 / 10</span>
+        </div>
+        <div id="cu-list" class="cu-list"></div>
+      </div>
+    `;
+
+    const form = p.querySelector("#cu-form");
+    const fullInp = p.querySelector("#cu-fullname");
+    const userInp = p.querySelector("#cu-username");
+    const passInp = p.querySelector("#cu-password");
+    const genBtn = p.querySelector("#cu-gen-pass");
+    const scopeSel = p.querySelector("#cu-scope");
+    const daysSel = p.querySelector("#cu-days");
+    const createBtn = p.querySelector("#cu-create");
+    const statusEl = p.querySelector("#cu-status");
+    const countEl = p.querySelector("#cu-count");
+    const listEl = p.querySelector("#cu-list");
+    const secretBox = p.querySelector("#cu-secret");
+    const secUrlEl = p.querySelector("#cu-sec-url");
+    const secUserEl = p.querySelector("#cu-sec-user");
+    const secPassEl = p.querySelector("#cu-sec-pass");
+    const copyBtn = p.querySelector("#cu-copy-creds");
+
+    if (passInp && !passInp.value) passInp.value = genStrongPassword();
+
+    function fillScopeSelect(sel, chosenKey) {
+      if (!sel) return;
+      const list = branchList();
+      const opts = ['<option value="">Ամբողջ տոհմածառը</option>'];
+      for (const b of list) {
+        opts.push(`<option value="${escH(b.key)}" data-name="${escH(b.name)}">${escH(b.name)} (${b.total})</option>`);
+      }
+      if (chosenKey && !list.some((b) => b.key === chosenKey)) {
+        opts.push(`<option value="${escH(chosenKey)}">${escH(chosenKey)}</option>`);
+      }
+      sel.innerHTML = opts.join("");
+      sel.value = chosenKey || "";
+    }
+
+    function showSecret(username, password) {
+      const loginUrl = `${location.origin}/login`;
+      lastSecret = `${loginUrl}\nՄուտքանուն: ${username}\nԳաղտնաբառ: ${password}`;
+      if (secUrlEl) secUrlEl.textContent = loginUrl;
+      if (secUserEl) secUserEl.textContent = username;
+      if (secPassEl) secPassEl.textContent = password;
+      secretBox?.classList.remove("hidden");
+    }
+
+    function fmtDate(ts) {
+      if (!ts) return "";
+      try { return new Date(ts).toLocaleDateString(); } catch { return ""; }
+    }
+
+    function renderCards() {
+      if (countEl) countEl.textContent = `${items.length} / 10`;
+      if (!listEl) return;
+      if (!items.length) {
+        listEl.innerHTML = `<div class="set-note">${escH(t("collabEmpty"))}</div>`;
+        return;
+      }
+      const list = branchList();
+      listEl.innerHTML = "";
+      for (const c of items) {
+        const card = document.createElement("div");
+        const inactive = c.disabled || c.expired;
+        card.className = "cu-card" + (inactive ? " is-paused" : "");
+        const statusCls = c.expired ? "is-exp" : c.disabled ? "is-off" : "is-on";
+        const statusTxt = c.expired ? t("collabStatusExpired") : c.disabled ? t("collabStatusPaused") : t("collabStatusActive");
+        const roleCls = c.role === "edit" ? "is-edit" : "is-view";
+        const roleTxt = c.role === "edit" ? t("collabRoleEdit") : t("collabRoleView");
+        const scopeTxt = c.scopeName || c.scopeClan || "Ամբողջ տոհմածառը";
+        const expTxt = c.expiresAt ? `Մինչև ${fmtDate(c.expiresAt)}` : "Անժամկետ";
+        const loginTxt = c.lastLoginAt ? `Մուտք՝ ${fmtDate(c.lastLoginAt)}` : "Դեռ չի մտել";
+
+        const scopeOpts = ['<option value="">Ամբողջ ծառը</option>'];
+        for (const b of list) {
+          scopeOpts.push(`<option value="${escH(b.key)}" data-name="${escH(b.name)}">${escH(b.name)}</option>`);
+        }
+        if (c.scopeClan && !list.some((b) => b.key === c.scopeClan)) {
+          scopeOpts.push(`<option value="${escH(c.scopeClan)}" data-name="${escH(scopeTxt)}">${escH(scopeTxt)}</option>`);
+        }
+
+        card.innerHTML = `
+          <div class="cu-card-top">
+            <div>
+              <strong>${escH(c.fullName)}</strong>
+              <span class="cu-user-handle">@${escH(c.username)}</span>
+            </div>
+            <div class="cu-badges">
+              <span class="cu-badge ${roleCls}">${escH(roleTxt)}</span>
+              <span class="cu-badge ${statusCls}">${escH(statusTxt)}</span>
+            </div>
+          </div>
+          <div class="cu-meta-row">
+            <span>Շրջանակ՝ <b>${escH(scopeTxt)}</b></span>
+            <span>•</span>
+            <span>${escH(expTxt)}</span>
+            <span>•</span>
+            <span>${escH(loginTxt)}</span>
+          </div>
+          <div class="cu-card-controls">
+            <select class="cu-row-role" aria-label="Role">
+              <option value="view">${escH(t("collabRoleView"))}</option>
+              <option value="edit">${escH(t("collabRoleEdit"))}</option>
+            </select>
+            <select class="cu-row-scope" aria-label="Scope">${scopeOpts.join("")}</select>
+            <button type="button" class="btn" data-act="toggle">${escH(c.disabled ? t("collabEnable") : t("collabPause"))}</button>
+            <button type="button" class="btn" data-act="reset">${escH(t("collabResetPass"))}</button>
+            <button type="button" class="btn danger" data-act="revoke">${escH(t("collabDelete"))}</button>
+          </div>
+        `;
+
+        const roleSelRow = card.querySelector(".cu-row-role");
+        const scopeSelRow = card.querySelector(".cu-row-scope");
+        if (roleSelRow) roleSelRow.value = c.role === "edit" ? "edit" : "view";
+        if (scopeSelRow) scopeSelRow.value = c.scopeClan || "";
+
+        roleSelRow?.addEventListener("change", async () => {
+          await runManage({ action: "update", slot: c.slot, role: roleSelRow.value === "edit" ? "edit" : "view" });
+        });
+        scopeSelRow?.addEventListener("change", async () => {
+          const val = scopeSelRow.value || null;
+          const nm = val ? (scopeSelRow.selectedOptions?.[0]?.dataset?.name || scopeSelRow.selectedOptions?.[0]?.textContent || val) : null;
+          await runManage({ action: "update", slot: c.slot, scopeClan: val, scopeName: nm });
+        });
+        card.querySelector('[data-act="toggle"]')?.addEventListener("click", async () => {
+          await runManage({ action: "update", slot: c.slot, disabled: !c.disabled });
+        });
+        card.querySelector('[data-act="reset"]')?.addEventListener("click", async () => {
+          const suggested = genStrongPassword();
+          const nextPass = prompt(`Նոր գաղտնաբառ @${c.username} հաշվի համար (առնվազն 10 նիշ).`, suggested);
+          if (nextPass === null) return;
+          if (nextPass.length < 10) return toast("Գաղտնաբառը պետք է լինի առնվազն 10 նիշ։");
+          const res = await runManage({ action: "reset_password", slot: c.slot, password: nextPass });
+          if (res?.ok) {
+            showSecret(c.username, nextPass);
+            toast("Գաղտնաբառը թարմացվեց ✅");
+          }
+        });
+        card.querySelector('[data-act="revoke"]')?.addEventListener("click", async () => {
+          if (!confirm(`Հեռացնե՞լ @${c.username} օգտատիրոջ մուտքը։ Նրա ակտիվ session-ը անմիջապես կփակվի։`)) return;
+          await runManage({ action: "revoke", slot: c.slot });
+          toast("Օգտատերը հեռացվեց ✅");
+        });
+
+        listEl.appendChild(card);
+      }
+    }
+
+    async function loadList() {
+      if (!window.FTUsers?.listCollaborators) return;
+      if (statusEl) statusEl.textContent = "Բեռնվում է…";
+      try {
+        const res = await window.FTUsers.listCollaborators();
+        items = Array.isArray(res?.collaborators) ? res.collaborators : [];
+        if (statusEl) statusEl.textContent = "";
+        renderCards();
+      } catch (err) {
+        if (statusEl) statusEl.textContent = err?.message || "Չհաջողվեց բեռնել";
+      }
+    }
+
+    async function runManage(payload) {
+      if (busy || !window.FTUsers?.manageCollaborators) return null;
+      busy = true;
+      if (createBtn) createBtn.disabled = true;
+      if (statusEl) statusEl.textContent = "Պահպանվում է…";
+      try {
+        const res = await window.FTUsers.manageCollaborators(payload);
+        items = Array.isArray(res?.collaborators) ? res.collaborators : items;
+        if (statusEl) statusEl.textContent = "";
+        renderCards();
+        return res;
+      } catch (err) {
+        const msg = err?.message || "Գործողությունը չհաջողվեց";
+        if (statusEl) statusEl.textContent = msg;
+        toast(msg);
+        return null;
+      } finally {
+        busy = false;
+        if (createBtn) createBtn.disabled = false;
+      }
+    }
+
+    genBtn?.addEventListener("click", () => {
+      if (passInp) passInp.value = genStrongPassword();
+    });
+
+    copyBtn?.addEventListener("click", async () => {
+      if (!lastSecret) return;
+      const ok = await copyCredsText(lastSecret);
+      if (ok) toast("Տվյալները պատճենվեցին ✅");
+      else prompt("Պատճենեք մուտքի տվյալները.", lastSecret);
+    });
+
+    form?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fullName = String(fullInp?.value || "").trim();
+      const username = String(userInp?.value || "").trim();
+      const password = String(passInp?.value || "");
+      const role = form.querySelector('input[name="cu-role"]:checked')?.value === "edit" ? "edit" : "view";
+      const days = Number(daysSel?.value || 30);
+      const scopeClan = scopeSel?.value ? scopeSel.value : null;
+      const scopeName = scopeClan ? (scopeSel.selectedOptions?.[0]?.dataset?.name || scopeClan) : null;
+      if (!fullName || !username) return toast("Լրացրեք անունը և մուտքանունը։");
+      if (password.length < 10) return toast("Գաղտնաբառը պետք է լինի առնվազն 10 նիշ։");
+
+      const res = await runManage({
+        action: "create",
+        fullName,
+        username,
+        password,
+        role,
+        days: [0, 7, 30, 90].includes(days) ? days : 30,
+        scopeClan,
+        scopeName,
+      });
+      if (res?.ok) {
+        showSecret(res.collaborator?.username || username.toLowerCase(), password);
+        if (fullInp) fullInp.value = "";
+        if (userInp) userInp.value = "";
+        if (passInp) passInp.value = genStrongPassword();
+        toast("Օգտատերը ստեղծվեց ✅");
+      }
+    });
+
+    p._refresh = () => {
+      fillScopeSelect(scopeSel, scopeSel?.value || "");
+      loadList();
+    };
+    p._refreshLineages = () => {
+      fillScopeSelect(scopeSel, scopeSel?.value || "");
+      renderCards();
+    };
+    fillScopeSelect(scopeSel, "");
+    return p;
+  }
+
   function buildAuthorPanel(){
     const p = document.createElement("div");
     p.className = "set-panel hidden";
@@ -602,6 +966,7 @@
   function boot(){
     const s = getSession();
     if(!s) return;
+    const isOwner = s.id !== "share" && s.accessType !== "collaborator" && s.role !== "viewer" && !s.accessRole;
     const modal = document.getElementById("usersModal");
     if(!modal) return;
     const card = modal.querySelector(".modal-card");
@@ -618,7 +983,8 @@
       <button type="button" class="set-tab active" data-tab="colors">${t("tabAppearance")}</button>
       <button type="button" class="set-tab" data-tab="lineage">${t("tabLineage")}</button>
       <button type="button" class="set-tab" data-tab="settings">${t("tabDisplay")}</button>
-      <button type="button" class="set-tab" data-tab="backup">${t("tabBackup")}</button>
+      ${isOwner ? `<button type="button" class="set-tab" data-tab="collaborators">${t("tabCollaborators")}</button>` : ""}
+      ${isOwner ? `<button type="button" class="set-tab" data-tab="backup">${t("tabBackup")}</button>` : ""}
       <button type="button" class="set-tab" data-tab="help">${t("tabHelp")}</button>
       <button type="button" class="set-tab" data-tab="author">${t("tabAuthor")}</button>
     `;
@@ -627,6 +993,7 @@
       colors: "M12 2a10 10 0 1 0 0 20c3 0 3-3 2-4.5S14 14 16 14h2c6 0 5-12-6-12Z M7 11h.5 M10 7h.5 M15 7h.5 M18 10h.5",
       lineage: "M12 3a3 3 0 1 0 0 6 3 3 0 1 0 0-6ZM5 17a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5ZM19 17a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5ZM12 9v4M5 17v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2",
       settings: "M4 4h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V6q0-2 2-2ZM12 18v3m-5 0h10",
+      collaborators: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
       backup: "M3 3h18v5H3zM5 8v12h14V8m-9 4h4",
       help: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9a3 3 0 1 1 5 2.2c-1 .8-2 1-2 3M12 17h.1",
       author: "M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 7 0 0 1 16 0"
@@ -641,12 +1008,16 @@
     const pColors = buildColorsPanel();
     const pLineage = buildLineagePanel();
     const pPrefs = buildPrefsPanel();
-    const pBackup = buildBackupPanel();
+    const pCollaborators = isOwner ? buildCollaboratorsPanel() : null;
+    const pBackup = isOwner ? buildBackupPanel() : null;
     const pHelp = buildHelpPanel();
     const pAuthor = buildAuthorPanel();
-    panels.append(pColors, pLineage, pPrefs, pBackup, pHelp, pAuthor);
+    panels.append(pColors, pLineage, pPrefs);
+    if (pCollaborators) panels.append(pCollaborators);
+    if (pBackup) panels.append(pBackup);
+    panels.append(pHelp, pAuthor);
     for (const row of panels.querySelectorAll(".ft-switch-row")) {
-      row.querySelector("input").setAttribute("aria-label", row.querySelector(".ft-switch-title").textContent);
+      row.querySelector("input,select")?.setAttribute("aria-label", row.querySelector(".ft-switch-title").textContent);
     }
 
     pAuthor.querySelector("[data-open-help]").addEventListener("click", () => {
@@ -664,7 +1035,7 @@
     }).observe(modal, {attributes:true, attributeFilter:["class"]});
     modal.addEventListener("keydown", e => {
       if (e.key !== "Tab") return;
-      const controls = [...card.querySelectorAll("button, input, a[href]")].filter(el => !el.disabled && el.getClientRects().length);
+      const controls = [...card.querySelectorAll("button, input, select, a[href]")].filter(el => !el.disabled && el.getClientRects().length);
       const first = controls[0], last = controls.at(-1);
       if (document.activeElement === (e.shiftKey ? first : last)) {
         e.preventDefault();
@@ -685,15 +1056,24 @@
       if(tab === "colors") pColors._refresh?.();
       if(tab === "lineage") pLineage._refresh?.();
       if(tab === "settings") pPrefs._refresh?.();
+      if(tab === "collaborators") pCollaborators?._refresh?.();
     });
 
     const tabLabelKeys = {
       colors: "tabAppearance",
       lineage: "tabLineage",
       settings: "tabDisplay",
+      collaborators: "tabCollaborators",
       backup: "tabBackup",
       help: "tabHelp",
       author: "tabAuthor",
+    };
+    window.FTSettingsUI.openTab = (tabName) => {
+      const btn = tabs.querySelector(`.set-tab[data-tab="${tabName}"]`);
+      if (!btn) return false;
+      modal.classList.remove("hidden");
+      btn.click();
+      return true;
     };
     window.FTSettingsUI.refresh = () => {
       for (const tab of tabs.children) {
@@ -706,12 +1086,13 @@
       pColors._refresh?.();
       pLineage._refresh?.();
       pPrefs._refresh?.();
+      pCollaborators?._refreshLineages?.();
     };
-    window.addEventListener("ft:people", () => { pColors._refresh?.(); pLineage._refresh?.(); });
-    window.addEventListener("ft:branches", () => { pColors._refresh?.(); pLineage._refresh?.(); });
+    window.addEventListener("ft:people", () => { pColors._refresh?.(); pLineage._refresh?.(); pCollaborators?._refreshLineages?.(); });
+    window.addEventListener("ft:branches", () => { pColors._refresh?.(); pLineage._refresh?.(); pCollaborators?._refreshLineages?.(); });
   }
 
-  window.FTSettingsUI = { boot, refresh: () => {} };
+  window.FTSettingsUI = { boot, refresh: () => {}, openTab: () => false };
   if(document.readyState !== "loading") boot();
   else document.addEventListener("DOMContentLoaded", boot, { once: true });
   window.addEventListener("ft:session", boot);

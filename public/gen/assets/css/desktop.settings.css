@@ -346,3 +346,145 @@
 @media (max-width:520px) {
   #usersModal .bg-presets {grid-template-columns:repeat(2,minmax(0,1fr))!important}
 }
+
+/* Collaborator User Access tab styles */
+#usersModal .cu-form,
+#usersModal .cu-secret {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: #132830;
+}
+#usersModal .cu-secret {
+  border-color: #2f7d68;
+  background: #10322b;
+}
+#usersModal .cu-secret-head,
+#usersModal .cu-list-head,
+#usersModal .cu-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#usersModal .cu-form-head {
+  font-weight: 700;
+  color: var(--mint);
+  margin-bottom: 10px;
+}
+#usersModal .cu-creds-box {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(6, 18, 24, 0.72);
+  border: 1px solid rgba(153, 239, 209, 0.25);
+}
+#usersModal .cu-creds-box > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+  font-size: 12.5px;
+}
+#usersModal .cu-creds-box code {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  color: #fff;
+  word-break: break-all;
+}
+#usersModal .cu-form select,
+#usersModal .cu-row-role,
+#usersModal .cu-row-scope {
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid #35525a;
+  background: #0d1f26;
+  color: #eff9f8;
+  font: 500 13px/1.3 "Segoe UI", "Noto Sans Armenian", Arial, sans-serif;
+}
+#usersModal .cu-role-pills {
+  display: flex;
+  gap: 8px;
+}
+#usersModal .cu-role-pill {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid #35525a;
+  background: #0d1f26;
+  cursor: pointer;
+  font-size: 13px;
+}
+#usersModal .cu-role-pill input {
+  width: auto;
+  min-width: auto;
+  min-height: auto;
+  margin: 0;
+  accent-color: var(--mint);
+}
+#usersModal .cu-list-head {
+  margin: 16px 0 10px;
+  font-weight: 700;
+  color: #eef8f6;
+}
+#usersModal .cu-list {
+  display: grid;
+  gap: 10px;
+}
+#usersModal .cu-card {
+  padding: 12px 14px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: #142a32;
+  display: grid;
+  gap: 8px;
+}
+#usersModal .cu-card.is-paused {
+  opacity: 0.78;
+}
+#usersModal .cu-user-handle {
+  margin-left: 6px;
+  font-size: 12.5px;
+  color: var(--mint);
+}
+#usersModal .cu-badges {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#usersModal .cu-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+#usersModal .cu-badge.is-edit { background: rgba(245, 158, 11, 0.18); color: #fde68a; border-color: rgba(245, 158, 11, 0.4); }
+#usersModal .cu-badge.is-view { background: rgba(56, 189, 248, 0.16); color: #bae6fd; border-color: rgba(56, 189, 248, 0.35); }
+#usersModal .cu-badge.is-on { background: rgba(16, 185, 129, 0.18); color: #a7f3d0; }
+#usersModal .cu-badge.is-off,
+#usersModal .cu-badge.is-exp { background: rgba(239, 68, 68, 0.18); color: #fecaca; }
+#usersModal .cu-meta-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--muted);
+}
+#usersModal .cu-card-controls {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+#usersModal .cu-card-controls button.danger {
+  color: #fecaca;
+  border-color: rgba(239, 68, 68, 0.45);
+}

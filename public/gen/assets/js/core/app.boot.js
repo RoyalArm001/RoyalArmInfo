@@ -44,10 +44,10 @@
     if ($("#desktop-stats")?.open) window.FTStats?.render?.();
   }
 
-  function applyDesktopTheme(mode) {
-    const light = mode === "light";
+  function applyDesktopTheme(light, choice) {
     document.body.classList.toggle("gen-light", light);
-    try { localStorage.setItem("ft_theme_mode_v1", light ? "light" : "dark"); } catch {}
+    const select = $("#gen-theme");
+    if (select) select.value = choice;
     const themeLbl = $("#theme-label");
     if (themeLbl) themeLbl.textContent = light ? t("darkTheme") : t("lightTheme");
   }
@@ -241,16 +241,18 @@
       window.FTSettingsUI?.boot?.();
       $("#usersModal")?.classList.remove("hidden");
     });
+    $("#btn-collab-users")?.addEventListener("click", () => {
+      window.FTSettingsUI?.openTab?.("collaborators");
+    });
     $("#u-close")?.addEventListener("click", () => $("#usersModal")?.classList.add("hidden"));
     $("#usersModal")?.addEventListener("click", (e) => {
       if (e.target && e.target.id === "usersModal") $("#usersModal").classList.add("hidden");
     });
 
+    window.FTTheme = window.FTDaylight.watch("ft_theme_choice_v2", applyDesktopTheme);
     $("#btn-theme")?.addEventListener("click", () => {
-      const next = document.body.classList.contains("gen-light") ? "dark" : "light";
-      applyDesktopTheme(next);
+      window.FTTheme.set(document.body.classList.contains("gen-light") ? "dark" : "light");
     });
-    try { applyDesktopTheme(localStorage.getItem("ft_theme_mode_v1") || "dark"); } catch {}
 
     $("#lang-select")?.addEventListener("change", (e) => applyDesktopLang(e.target.value));
     try { applyDesktopLang(localStorage.getItem("ft_lang_v1") || "hy"); } catch {}

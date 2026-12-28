@@ -1,5 +1,5 @@
 import { createHmac, pbkdf2Sync, randomBytes, timingSafeEqual } from "node:crypto";
-import { NextResponse } from "next/server";
+import type { NextResponse } from "next/server";
 import { callMainDb } from "./main-db";
 import { checkMemoryRateLimit } from "./security";
 
@@ -57,28 +57,59 @@ export async function verifyGenPassword(password: string, salt: string, storedHa
   }
 }
 
-export function signGenSessionToken(userId: string): string {
+export type GenSessionActor =
+  | { kind: "owner"; ownerId: string; sessionUserId: string }
+  | { kind: "collaborator"; ownerId: string; slot: number; rev: number; sessionUserId: string };
+
+function signRawSubject(subject: string): string {
   const exp = Date.now() + SESSION_TTL_MS;
-  const payload = `${userId}.${exp}`;
+  const payload = `${subject}.${exp}`;
   const sig = createHmac("sha256", deriveSigningKey()).update(payload).digest("base64url");
   return `${payload}.${sig}`;
 }
 
-export function verifyGenSessionToken(token: string | null | undefined): string | null {
+export function signGenSessionToken(userId: string): string {
+  return signRawSubject(userId);
+}
+
+export function signGenActorToken(actor: GenSessionActor): string {
+  if (actor.kind === "owner") return signRawSubject(actor.ownerId);
+  return signRawSubject(`c:${actor.ownerId}:${actor.slot}:${actor.rev}`);
+}
+
+export function verifyGenActorToken(token: string | null | undefined): GenSessionActor | null {
   if (!token) return null;
   const parts = token.split(".");
   if (parts.length !== 3) return null;
-  const [userId, expStr, sig] = parts;
-  if (!/^\d+$/.test(userId)) return null;
+  const [subject, expStr, sig] = parts;
   const exp = Number(expStr);
   if (!Number.isFinite(exp) || exp < Date.now()) return null;
   const expected = createHmac("sha256", deriveSigningKey())
-    .update(`${userId}.${expStr}`)
+    .update(`${subject}.${expStr}`)
     .digest("base64url");
   const a = Buffer.from(sig);
   const b = Buffer.from(expected);
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
-  return userId;
+  if (/^\d+$/.test(subject)) {
+    return { kind: "owner", ownerId: subject, sessionUserId: subject };
+  }
+  const collabMatch = /^c:(\d+):([1-9]|10):([1-9]\d{0,9})$/.exec(subject);
+  if (collabMatch) {
+    const [, ownerId, slotStr, revStr] = collabMatch;
+    return {
+      kind: "collaborator",
+      ownerId,
+      slot: Number(slotStr),
+      rev: Number(revStr),
+      sessionUserId: `collab:${ownerId}:${slotStr}`,
+    };
+  }
+  return null;
+}
+
+export function verifyGenSessionToken(token: string | null | undefined): string | null {
+  const actor = verifyGenActorToken(token);
+  return actor?.kind === "owner" ? actor.ownerId : null;
 }
 
 function readCookie(header: string | null, name: string): string | null {
@@ -95,14 +126,19 @@ function readCookie(header: string | null, name: string): string | null {
   return null;
 }
 
-export function getGenSessionUserId(request: Request): string | null {
+export function getGenSessionActor(request: Request): GenSessionActor | null {
   const auth = request.headers.get("authorization") || "";
   if (auth.startsWith("Bearer ")) {
-    const uid = verifyGenSessionToken(auth.slice(7).trim());
-    if (uid) return uid;
+    const actor = verifyGenActorToken(auth.slice(7).trim());
+    if (actor) return actor;
   }
   const cookieToken = readCookie(request.headers.get("cookie"), GEN_SESSION_COOKIE);
-  return verifyGenSessionToken(cookieToken);
+  return verifyGenActorToken(cookieToken);
+}
+
+export function getGenSessionUserId(request: Request): string | null {
+  const actor = getGenSessionActor(request);
+  return actor?.kind === "owner" ? actor.ownerId : null;
 }
 
 export function isSecureRequest(request: Request): boolean {
@@ -110,16 +146,20 @@ export function isSecureRequest(request: Request): boolean {
   return proto === "https" || request.url.startsWith("https://");
 }
 
-export function attachGenSessionCookie(res: NextResponse, request: Request, userId: string): void {
+export function attachGenActorCookie(res: NextResponse, request: Request, actor: GenSessionActor): void {
   res.cookies.set({
     name: GEN_SESSION_COOKIE,
-    value: signGenSessionToken(userId),
+    value: signGenActorToken(actor),
     httpOnly: true,
     sameSite: "lax",
     secure: isSecureRequest(request),
     path: "/",
     maxAge: Math.floor(SESSION_TTL_MS / 1000),
   });
+}
+
+export function attachGenSessionCookie(res: NextResponse, request: Request, userId: string): void {
+  attachGenActorCookie(res, request, { kind: "owner", ownerId: userId, sessionUserId: userId });
 }
 
 export function clearGenSessionCookie(res: NextResponse, request: Request): void {

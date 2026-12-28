@@ -60,7 +60,7 @@
     return rootId;
   }
 
-  function renderShareBanner(mode, label, scopeName) {
+  function renderShareBanner(mode, label, scopeName, customPrefix) {
     document.body.dataset.shareMode = mode;
     let banner = document.getElementById("share-banner");
     if (!banner) {
@@ -74,12 +74,38 @@
     dot.className = "sh-dot";
     const text = document.createElement("span");
     const modeKey = mode === "edit" ? "shareBannerEdit" : "shareBannerView";
-    const prefix = window.FTI18N?.t ? window.FTI18N.t(modeKey) : (mode === "edit" ? "Խմբագրման հղում" : "Դիտման հղում");
+    const prefix = customPrefix || (window.FTI18N?.t ? window.FTI18N.t(modeKey) : (mode === "edit" ? "Խմբագրման հղում" : "Դիտման հղում"));
     const parts = [prefix];
     if (scopeName) parts.push(scopeName);
     if (label && label !== scopeName) parts.push(label);
     text.textContent = parts.join(" · ");
     banner.append(dot, text);
+  }
+
+  function applyRoleUiRestrictions(user) {
+    const isCollab = user?.accessType === "collaborator";
+    const isShare = isSharePage || user?.id === "share";
+    if (isCollab) {
+      document.body.dataset.accessType = "collaborator";
+      for (const id of ["btn-share", "gm-open", "btn-collab-users", "btn-backup", "mCollabOpen", "mLnAutoCreate", "mLnAutoSurnames"]) {
+        const node = document.getElementById(id);
+        if (node) node.hidden = true;
+      }
+      const modeText = window.FTI18N?.t
+        ? window.FTI18N.t(user.accessRole === "edit" ? "collabBannerEdit" : "collabBannerView")
+        : (user.accessRole === "edit" ? "Խմբագրիչ" : "Ընթերցող");
+      renderShareBanner(
+        user.accessRole === "edit" ? "edit" : "view",
+        user.fullName || user.username,
+        user.scopeName || user.ownerName || "",
+        modeText,
+      );
+    } else if (isShare) {
+      for (const id of ["btn-collab-users", "mCollabOpen"]) {
+        const node = document.getElementById(id);
+        if (node) node.hidden = true;
+      }
+    }
   }
 
   function showShareError(msg) {
@@ -162,6 +188,7 @@
       userId = "share";
       window.FT.people = people;
       window.FT.branches = branches;
+      applyRoleUiRestrictions(shareUser);
       renderShareBanner(shareMode, data.label || "", shareScopeName);
       document.getElementById("account-loading")?.remove();
       document.documentElement.removeAttribute("data-loading");
@@ -197,13 +224,15 @@
       sessionStorage.setItem(keys[0], JSON.stringify(user));
       sessionStorage.setItem(keys[1], JSON.stringify(people));
       sessionStorage.setItem(keys[2], JSON.stringify(branches));
-      syncRootCache(people, tree.rootId || null, true);
+      syncRootCache(people, tree.rootId || null, user?.accessType !== "collaborator" || !user?.scopeClan);
       userId = user.id;
       window.FT.people = people;
       window.FT.branches = branches;
+      applyRoleUiRestrictions(user);
       document.getElementById("account-loading").remove();
       document.documentElement.removeAttribute("data-loading");
       window.dispatchEvent(new Event("ft:people"));
+      window.dispatchEvent(new Event("ft:session"));
       return true;
     } catch (err) {
       if (err.status === 401) leave();

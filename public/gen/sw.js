@@ -3,7 +3,7 @@
    - Uses network-first for JS/CSS so repairs deploy immediately (no stale UI).
    - Cleans up legacy v1-v3 and tohmatsar-* caches on activation.
 */
-const STATIC_CACHE = "royalarm-gen-static-v4";
+const STATIC_CACHE = "royalarm-gen-static-v5";
 
 self.addEventListener("install", (event) => event.waitUntil(self.skipWaiting()));
 

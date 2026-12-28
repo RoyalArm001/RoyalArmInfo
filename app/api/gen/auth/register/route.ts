@@ -7,6 +7,7 @@ import {
   publicGenUser,
 } from "../../../../../lib/gen-auth";
 import { callMainDb, isMainDbConfigured } from "../../../../../lib/main-db";
+import { isCollaboratorUsernameTaken } from "../../../../../lib/gen-collaborators";
 import { verifySameOriginMutation } from "../../../../../lib/security";
 import { GEN_POLICY_VERSION } from "../../../../../lib/gen-policy";
 
@@ -84,7 +85,7 @@ export async function POST(request: Request) {
       );
     }
     const byUser = await callMainDb("genealogy.find_user", { identifier: username });
-    if (byUser.user) {
+    if (byUser.user || await isCollaboratorUsernameTaken(callMainDb, username)) {
       return NextResponse.json(
         { ok: false, error: "Այս օգտանունն արդեն զբաղված է։" },
         { status: 409 },

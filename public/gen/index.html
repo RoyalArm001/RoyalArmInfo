@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="/gen/assets/css/themes/theme.colorful.css?v=v5">
   <link rel="stylesheet" href="/gen/assets/css/overrides.css?v=v5">
   <link rel="stylesheet" href="/gen/assets/css/ui.comfort.css?v=v5">
-  <link rel="stylesheet" href="/gen/assets/css/desktop.settings.css?v=4">
+  <link rel="stylesheet" href="/gen/assets/css/desktop.settings.css?v=5">
   <link rel="apple-touch-icon" href="/gen/img/icons/icon-192.png" />
 
   <script src="/gen/assets/js/desktop-entry.js?v=1"></script>
@@ -44,11 +44,20 @@
   <link rel="stylesheet" href="/gen/assets/css/desktop.share.css?v=4">
   <script defer src="/gen/assets/js/mcp.js?v=3"></script>
   <script defer src="/gen/assets/js/share.js?v=4"></script>
+  <link rel="stylesheet" href="/gen/assets/css/desktop.landscape.css?v=1">
 </head>
 <body>
 <div id="account-loading" role="status">Բացվում է ձեր տոհմածառը… <a href="/login">Մուտք</a></div>
 <!-- TREE (CORE IDs) -->
   <div id="tree-container">
+    <div class="gen-sky" aria-hidden="true">
+      <i></i><b></b>
+      <svg viewBox="0 0 1440 230" preserveAspectRatio="none">
+        <path opacity=".10" d="M0 35Q110 25 285 104T566 147Q818 61 1040 99T1440 8V230H0Z"/>
+        <path opacity=".14" d="M0 62Q100 55 267 115T580 164Q766 124 960 150T1440 57V230H0Z"/>
+        <path opacity=".22" d="M0 104C264 100 336 224 670 180S1000 240 1440 111V230H0Z"/>
+      </svg>
+    </div>
     <svg id="tree-svg" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <filter id="glow">
@@ -91,6 +100,13 @@
       </svg>
       <span data-gen-i18n="layoutScheme">Սխեմա</span>
     </button>
+    <button type="button" data-layout="roots" aria-pressed="false">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <path d="M12 3v17M12 7C11 13 3 10 2 17M12 7C13 13 21 10 22 17M8 12l-1 6-3 3M16 12l1 6 3 3M12 16l-3 5M12 16l3 5"/>
+      </svg>
+      <span data-gen-i18n="layoutRoots">Արմատ</span>
+    </button>
+    <button type="button" id="btn-living" hidden data-gen-i18n="livingFive">Ողջերը՝ 5-րդից</button>
     <button type="button" id="btn-expand-toggle" hidden data-gen-i18n="expandAll">Բացել բոլորը</button>
   </nav>
 
@@ -149,6 +165,7 @@
     <button id="btn-stats" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16M9 15v-4m5 4V5m5 10V8"/></svg><span data-gen-i18n="stats">Վիճակագրություն</span></button>
     <button id="btn-backup" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v5H3zM5 9v11h14V9m-9 4h4"/></svg><span data-gen-i18n="backup">Պահուստ և վերականգնում</span></button>
     <button id="btn-share" type="button" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm12 7a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM8.6 13.5l6.8 4m0-11-6.8 4"/></svg><span data-gen-i18n="shareBtn">Կիսվել հղումով</span></button>
+    <button id="btn-collab-users" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span data-gen-i18n="collabMenuBtn">Օգտատերեր և մուտք</span></button>
     <button id="gm-open" type="button" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3q0 9 8 9-8 0-8 9 0-9-8-9 8 0 8-9ZM19 2v6m-3-3h6"/></svg><span data-gen-i18n="mcp">Օգնական</span></button>
     <hr>
     <button id="btn-users" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z"/></svg><span data-gen-i18n="settings">Կարգավորումներ</span></button>
@@ -468,26 +485,28 @@
   </dialog>
 
   <script src="/gen/assets/js/store.js?v=v5"></script>
-  <script src="/gen/assets/js/core/i18n.js?v=v17"></script>
+  <script src="/gen/assets/js/core/i18n.js?v=v19"></script>
   <script src="/gen/assets/js/core/kinship.js?v=v11"></script>
-  <script src="/gen/assets/js/modules/users.js?v=v6"></script>
-  <script src="/gen/assets/js/modules/users-ui.js?v=v8"></script>
+  <script src="/gen/assets/js/modules/users.js?v=v10"></script>
+  <script src="/gen/assets/js/modules/users-ui.js?v=v9"></script>
   <script src="/gen/assets/js/core/autobackup.js?v=v5"></script>
   <script src="/gen/assets/js/modules/title.banner.js?v=v7"></script>
   <script src="/gen/assets/js/ui/title.clock.ui.js?v=v5"></script>
   <script src="/gen/assets/js/ui/toast.ui.js?v=v5"></script>
   <script src="/gen/assets/js/core/app.state.js?v=v8"></script>
-  <script src="/gen/assets/js/core/app.permissions.js?v=v5"></script>
+  <script src="/gen/assets/js/core/app.permissions.js?v=v6"></script>
   <script src="/gen/assets/js/ui/panel.ui.js?v=v12"></script>
   <script src="/gen/assets/js/ui/legend.ui.js?v=v11"></script>
   <script src="/gen/assets/js/modals/person.modal.js?v=v12"></script>
-  <script src="/gen/assets/js/modules/settings-ui.js?v=v8"></script>
-  <script src="/gen/assets/js/core/scheme.js?v=1"></script>
-  <script src="/gen/assets/js/tree.js?v=v26"></script>
-  <script src="/gen/assets/js/interaction.js?v=v12"></script>
+  <script src="/gen/assets/js/modules/settings-ui.js?v=v10"></script>
+  <script src="/gen/assets/js/core/scheme.js?v=2"></script>
+  <script src="/gen/assets/js/core/radial.js?v=v1"></script>
+  <script src="/gen/assets/js/tree.js?v=v28"></script>
+  <script src="/gen/assets/js/interaction.js?v=v13"></script>
   <script src="/gen/assets/js/core/stats.js?v=v3"></script>
-  <script src="/gen/assets/js/core/app.boot.js?v=v12"></script>
-  <script src="/gen/assets/js/bg.preset.js?v=v5"></script>
+  <script src="/gen/assets/js/core/daylight.js?v=1"></script>
+  <script src="/gen/assets/js/core/app.boot.js?v=v14"></script>
+  <script src="/gen/assets/js/bg.preset.js?v=v6"></script>
   <script src="/gen/assets/js/app.js?v=v5"></script>
   <script src="/gen/assets/js/ui/modal.behavior.js?v=v5"></script>
 

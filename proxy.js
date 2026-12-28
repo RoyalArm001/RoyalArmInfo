@@ -3,7 +3,7 @@ import { robotsText } from "./lib/crawl";
 import { publisher } from "./lib/kino/ads";
 import openFilms from "./lib/kino/open-films.json";
 import { applySecurityHeaders } from "./lib/security";
-import { getGenSessionUserId } from "./lib/gen-auth";
+import { getGenSessionActor } from "./lib/gen-auth";
 import { allowArmenia, allowGenWrite, genHeaders, isArmeniaRestrictedRequest, regionDenied, renderPrivacyNotice } from "./lib/gen-policy";
 import privacyNotice from "./features/privacy.html";
 import genAccount from "./features/gen/account.html";
@@ -385,7 +385,7 @@ export function proxy(request) {
       if (request.method !== "GET" && request.method !== "HEAD") {
         return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
       }
-      const authenticated = !!getGenSessionUserId(request);
+      const authenticated = !!getGenSessionActor(request);
       let html = genAccount;
       if (share) {
         // Token stays strictly in URL fragment (#sh1....) and is checked by /api/gen/share/tree.
