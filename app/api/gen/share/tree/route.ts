@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { checkGenRateLimit } from "../../../../../lib/gen-auth";
-import { authorizeShareLink, mergeScopedTreeEdit, scopeTreeToClan } from "../../../../../lib/gen-share";
+import { authorizeShareLink, mergeScopedTreeEdit, scopeTreeToClan, shareTreeFields } from "../../../../../lib/gen-share";
 import { validateAndNormalizeTree, validateTreeDatesAndLinks } from "../../../../../lib/gen-tree";
 import { callMainDb, isMainDbConfigured } from "../../../../../lib/main-db";
 import { verifySameOriginMutation } from "../../../../../lib/security";
@@ -35,8 +35,8 @@ export async function GET(request: Request) {
     const people = Array.isArray(tree.people) ? tree.people : null;
     const branches = Array.isArray(tree.branches) ? tree.branches : null;
 
-    if (share.scopeClan && people) {
-      const scoped = scopeTreeToClan(people, branches || [], share.scopeClan);
+    if (share.scopeClan) {
+      const scoped = scopeTreeToClan(people || [], branches || [], share.scopeClan);
       if (!scoped) {
         return reply({ ok: false, error: "Ընտրված ազգը չի գտնվել կամ հեռացվել է։" }, 404);
       }
@@ -44,12 +44,10 @@ export async function GET(request: Request) {
         ok: true,
         mode: share.mode,
         label: share.label,
-        ownerName: share.ownerName,
         expiresAt: share.expiresAt,
         scopeClan: scoped.scopeClan,
         scopeName: scoped.scopeName,
-        people: scoped.people,
-        branches: scoped.branches,
+        ...shareTreeFields(share.mode, scoped.people, scoped.branches),
         rootId: scoped.rootId,
         updatedAt: tree.updatedAt ?? null,
       });
@@ -63,12 +61,10 @@ export async function GET(request: Request) {
       ok: true,
       mode: share.mode,
       label: share.label,
-      ownerName: share.ownerName,
       expiresAt: share.expiresAt,
       scopeClan: null,
       scopeName: null,
-      people,
-      branches,
+      ...shareTreeFields(share.mode, people, branches),
       rootId,
       updatedAt: tree.updatedAt ?? null,
     });

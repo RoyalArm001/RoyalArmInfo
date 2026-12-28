@@ -33,7 +33,7 @@ test("registration sends only account fields and verifies the session before nav
     calls.push([url, init.body && JSON.parse(init.body)]);
     return Response.json({ ok: true, user: { id: "7" } });
   };
-  const values = { username: "anna", fullName: "Աննա", email: "anna@example.test", password: "testing123" };
+  const values = { username: "anna", fullName: "Աննա", email: "anna@example.test", password: "account-example-123" };
   env.FormData = class { get(key) { return values[key]; } };
   const handlers = {};
   const form = {
@@ -51,6 +51,9 @@ test("registration sends only account fields and verifies the session before nav
   await handlers.submit({ preventDefault() {} });
   assert.equal(calls.length, 0);
   repeat.value = values.password;
+  await handlers.submit({ preventDefault() {} });
+  assert.equal(calls.length, 0);
+  values.policyVersion = "2026-12-28";
   await handlers.submit({ preventDefault() {} });
   assert.deepEqual(calls, [["/api/gen/auth/register", values], ["/api/gen/auth/me", undefined]]);
   assert.equal(env.location.url, "/");

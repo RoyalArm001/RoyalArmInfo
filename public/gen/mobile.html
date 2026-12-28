@@ -156,6 +156,7 @@
 </section>
 <div class="m-mini-row" style="flex-wrap:wrap;gap:8px;padding:0 14px 16px;">
   <a class="m-mini-btn" href="/gen/mobile-stats.html">Վիճակագրություն</a>
+  <a class="m-mini-btn" href="/privacy" target="_blank" rel="noopener noreferrer">Կանոններ և գաղտնիություն</a>
   <a class="m-mini-btn" href="/gen/mobile-help.html">Օգնություն</a>
   <a class="m-mini-btn" href="/gen/mobile-about.html">Մասին</a>
   <a class="m-mini-btn" href="/gen/mobile-author.html">Հեղինակ</a>
@@ -163,17 +164,7 @@
 </div>
 </aside>
 
-<script>
-  // During local development (localhost / LAN), service worker caching can cause stale builds.
-  // Enable SW only on real hosts.
-  (function(){
-    var h = location.hostname || '';
-    var isLocal = (h === 'localhost' || h.endsWith('.localhost') || h === '127.0.0.1' || /^192\.168\./.test(h) || /^10\./.test(h));
-    if(!isLocal && 'serviceWorker' in navigator){
-      navigator.serviceWorker.register("/gen/sw.js", { scope: "/gen/" }).catch(function(){});
-    }
-  })();
-</script>
+<script src="/gen/assets/js/register-sw.js?v=1"></script>
 
 <!-- JS -->
 <script src="/gen/assets/js/core/i18n.js?v=v14"></script>

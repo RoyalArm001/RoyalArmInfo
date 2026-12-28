@@ -8,6 +8,7 @@ import {
 } from "../../../../../lib/gen-auth";
 import { callMainDb, isMainDbConfigured } from "../../../../../lib/main-db";
 import { verifySameOriginMutation } from "../../../../../lib/security";
+import { GEN_POLICY_VERSION } from "../../../../../lib/gen-policy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,6 +48,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "Անվավեր հարցում։" }, { status: 400 });
   }
 
+  if (body?.policyVersion !== GEN_POLICY_VERSION) {
+    return NextResponse.json({ ok: false, error: "Ծանոթացեք գործող կանոններին և հաստատեք ընդունումը։" }, { status: 400 });
+  }
   const username = String(body.username || "").trim();
   const email = String(body.email || "").trim().toLowerCase();
   const fullName = String(body.fullName || username).trim().slice(0, 120);
@@ -64,9 +68,9 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
-  if (password.length < 6 || password.length > 200) {
+  if (password.length > 128 || Array.from(password).length < 15) {
     return NextResponse.json(
-      { ok: false, error: "Գաղտնաբառը պետք է պարունակի առնվազն 6 նիշ։" },
+      { ok: false, error: "Գաղտնաբառը պետք է պարունակի 15–128 նիշ։" },
       { status: 400 },
     );
   }
@@ -87,28 +91,18 @@ export async function POST(request: Request) {
       );
     }
 
-    const { salt, hash } = hashGenPassword(password);
+    const { salt, hash } = await hashGenPassword(password);
     const now = Date.now();
     const created = await callMainDb("genealogy.create_user", {
       username,
       email,
       fullName,
+      policyVersion: GEN_POLICY_VERSION,
       salt,
       hash,
       now,
     });
     const userId = String(created.id);
-
-    const people = Array.isArray(body.people) ? body.people : null;
-    const branches = Array.isArray(body.branches) ? body.branches : null;
-    if (people || branches) {
-      await callMainDb("genealogy.save_tree", {
-        userId,
-        people: people ?? [],
-        branches: branches ?? [],
-        updatedAt: now,
-      });
-    }
 
     const res = NextResponse.json({
       ok: true,
@@ -121,7 +115,7 @@ export async function POST(request: Request) {
     if (status === 409) {
       return NextResponse.json({ ok: false, error: "Այս օգտանունը կամ էլ․ փոստը արդեն գրանցված է։" }, { status: 409 });
     }
-    console.error("[gen/register]", err instanceof Error ? err.message : String(err));
+    console.error("[gen/register] account creation failed");
     return NextResponse.json({ ok: false, error: "Գրանցման սխալ։ Փորձեք կրկին։" }, { status: 500 });
   }
 }

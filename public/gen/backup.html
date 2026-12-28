@@ -69,15 +69,7 @@
   <script src="/gen/assets/js/modules/users.js?v=v4"></script>
   <script src="/gen/assets/js/backup.page.js?v=5"></script>
 
-<script>
-  (function(){
-    if('serviceWorker' in navigator){
-      window.addEventListener('load', function(){
-        navigator.serviceWorker.register('/gen/sw.js', { scope: '/gen/' }).catch(function(){});
-      });
-    }
-  })();
-</script>
+<script src="/gen/assets/js/register-sw.js?v=1"></script>
 
 </body>
 </html>

@@ -4,6 +4,35 @@ import { z } from "zod";
 export type Bridge = (action: string, payload: Record<string, unknown>) => Promise<any>;
 export type ShareMode = "view" | "edit";
 
+// A viewing link is a limited genealogy view, never an export of the source
+// records. New database fields remain private until explicitly included here.
+export function shareTreeFields(mode: ShareMode, people: unknown[] | null, branches: unknown[] | null) {
+  if (mode === "edit") return { people, branches };
+  function project(raw: unknown, keys: string[]) {
+    const row = raw as Record<string, unknown> | null;
+    const out: Record<string, unknown> = {};
+    for (const key of keys) {
+      const value = row?.[key];
+      if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") out[key] = value;
+    }
+    return out;
+  }
+  const cards = people?.map(raw => {
+    const card = project(raw, [
+      "id", "name", "firstName", "lastName", "fatherId", "motherId", "parentId",
+      "clan", "sex", "gender", "isHead", "isSpouseCard", "orderIndex", "deceased", "status",
+    ]);
+    if (card.deceased === true || card.status === "deceased") {
+      Object.assign(card, project(raw, ["birthYear", "deathYear"]));
+    }
+    const unions = (raw as Record<string, unknown> | null)?.unions;
+    if (Array.isArray(unions)) card.unions = unions.map(u => project(u, ["partnerId"]));
+    return card;
+  }) ?? null;
+  const groups = branches?.map(raw => project(raw, ["clan", "name", "color", "founderId"])) ?? null;
+  return { people: cards, branches: groups };
+}
+
 const slotSchema = z.number().int().min(1).max(10);
 export const shareManageSchema = z.discriminatedUnion("action", [
   z.object({

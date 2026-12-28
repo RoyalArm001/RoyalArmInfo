@@ -1,14 +1,14 @@
-import { createHmac, pbkdf2Sync, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, pbkdf2, randomBytes, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
 import { NextResponse } from "next/server";
 import { callMainDb } from "./main-db";
+import { checkMemoryRateLimit } from "./security";
 
 export const GEN_SESSION_COOKIE = "royalarm_gen_session";
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-// Cloudflare Workers (workerd) rejects PBKDF2 iterations > 100,000 and the
-// Free plan enforces tight per-request CPU limits (~10ms). Keep new hashes
-// parameterized (v3:<iters>:<hex>) at 10,000 SHA-512 iterations (matching
-// HayLingo) while retaining backward-compatible verification for v2/legacy.
-const PBKDF2_ITERS = 10_000;
+// GEN auth routes run on Node behind the tunnel. Keep slow work off the event loop.
+const derivePassword = promisify(pbkdf2);
+const PBKDF2_ITERS = 220_000;
 const PBKDF2_V2_ITERS = 210_000;
 const PBKDF2_LEGACY_ITERS = 12_000;
 
@@ -23,20 +23,20 @@ function deriveSigningKey(): Buffer {
   return createHmac("sha256", base).update("royalarm-gen-cookie-key-v1").digest();
 }
 
-export function hashGenPassword(password: string): { salt: string; hash: string } {
+export async function hashGenPassword(password: string) {
   const salt = randomBytes(16).toString("hex");
-  const hash = pbkdf2Sync(password, salt, PBKDF2_ITERS, 64, "sha512").toString("hex");
+  const hash = (await derivePassword(password, salt, PBKDF2_ITERS, 64, "sha512")).toString("hex");
   return { salt, hash: `v3:${PBKDF2_ITERS}:${hash}` };
 }
 
-export function verifyGenPassword(password: string, salt: string, storedHash: string): boolean {
+export async function verifyGenPassword(password: string, salt: string, storedHash: string): Promise<boolean> {
   if (!password || !salt || !storedHash || password.length > 128) return false;
   let iters = PBKDF2_LEGACY_ITERS;
   let hex = storedHash;
   if (storedHash.startsWith("v3:")) {
     const parts = storedHash.split(":");
     const parsedIters = Number(parts[1]);
-    if (parts.length !== 3 || !Number.isInteger(parsedIters) || parsedIters < 1_000 || parsedIters > 100_000) {
+    if (parts.length !== 3 || !Number.isInteger(parsedIters) || parsedIters < 1_000 || parsedIters > PBKDF2_ITERS) {
       return false;
     }
     iters = parsedIters;
@@ -45,7 +45,7 @@ export function verifyGenPassword(password: string, salt: string, storedHash: st
     iters = PBKDF2_V2_ITERS;
     hex = storedHash.slice(3);
   }
-  const candidate = pbkdf2Sync(password, salt, iters, 64, "sha512");
+  const candidate = await derivePassword(password, salt, iters, 64, "sha512");
   const expected = Buffer.from(hex, "hex");
   return expected.length === candidate.length && timingSafeEqual(candidate, expected);
 }
@@ -133,17 +133,18 @@ export async function checkGenRateLimit(
   maxAttempts: number,
   windowSec = 900,
 ): Promise<boolean> {
+  const ip = request.headers.get("cf-connecting-ip") || "local";
+  const tag = createHmac("sha256", deriveSigningKey()).update("gen-rate-limit:" + ip).digest("hex");
+  const key = `gen:${bucket}:${tag}`;
+  if (!checkMemoryRateLimit(key, maxAttempts, windowSec).allowed) return false;
   try {
-    const ip =
-      request.headers.get("cf-connecting-ip") ||
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      "local";
     const res = await callMainDb("rate_limit.check", {
-      key: `gen:${bucket}:${ip}`.slice(0, 191),
+      key,
       windowSec,
     });
     return Number(res.attempts ?? 1) <= maxAttempts;
   } catch {
+    // Still subject to the in-process limit above when the bridge is offline.
     return true;
   }
 }

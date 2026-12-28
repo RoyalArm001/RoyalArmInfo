@@ -58,6 +58,10 @@ export default function RootLayout({ children }) {
       <body className="bg-bg text-text">
         <a href="#main-content" className="skip-link">Skip to main content</a>
         {children}
+        <aside lang="hy" aria-label="Գաղտնիություն"
+          style={{background:"#0a1e24",color:"#d7ece8",padding:"10px 18px",textAlign:"center",fontSize:"13px",lineHeight:1.6}}>
+          <a href="/privacy" style={{color:"#99f2d5",textDecoration:"underline"}}>Կանոններ և գաղտնիություն</a>
+        </aside>
         <SiteEntryLoader />
         <PwaRegister />
         <Script src="/js/script.js?v=portfolio-navigation-20260920" strategy="afterInteractive" />

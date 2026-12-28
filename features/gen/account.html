@@ -56,6 +56,11 @@ small{display:block;font-size:12px;margin-top:4px;color:var(--muted)}
 .submit:after{content:"→";font-size:21px;font-weight:400}
 #notice:not(:empty){font-size:14px;line-height:1.5;color:#ffd1bf;background:#452c2c;padding:12px;border-radius:10px;margin-top:14px}
 #notice.ok{color:#c9ffdf;background:#133d2e}
+.policy-line,.territory{font-size:13px;line-height:1.55;color:#c2d8d6}
+.territory{margin-top:18px;padding-top:13px;border-top:1px solid #2b4649}
+.territory strong{display:block;color:var(--mint);margin-bottom:5px}
+.policy-line{display:flex;align-items:flex-start;gap:10px}
+.policy-line input{width:18px;height:18px;min-height:18px;flex:none;margin:2px 0;accent-color:var(--mint)}
 form p{text-align:center;margin-top:15px;font-size:14px}
 .sub-links{display:flex;justify-content:space-between;gap:10px;margin-top:14px;font-size:13px}
 @media(max-width:740px){
@@ -140,11 +145,15 @@ form p{text-align:center;margin-top:15px;font-size:14px}
       <input id="email" name="email" autocomplete="email" type="email" maxlength="191" required>
       <label for="new-password" data-i18n="password">Գաղտնաբառ</label>
       <div class="pass">
-        <input id="new-password" type="password" name="password" autocomplete="new-password" minlength="6" maxlength="128" placeholder="Առնվազն 6 նիշ" required>
+        <input id="new-password" type="password" name="password" autocomplete="new-password" minlength="15" maxlength="128" placeholder="15–128" required>
         <button class="reveal" type="button" aria-label="Ցույց տալ գաղտնաբառը" aria-pressed="false"><svg aria-hidden="true"><use href="#eye"/></svg></button>
       </div>
       <label for="repeat" data-i18n="repeatPass">Կրկնել գաղտնաբառը</label>
       <input id="repeat" type="password" autocomplete="new-password" required>
+      <label class="policy-line"><input type="checkbox" name="policyVersion" value="2026-12-28" required><span>
+        <span data-i18n="accept">Կարդացել և ընդունում եմ</span>
+        <a href="/gen/privacy.html" target="_blank" rel="noopener noreferrer" data-i18n="policy">օգտագործման կանոններն ու գաղտնիության ծանուցումը</a>։
+      </span></label>
       <button class="submit" type="submit" data-i18n="regBtn">Գրանցվել</button>
       <p><span data-i18n="haveAccount">Արդեն հաշիվ ունե՞ք։</span> <a href="/login" data-i18n="navLogin">Մուտք գործել</a></p>
     </form>
@@ -176,17 +185,22 @@ form p{text-align:center;margin-top:15px;font-size:14px}
       <input id="reset-token" name="token" required>
       <label for="reset-pass" data-i18n="newPass">Նոր գաղտնաբառ</label>
       <div class="pass">
-        <input id="reset-pass" type="password" name="password" minlength="6" maxlength="128" autocomplete="new-password" required>
+        <input id="reset-pass" type="password" name="password" minlength="15" maxlength="128" autocomplete="new-password" placeholder="15–128" required>
         <button class="reveal" type="button" aria-label="Ցույց տալ գաղտնաբառը" aria-pressed="false"><svg aria-hidden="true"><use href="#eye"/></svg></button>
       </div>
       <button class="submit" type="submit" data-i18n="resetBtn">Թարմացնել գաղտնաբառը</button>
       <p><a href="/login" data-i18n="backLogin">← Վերադառնալ մուտք</a></p>
     </form>
     <p role="alert" id="notice"></p>
+    <aside class="territory">
+      <strong data-i18n="territory">GEN-ը հասանելի է միայն Հայաստանից։</strong>
+      <span data-i18n="lawful">Ընտանիքի անդամների տվյալները մուտքագրեք և փոխանցեք միայն օրինական հիմքով։</span>
+      <a href="/gen/privacy.html" target="_blank" rel="noopener noreferrer" data-i18n="details">Մանրամասներ</a>
+    </aside>
     <noscript>Միացրեք JavaScript-ը՝ հաշիվ մուտք գործելու համար։</noscript>
   </section>
 </main>
-<script src="/gen/assets/js/modules/users.js?v=v4"></script>
-<script src="/gen/assets/js/account.js?v=v4"></script>
+<script src="/gen/assets/js/modules/users.js?v=v9"></script>
+<script src="/gen/assets/js/account.js?v=v5"></script>
 </body>
 </html>

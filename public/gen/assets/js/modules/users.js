@@ -29,10 +29,10 @@
         body: JSON.stringify({ identifier, password }),
       });
     },
-    async register({ username, email, fullName, password }) {
+    async register({ username, email, fullName, password, policyVersion }) {
       return apiJson("/api/gen/auth/register", {
         method: "POST",
-        body: JSON.stringify({ username, email, fullName, password }),
+        body: JSON.stringify({ username, email, fullName, password, policyVersion }),
       });
     },
     async forgotPassword(identifier) {

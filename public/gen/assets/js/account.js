@@ -19,12 +19,15 @@
     });
   }
 
-  // Prefill reset token from URL query if on /reset-password
+  // Accept outstanding legacy links as well, then remove the token from history.
   if (mode === "reset" && typeof URLSearchParams === "function") {
     try {
-      const tok = new URLSearchParams(location.search || "").get("token");
+      const tok = new URLSearchParams(location.hash.slice(1)).get("token") || new URLSearchParams(location.search).get("token");
       const el = document.getElementById("reset-token");
-      if (tok && el) el.value = tok;
+      if (tok && el) {
+        el.value = tok;
+        history.replaceState(null, "", location.pathname);
+      }
     } catch {}
   }
 
@@ -35,6 +38,9 @@
     ru: { coverTitle: "Родословная", coverSub: "Сохраняйте историю вашей семьи из поколения в поколение.", navRegister: "Регистрация", navLogin: "Вход", regTitle: "Создайте аккаунт", fullName: "Имя и фамилия", username: "Логин", usernameTip: "3–32 символа: латиница, цифры или . _ -", email: "Эл. почта", password: "Пароль", repeatPass: "Повторите пароль", regBtn: "Зарегистрироваться", haveAccount: "Уже есть аккаунт?", loginTitle: "Вход в систему", identifier: "Логин или эл. почта", loginBtn: "Войти", forgotLink: "Забыли пароль?", forgotTitle: "Восстановление пароля", forgotBtn: "Отправить ссылку", backLogin: "← Назад ко входу", resetTitle: "Новый пароль", newPass: "Новый пароль", resetBtn: "Обновить пароль" },
   };
 
+  Object.assign(I18N.hy, {accept:"Կարդացել և ընդունում եմ", policy:"օգտագործման կանոններն ու գաղտնիության ծանուցումը", territory:"GEN-ը հասանելի է միայն Հայաստանից։", lawful:"Ընտանիքի անդամների տվյալները մուտքագրեք և փոխանցեք միայն օրինական հիմքով։", details:"Մանրամասներ"});
+  Object.assign(I18N.en, {accept:"I have read and accept the", policy:"terms and privacy notice (Armenian)", territory:"GEN is available only from Armenia.", lawful:"Only enter and share relatives’ information with a lawful basis.", details:"Details"});
+  Object.assign(I18N.ru, {accept:"Я прочитал(а) и принимаю", policy:"правила и уведомление о конфиденциальности (на армянском)", territory:"GEN доступен только из Армении.", lawful:"Вносите и передавайте данные родственников только на законных основаниях.", details:"Подробнее"});
   if (typeof document.querySelectorAll === "function") {
     const applyLang = (lang) => {
       const dict = I18N[lang] || I18N.hy;
@@ -84,7 +90,7 @@
     if (mode === "reset") {
       const token = get("token");
       const password = String(values.get("password") || "");
-      if (!token || password.length < 6) { notice.textContent = "Մուտքագրեք վավեր token և գաղտնաբառ (առնվ. 6 նիշ)։"; return; }
+      if (!token || Array.from(password).length < 15) { notice.textContent = "Մուտքագրեք վավեր կոդ և գաղտնաբառ (առնվազն 15 նիշ)։"; return; }
       submit.disabled = true;
       try {
         const res = await window.FTUsers.resetPassword(token, password);
@@ -100,6 +106,10 @@
     }
 
     const password = values.get("password");
+    if (mode === "register" && !get("policyVersion")) {
+      notice.textContent = "Ծանոթացեք կանոններին և հաստատեք ընդունումը։";
+      return;
+    }
     if (mode === "register" && password !== document.getElementById("repeat").value) {
       notice.textContent = "Գաղտնաբառերը չեն համընկնում։";
       document.getElementById("repeat").focus();
@@ -113,7 +123,7 @@
     form.setAttribute("aria-busy", "true");
     try {
       const response = mode === "register"
-        ? await window.FTUsers.register({ username: get("username"), fullName: get("fullName"), email: get("email"), password })
+        ? await window.FTUsers.register({ username: get("username"), fullName: get("fullName"), email: get("email"), password, policyVersion: get("policyVersion") })
         : await window.FTUsers.authenticate(get("identifier"), password);
       const session = await window.FTUsers.me();
       if (!response.user?.id || session.user?.id !== response.user.id) {

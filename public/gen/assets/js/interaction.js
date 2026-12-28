@@ -13,6 +13,8 @@
       return lm === "radial" || lm === "fan";
     };
     const isOverview = () => !isRadialLike() && scale < 0.42;
+    // At 0.77 the 17px given names still render at 13px on smaller laptops.
+    const minReadable = 0.77;
     const map = document.getElementById("scheme-map");
     const atlas = document.createElement("canvas");
     let mapView, space;
@@ -106,7 +108,7 @@
       viewport.classList.toggle("radial-far", isRadialLike() && scale < 0.30);
       drawMap();
       if (toggle) {
-        toggle.hidden = mode !== "manual" && fit >= (isRadialLike() ? 0.92 : 0.9);
+        toggle.hidden = mode !== "manual" && fit >= (isRadialLike() ? 0.92 : minReadable);
         const action = mode === "fit" ? "treeReadable" : "backToFullTree";
         const span = toggle.querySelector("span");
         const out = toggle.querySelector("output");
@@ -169,13 +171,13 @@
 
       const pickAbove = lm === "scheme" && aboveFit >= sideFit * 0.96;
       const chosenFit = pickAbove ? aboveFit : sideFit;
-      fit = Math.max(0.02, Math.min(1.14, chosenFit * 0.93));
+      fit = Math.max(0.02, Math.min(1.14, chosenFit * (lm === "scheme" ? 0.97 : 0.93)));
       const centerX = pickAbove ? w / 2 : sideLeft + sideW / 2;
       const centerY = pickAbove ? aboveTop + aboveH / 2 : top + sideH / 2;
       space = {left:sideLeft, top, w:sideW, h:sideH, cx:sideLeft + sideW / 2, cy:top + sideH / 2};
       buildMap(bb);
 
-      if (mode === "fit" || (lm === "scheme" && mode === "read" && fit >= 0.9)) {
+      if (mode === "fit" || (lm === "scheme" && mode === "read" && fit >= minReadable)) {
         scale = fit;
         tx = centerX - (bb.x + bb.width / 2) * scale;
         ty = centerY - (bb.y + bb.height / 2) * scale;
@@ -198,7 +200,7 @@
     function showBranch(id, opening) {
       const pt = window.FT_NODE_POS?.get(String(id));
       if (!pt || !space || isRadialLike()) return;
-      if (!opening && fit >= 0.9) return reset();
+      if (!opening && fit >= minReadable) return reset();
       mode = "manual";
       scale = Math.max(0.94, Math.min(scale, 1.15));
       tx = space.cx - pt.x * scale;

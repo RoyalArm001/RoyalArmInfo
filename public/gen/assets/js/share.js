@@ -76,11 +76,14 @@
           <label class="sh-field">
             <span>${t("shareExpiry")}</span>
             <select id="sh-days">
-              <option value="7">${t("shareDays7")}</option>
-              <option value="30" selected>${t("shareDays30")}</option>
+              <option value="7" selected>${t("shareDays7")}</option>
+              <option value="30">${t("shareDays30")}</option>
               <option value="90">${t("shareDays90")}</option>
-              <option value="0">${t("shareNoExpiry")}</option>
             </select>
+          </label>
+          <label style="display:flex;gap:10px;align-items:flex-start;line-height:1.6;font-size:13px">
+            <input type="checkbox" id="sh-confirm" required style="flex:none;width:18px;height:18px;margin-top:2px">
+            <span>${t("shareConfirmLegal")} <a href="/privacy#gen" target="_blank" rel="noopener noreferrer">${t("shareRules")}</a></span>
           </label>
           <button type="submit" class="sh-primary" id="sh-submit">${t("shareCreateBtn")}</button>
         </form>
@@ -221,7 +224,7 @@
     btn.disabled = true;
     notice("");
     try {
-      const payload = { action: "create", label, mode, days };
+      const payload = { action: "create", label, mode, days, confirmSharing: dialog.querySelector("#sh-confirm").checked };
       if (scopeClan) {
         payload.scopeClan = scopeClan;
         if (scopeName) payload.scopeName = scopeName;
@@ -233,6 +236,7 @@
       links = Array.isArray(data.links) ? data.links : links;
       renderLinks();
       dialog.querySelector("#sh-label").value = "";
+      dialog.querySelector("#sh-confirm").checked = false;
       if (data.url) {
         const inp = dialog.querySelector("#sh-url");
         inp.value = data.url;

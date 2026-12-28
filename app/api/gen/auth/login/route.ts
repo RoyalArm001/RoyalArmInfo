@@ -51,22 +51,16 @@ export async function POST(request: Request) {
     if (!row || Number(row.disabled) === 1) {
       return NextResponse.json({ ok: false, error: "Սխալ տվյալներ կամ արգելափակված հաշիվ։" }, { status: 401 });
     }
-    if (!verifyGenPassword(password, String(row.salt || ""), String(row.hash || ""))) {
+    if (!(await verifyGenPassword(password, String(row.salt || ""), String(row.hash || "")))) {
       return NextResponse.json({ ok: false, error: "Սխալ օգտանուն կամ գաղտնաբառ։" }, { status: 401 });
     }
 
     const userId = String(row.id);
     await callMainDb("genealogy.login_touch", { id: userId, now: Date.now() });
-    const tree = await callMainDb("genealogy.get_tree", { userId });
 
     const res = NextResponse.json({
       ok: true,
       user: publicGenUser(row),
-      tree: {
-        people: Array.isArray(tree.people) ? tree.people : null,
-        branches: Array.isArray(tree.branches) ? tree.branches : null,
-        updatedAt: tree.updatedAt ?? null,
-      },
     });
     attachGenSessionCookie(res, request, userId);
     return res;

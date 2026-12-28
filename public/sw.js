@@ -1,4 +1,4 @@
-const CACHE = "royalarm-pwa-v4";
+const CACHE = "royalarm-pwa-v5";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -30,21 +30,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Network-first for HTML pages with cached offline shell fallback.
-  if (req.mode === "navigate") {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => caches.match(req).then((hit) => hit || caches.match("/"))),
-    );
-    return;
-  }
+  // Navigation requires a fresh country and account check. Never cache HTML.
+  if (req.mode === "navigate") return;
 
   // Cache-first for icons and static Next.js build assets.
   if (

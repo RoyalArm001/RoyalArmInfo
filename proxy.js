@@ -4,6 +4,8 @@ import { publisher } from "./lib/kino/ads";
 import openFilms from "./lib/kino/open-films.json";
 import { applySecurityHeaders } from "./lib/security";
 import { getGenSessionUserId } from "./lib/gen-auth";
+import { allowArmenia, allowGenWrite, genHeaders, isArmeniaRestrictedRequest, regionDenied, renderPrivacyNotice } from "./lib/gen-policy";
+import privacyNotice from "./features/privacy.html";
 import genAccount from "./features/gen/account.html";
 import genDesktop from "./public/gen/index.html";
 import genMobile from "./public/gen/mobile.html";
@@ -124,6 +126,45 @@ function rewritePublicPage(request, destination, { strictAdmin = false } = {}) {
 export function proxy(request) {
   const hostname = getHostname(request);
   const pathname = request.nextUrl.pathname;
+  const api = /^\/api(?:\/|$)/i.test(pathname);
+  const restricted = isArmeniaRestrictedRequest(hostname, pathname);
+  // Enforce Armenia-only access strictly on GEN, SysAdmin, and their entrypoints/APIs.
+  if (restricted && !allowArmenia(request.headers, process.env.NODE_ENV === "development")) {
+    return regionDenied(api, request.method === "HEAD");
+  }
+  if (["/privacy", "/privacy/", "/gen/privacy.html"].includes(pathname)) {
+    const headers = new Headers({ "Content-Type": "text/html; charset=utf-8" });
+    if (restricted) {
+      genHeaders(headers);
+    } else {
+      applySecurityHeaders(headers, { isHttps: isHttpsRequest(request), hostname });
+      headers.set("Cache-Control", "public, max-age=300");
+    }
+    const html = renderPrivacyNotice(privacyNotice, process.env.ROYALARM_OPERATOR_NAME,
+      process.env.ROYALARM_OPERATOR_ADDRESS, process.env.ROYALARM_PRIVACY_EMAIL);
+    return new Response(request.method === "HEAD" ? null : html, {headers});
+  }
+  // Keep shared assets on their original URLs across all subdomains.
+  if (/^\/(?:_next|assets|downloads|css|js|i18n|cv|devicon)(?:\/|$)|^\/favicon\.ico$/.test(pathname)) {
+    return NextResponse.next();
+  }
+  if (api && !pathname.startsWith("/api/kino/")) {
+    const response = NextResponse.next();
+    if (/^\/api\/gen(?:\/|$)/i.test(pathname)) {
+      if (!allowGenWrite(request)) {
+        return NextResponse.json({ ok: false, error: "Անթույլատրելի հարցման աղբյուր։" },
+          { status: 403, headers: genHeaders(new Headers()) });
+      }
+      genHeaders(response.headers);
+    } else {
+      response.headers.set("X-Content-Type-Options", "nosniff");
+      response.headers.set("Referrer-Policy", "no-referrer");
+      if (/^\/api\/(?:admin|v1|armeng|requests|specialist-applications)(?:\/|$)/.test(pathname)) {
+        response.headers.set("Cache-Control", "private, no-store");
+      }
+    }
+    return response;
+  }
   // AdSense checks the apex domain even when only its cinema subdomains serve ads.
   if (pathname === "/ads.txt" && ["royalarm.uk", "www.royalarm.uk", kinoHostname, filmHostname].includes(hostname)) {
     return new Response(`google.com, ${publisher}, DIRECT, f08c47fec0942fa0\n`, {
@@ -324,6 +365,7 @@ export function proxy(request) {
         "X-Robots-Tag": "noindex, nofollow",
       });
       applySecurityHeaders(headers, { isHttps: isHttpsRequest(request), hostname });
+      genHeaders(headers);
       return new Response(request.method === "HEAD" ? null : infoMap[pathname], { headers });
     }
 
@@ -369,13 +411,14 @@ export function proxy(request) {
         Vary: "Cookie",
         "X-Robots-Tag": "noindex, nofollow",
       });
-      if (share) headers.set("Referrer-Policy", "no-referrer");
       applySecurityHeaders(headers, { isHttps: isHttpsRequest(request), hostname });
+      genHeaders(headers);
       return new Response(request.method === "HEAD" ? null : html, { headers });
     }
 
     if (pathname.startsWith("/gen/")) {
       const res = NextResponse.next();
+      if (pathname.endsWith(".html")) genHeaders(res.headers);
       res.headers.set("X-Robots-Tag", "noindex, nofollow");
       return res;
     }
@@ -390,6 +433,7 @@ export function proxy(request) {
     }
 
     const res = rewritePublicPage(request, destination);
+    if (destination.pathname.endsWith(".html")) genHeaders(res.headers);
     res.headers.set("X-Robots-Tag", "noindex, nofollow");
     if (pathname === "/sw.js") {
       res.headers.set("Service-Worker-Allowed", "/gen/");
@@ -437,31 +481,4 @@ export function proxy(request) {
   return finalRes;
 }
 
-export const config = {
-  matcher: [
-    "/api/kino/:path+",
-    "/",
-    "/it",
-    "/it/:path*",
-    "/shop",
-    "/shop/:path*",
-    "/ai",
-    "/ai/:path*",
-    "/kino",
-    "/kino/:path*",
-    "/film",
-    "/film/:path*",
-    "/armeng",
-    "/armeng/:path*",
-    "/gen",
-    "/gen/:path*",
-    "/specialists",
-    "/request",
-    "/robots.txt",
-    "/sitemap.xml",
-    "/manifest.webmanifest",
-    "/sw.js",
-    // Rewrite page routes, while keeping shared assets and APIs on their original paths.
-    "/((?!(?:_next|api|assets|downloads|css|js|i18n|cv|devicon)(?:/|$)|favicon\\.ico$|sw\\.js$|manifest\\.webmanifest$).*)",
-  ],
-};
+export const config = { matcher: "/:path*" };

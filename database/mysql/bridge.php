@@ -374,6 +374,10 @@ try {
             respond(200, ['ok' => true, 'user' => $row ?: null]);
 
         case 'genealogy.create_user':
+            $policyVersion = (string)($p['policyVersion'] ?? '');
+            if ($policyVersion !== '2026-12-28') {
+                respond(400, ['ok' => false, 'error' => 'Policy acknowledgement required']);
+            }
             $username = trim((string)($p['username'] ?? ''));
             $email = strtolower(trim((string)($p['email'] ?? '')));
             $fullName = trim((string)($p['fullName'] ?? $username));
@@ -381,10 +385,10 @@ try {
             $hash = (string)($p['hash'] ?? '');
             $now = (int)($p['now'] ?? (time() * 1000));
             $stmt = $pdo->prepare(
-                'INSERT INTO genealogy_users (username, email, full_name, salt, hash, role, disabled, created_at, last_login_at)
-                 VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)'
+                'INSERT INTO genealogy_users (username, email, full_name, salt, hash, role, disabled, created_at, last_login_at, policy_version, policy_accepted_at)
+                 VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)'
             );
-            $stmt->execute([$username, $email, $fullName, $salt, $hash, 'user', $now, $now]);
+            $stmt->execute([$username, $email, $fullName, $salt, $hash, 'user', $now, $now, $policyVersion, $now]);
             respond(200, ['ok' => true, 'id' => (string)$pdo->lastInsertId()]);
 
         case 'genealogy.login_touch':

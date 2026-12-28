@@ -21,21 +21,7 @@
   <link rel="stylesheet" href="/gen/assets/css/desktop.settings.css?v=4">
   <link rel="apple-touch-icon" href="/gen/img/icons/icon-192.png" />
 
-  <script>
-  (function () {
-    const qs = new URLSearchParams(location.search);
-    if (qs.get('desktop') === '1' || location.pathname === '/share' || location.pathname === '/gen/share') return;
-
-    const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
-    const isSmall = window.matchMedia && window.matchMedia('(max-width: 820px)').matches;
-    const ua = navigator.userAgent || '';
-    const isMobileUA = /Android|iPhone|iPad|iPod|IEMobile|Opera Mini/i.test(ua);
-
-    if (isMobileUA || (isTouch && isSmall && window.matchMedia('(pointer: coarse)').matches)) {
-      location.replace('/gen/mobile.html' + location.search + location.hash);
-    }
-  })();
-  </script>
+  <script src="/gen/assets/js/desktop-entry.js?v=1"></script>
 
   <style>
     html[data-loading] body > :not(#account-loading){display:none!important}
@@ -57,7 +43,7 @@
   <link rel="stylesheet" href="/gen/assets/css/desktop.person.css?v=8">
   <link rel="stylesheet" href="/gen/assets/css/desktop.share.css?v=2">
   <script defer src="/gen/assets/js/mcp.js?v=3"></script>
-  <script defer src="/gen/assets/js/share.js?v=2"></script>
+  <script defer src="/gen/assets/js/share.js?v=3"></script>
 </head>
 <body>
 <div id="account-loading" role="status">Բացվում է ձեր տոհմածառը… <a href="/login">Մուտք</a></div>
@@ -175,6 +161,7 @@
       </select>
     </label>
     <hr>
+    <a href="/privacy" target="_blank" rel="noopener noreferrer" style="display:block;padding:11px;color:var(--accent);font-size:13px">Կանոններ և գաղտնիություն ↗</a>
     <button id="btn-logout" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/></svg><span data-gen-i18n="logout">Դուրս գալ</span></button>
   </section>
 
@@ -468,7 +455,7 @@
   </dialog>
 
   <script src="/gen/assets/js/store.js?v=v5"></script>
-  <script src="/gen/assets/js/core/i18n.js?v=v14"></script>
+  <script src="/gen/assets/js/core/i18n.js?v=v15"></script>
   <script src="/gen/assets/js/core/kinship.js?v=v9"></script>
   <script src="/gen/assets/js/modules/users.js?v=v6"></script>
   <script src="/gen/assets/js/modules/users-ui.js?v=v8"></script>
@@ -483,22 +470,14 @@
   <script src="/gen/assets/js/modals/person.modal.js?v=v11"></script>
   <script src="/gen/assets/js/modules/settings-ui.js?v=v8"></script>
   <script src="/gen/assets/js/core/scheme.js?v=1"></script>
-  <script src="/gen/assets/js/tree.js?v=v16"></script>
-  <script src="/gen/assets/js/interaction.js?v=v11"></script>
+  <script src="/gen/assets/js/tree.js?v=v17"></script>
+  <script src="/gen/assets/js/interaction.js?v=v12"></script>
   <script src="/gen/assets/js/core/stats.js?v=v3"></script>
   <script src="/gen/assets/js/core/app.boot.js?v=v12"></script>
   <script src="/gen/assets/js/bg.preset.js?v=v5"></script>
   <script src="/gen/assets/js/app.js?v=v5"></script>
   <script src="/gen/assets/js/ui/modal.behavior.js?v=v5"></script>
 
-  <script>
-    (function(){
-      if('serviceWorker' in navigator){
-        window.addEventListener('load', function(){
-          navigator.serviceWorker.register("/gen/sw.js", { scope: "/gen/" }).catch(function(){});
-        });
-      }
-    })();
-  </script>
+  <script src="/gen/assets/js/register-sw.js?v=1"></script>
 </body>
 </html>

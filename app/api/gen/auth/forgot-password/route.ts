@@ -27,7 +27,7 @@ export async function POST(request: Request) {
       const row = found?.user as Record<string, unknown> | null;
       if (row && row.id && row.email && Number(row.disabled) !== 1) {
         const token = signGenResetToken(String(row.id), String(row.hash || "").slice(0, 24));
-        const link = `https://gen.royalarm.uk/reset-password?token=${encodeURIComponent(token)}`;
+        const link = `https://gen.royalarm.uk/reset-password#token=${encodeURIComponent(token)}`;
         const fromEmail = process.env.RESEND_FROM_EMAIL?.trim() || "RoyalArm GEN <noreply@royalarm.uk>";
         await fetch("https://api.resend.com/emails", {
           method: "POST",

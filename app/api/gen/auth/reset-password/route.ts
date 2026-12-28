@@ -20,8 +20,8 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const token = String(body?.token || "").trim();
   const password = String(body?.password || "");
-  if (token.length < 16 || password.length < 6 || password.length > 128) {
-    return NextResponse.json({ ok: false, error: "Անվավեր token կամ գաղտնաբառ (6–128 նիշ)։" }, { status: 400 });
+  if (token.length < 16 || password.length > 128 || Array.from(password).length < 15) {
+    return NextResponse.json({ ok: false, error: "Անվավեր հղում կամ գաղտնաբառ (15–128 նիշ)։" }, { status: 400 });
   }
   const userIdPart = token.split(".")[0];
   if (!/^\d+$/.test(userIdPart)) {
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
     if (!verifiedId) {
       return NextResponse.json({ ok: false, error: "Վերականգնման հղումն անվավեր է կամ ժամկետանց։" }, { status: 400 });
     }
-    const { salt, hash } = hashGenPassword(password);
+    const { salt, hash } = await hashGenPassword(password);
     await callMainDb("admin.reset_user_password", {
       source: "genealogy",
       id: Number(verifiedId),

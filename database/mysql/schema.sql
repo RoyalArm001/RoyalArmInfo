@@ -380,6 +380,8 @@ CREATE TABLE IF NOT EXISTS genealogy_users (
   disabled TINYINT(1) NOT NULL DEFAULT 0,
   created_at BIGINT NOT NULL,
   last_login_at BIGINT NOT NULL,
+  policy_version VARCHAR(32) DEFAULT NULL,
+  policy_accepted_at BIGINT DEFAULT NULL,
   INDEX idx_gen_users_role (role)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

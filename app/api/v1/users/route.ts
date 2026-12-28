@@ -218,7 +218,7 @@ export async function PATCH(request: NextRequest) {
 
   if ((sourceApp === "genealogy" || sourceApp === "haylingo") && action === "reset_password") {
     const tempPassword = `RA-${randomBytes(6).toString("base64url")}`;
-    const hashed = sourceApp === "genealogy" ? hashGenPassword(tempPassword) : hashPassword(tempPassword);
+    const hashed = sourceApp === "genealogy" ? await hashGenPassword(tempPassword) : hashPassword(tempPassword);
     await callMainDb("admin.reset_user_password", { source: sourceApp, id, salt: hashed.salt, hash: hashed.hash });
     await logAdminAudit(request, `${sourceApp}.user.password_reset`, `${sourceApp}:${id}`, `actor=${auth.principal.actor}`);
     await recordSecurityEvent(request, "user.password_reset", "high", auth.principal.actor, `${sourceApp}:${id}`, "Admin reset user password");

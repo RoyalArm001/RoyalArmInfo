@@ -49,6 +49,9 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const parsed = shareManageSchema.safeParse(body);
   if (!parsed.success) return reply({ ok: false, error: "Invalid request" }, 400);
+  if (parsed.data.action === "create" && (body.confirmSharing !== true || !parsed.data.days)) {
+    return reply({ ok: false, error: "Նշեք ժամկետը և հաստատեք տվյալների փոխանցման իրավունքը։" }, 400);
+  }
 
   try {
     if (!(await checkGenRateLimit(request, "share-manage", 60, 60))) {

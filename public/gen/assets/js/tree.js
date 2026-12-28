@@ -205,7 +205,8 @@
     const [first, last] = splitName2(fullName);
     const dates = formatDates(p, deceased);
     const generation = (options.depth ?? 0) + 1;
-    const label = [fullName, dates, tr("generationFmt", generation), isPatriarch ? tr("patriarch") : "", dCount ? tr("descendants") + " · " + dCount : ""].filter(Boolean).join(" · ");
+    const headLabel = isPatriarch ? tr(viewOnlyBranchKey ? "branchFounder" : "patriarch") : "";
+    const label = [fullName, dates, tr("generationFmt", generation), headLabel, dCount ? tr("descendants") + " · " + dCount : ""].filter(Boolean).join(" · ");
     g.style.setProperty("--branch", color);
     g.setAttribute("tabindex", "0");
     g.setAttribute("role", "group");
@@ -288,7 +289,7 @@
       const crown = el("path");
       crown.setAttribute("d", "M-51 -4l4 3 4-6 4 6 4-3-2 9h-12z M-48 8h10");
       badge.append(rect, crown);
-      addText(badge, "head-label", 0, tr("patriarch"), 10);
+      addText(badge, "head-label", 0, headLabel, 10);
       g.appendChild(badge);
     } else if (showCollapse && dCount > 0) {
       const btn = el("g");

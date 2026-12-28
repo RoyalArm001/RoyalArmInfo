@@ -5,7 +5,7 @@ routes are served together):
 
 ```powershell
 npm.cmd run build
-npm.cmd run start -- --hostname localhost --port 3000
+npm.cmd run start -- --port 3000
 ```
 
 In Cloudflare's tunnel dashboard, point each public hostname to
@@ -16,7 +16,7 @@ hostname. If an override is needed, set it to that route's public hostname,
 not `localhost`: the app uses the hostname to select the correct site.
 
 Keep both the production server and the existing named tunnel running.
-Rebuild and restart the server after pulling changes.
+Rebuild and restart the server after pulling changes. Follow [the Armenia-only rollout](armenia-access.md) for `gen.royalarm.uk` and `sysadmin.royalarm.uk`. The production origin expects Cloudflare visitor country headers for those two restricted subdomains; all other public hostnames stay global.
 
 For a temporary preview, with cloudflared installed, run in another terminal:
 
