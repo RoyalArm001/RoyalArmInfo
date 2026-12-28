@@ -111,9 +111,11 @@ test("real MCP transport limits tools by role and preserves tree_summary + priva
       "find_people",
       "get_person",
       "remove_parent",
+      "remove_union",
       "restore_person",
       "search_people",
       "set_parent",
+      "set_union",
       "tree_summary",
       "update_person",
     ],
@@ -276,6 +278,24 @@ test("editor CRUD, Armenian UTF-8 search, cycle prevention, logical dates, soft 
   assert.equal(afterRestore.parents.father.id, "M-0001");
   assert.equal(afterRestore.parents.mother.id, wifeId);
   assert.equal(afterRestore.children[0].id, grandId);
+
+  // set_union links symmetrically and syncs spouse display string
+  const uLink = unpack(await callTool(editor, "set_union", { partnerA: "M-0001", partnerB: wifeId, status: "married" }));
+  assert.equal(uLink.linked, true);
+  assert.equal(getTree().people.find((p) => p.id === "M-0001").unions[0].partnerId, wifeId);
+  assert.equal(getTree().people.find((p) => p.id === wifeId).unions[0].partnerId, "M-0001");
+  assert.match(getTree().people.find((p) => p.id === "M-0001").spouse, /Անահիտ/);
+  assert.equal(unpack(await callTool(reader, "get_person", { id: "M-0001" })).person.unionsCount, 1);
+
+  // remove_union unlinks cleanly
+  const uRm = unpack(await callTool(editor, "remove_union", { partnerA: "M-0001", partnerB: wifeId }));
+  assert.equal(uRm.removed, true);
+  assert.equal(getTree().people.find((p) => p.id === "M-0001").unions.length, 0);
+
+  // deceased / isSpouseCard update cleanly
+  const markDead = unpack(await callTool(editor, "update_person", { id: "M-0001", deceased: true, isSpouseCard: true }));
+  assert.equal(markDead.person.deceased, true);
+  assert.equal(markDead.person.isSpouseCard, true);
 
   // remove_parent unlinks cleanly
   const rm = unpack(await callTool(editor, "remove_parent", { childId: sonId, parentId: wifeId }));

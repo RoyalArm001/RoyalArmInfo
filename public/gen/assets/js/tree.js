@@ -405,8 +405,8 @@
     return g;
   }
 
-  // Sleek circular / medallion node with auto-flipped outward Armenian label for Radial & Fan modes
-  function buildRadialNode(ctx, id, x, y, angleRad, depth, isHighlighted, dimActive, isGoldenHeir = false) {
+  // Sleek circular / medallion node with 100% upright horizontal Armenian label for Radial & Fan modes
+  function buildRadialNode(ctx, id, x, y, angleRad, depth, isHighlighted, dimActive, isGoldenHeir = false, opts = {}) {
     const { graph, K, chosenPatriarchId, colorOf, descCount, state } = ctx;
     const p = graph.byId.get(id);
     if (!p) return null;
@@ -524,19 +524,19 @@
       ring.setAttribute("r", String(r));
       g.append(hit, ring);
 
-      // Compute outward radial angle in degrees normalized to (-180, 180]
-      let deg = (angleRad * 180) / Math.PI;
-      while (deg > 180) deg -= 360;
-      while (deg <= -180) deg += 360;
-      const flip = deg > 90 || deg < -90;
-      const rot = flip ? deg + 180 : deg;
+      // 100% horizontal upright label (zero head-tilting!) aligned left/right of dot
+      const dir = opts.labelDir === -1 || opts.labelDir === 1
+        ? opts.labelDir
+        : (Math.cos(angleRad) < -0.02 ? -1 : 1);
+      const flip = dir < 0;
       const anchor = flip ? "end" : "start";
       const ripOffset = deceased ? 36 : 0;
       const offset = flip ? -(r + 6 + ripOffset) : r + 6 + ripOffset;
       const display = (first || fullName) + (depth === 2 && dCount > 0 ? ` (${dCount})` : "");
+      const labelY = Number.isFinite(opts.labelY) ? opts.labelY : 0;
 
       const txtG = el("g");
-      txtG.setAttribute("transform", `rotate(${rot.toFixed(1)})`);
+      if (labelY) txtG.setAttribute("transform", `translate(0,${labelY.toFixed(1)})`);
       if (deceased) {
         const bx = flip ? -(r + 5 + 16.5) : (r + 5 + 16.5);
         addRipBadge(txtG, bx, 0, "r-rip-badge");
@@ -653,18 +653,19 @@
       cursor += slice + majorGap;
     }
 
-    // Adaptive ring radii with smart stagger so zero nodes overlap and text labels breathe!
+    // Adaptive ring radii with generous step height so horizontal 0° labels stagger cleanly without overlap!
     const R = [0];
     const minChordByDepth = (d) => {
-      if (d === 1) return isFan ? 168 : 192;
-      if (d === 2) return 96;
-      return 44;
+      if (d === 1) return isFan ? 168 : 196;
+      if (d === 2) return 108;
+      if (d === 3) return 68;
+      return 52;
     };
     const minStepByDepth = (d) => {
-      if (d === 1) return Math.max(isFan ? 360 : 310, rootKids.length * (isFan ? 82 : 46));
-      if (d === 2) return 260;
-      if (d === 3) return 235;
-      return 215;
+      if (d === 1) return Math.max(isFan ? 360 : 320, rootKids.length * (isFan ? 82 : 48));
+      if (d === 2) return 300;
+      if (d === 3) return 280;
+      return 260;
     };
     for (let d = 1; d <= maxDepth; d++) {
       const list = nodesByDepth.get(d) || [];
@@ -762,11 +763,11 @@
       for (const it of items) ring1PillAngles.set(it.id, it.ang);
     }
 
-    // Relax outer dot rings (d >= 2) so tight sibling clusters NEVER stack into a caterpillar.
+    // Relax outer dot rings (d >= 2) so tight sibling clusters spread comfortably for upright horizontal labels.
     for (let d = 2; d <= maxDepth; d++) {
       const ids = [...(nodesByDepth.get(d) || [])].sort((a, b) => (branchAngles.get(a) ?? 0) - (branchAngles.get(b) ?? 0));
       if (ids.length < 2) continue;
-      const minChord = d === 2 ? 40 : 28;
+      const minChord = d === 2 ? 56 : d === 3 ? 40 : 34;
       let minArc = minChord / Math.max(120, R[d]);
       const maxArc = (spanTotal - 0.06) / ids.length;
       if (minArc > maxArc) {
@@ -805,29 +806,142 @@
       for (const it of arr) branchAngles.set(it.id, it.ang);
     }
 
-    // Assign coordinates; on outer dense rings apply a 3-tier radial stagger so labels breathe!
+    // Measure horizontal label width once via shared offscreen canvas so upright labels NEVER overlap!
+    const measureRadialWidth = (text, cls) => {
+      if (!measureCtx) return String(text || "").length * 6.5;
+      measureCtx.font = cls === "r-label-mid"
+        ? '700 13.5px system-ui, "Segoe UI", sans-serif'
+        : cls === "r-label-parent"
+          ? '650 12px system-ui, "Segoe UI", sans-serif'
+          : '500 11px system-ui, "Segoe UI", sans-serif';
+      return Math.ceil(measureCtx.measureText(String(text || "")).width);
+    };
+
     const pos = new Map();
     const angleOf = new Map();
-    const ringOrder = new Map();
-    for (let d = 1; d <= maxDepth; d++) {
-      const list = [...(nodesByDepth.get(d) || [])].sort((a, b) => branchAngles.get(a) - branchAngles.get(b));
-      list.forEach((id, idx) => ringOrder.set(id, idx));
+    const labelSpec = new Map(); // id -> { dir: 1|-1, labelY: number }
+    const placedBoxes = []; // { x1, y1, x2, y2 }
+    const boxesHit = (b1, b2) => b1.x1 < b2.x2 && b1.x2 > b2.x1 && b1.y1 < b2.y2 && b1.y2 > b2.y1;
+    const calcOverlapArea = (b1, b2) => {
+      const ix = Math.min(b1.x2, b2.x2) - Math.max(b1.x1, b2.x1);
+      if (ix <= 0) return 0;
+      const iy = Math.min(b1.y2, b2.y2) - Math.max(b1.y1, b2.y1);
+      return iy > 0 ? ix * iy : 0;
+    };
+
+    // Place Patriarch (d=0) and Founder Pills (d=1) first & reserve their bounding boxes
+    pos.set(layoutRootId, { x: 0, y: 0, r: 0, angle: branchAngles.get(layoutRootId) ?? 0, depth: 0 });
+    angleOf.set(layoutRootId, branchAngles.get(layoutRootId) ?? 0);
+    const rootDaughters = tuckedDaughters.get(layoutRootId) || [];
+    placedBoxes.push({ x1: -90, y1: -90, x2: 90, y2: rootDaughters.length ? 115 : 90 });
+
+    for (const sid of (nodesByDepth.get(1) || [])) {
+      const s = String(sid);
+      const a = ring1PillAngles.has(s) ? ring1PillAngles.get(s) : (branchAngles.get(s) ?? 0);
+      const r = R[1] || 0;
+      const x = r * Math.cos(a), y = r * Math.sin(a);
+      pos.set(s, { x, y, r, angle: a, depth: 1 });
+      angleOf.set(s, a);
+      const sp = graph.byId.get(s);
+      const [first] = splitName2(K.getFullName(sp));
+      const dCount = descCount.get(s) || 0;
+      const pillW = Math.max(122, Math.min(182, (first.length + (dCount ? 5 : 1)) * 10 + 28));
+      const pillH = sp?.birthYear ? 48 : 38;
+      const td = tuckedDaughters.get(s) || [];
+      const extraBottom = td.length ? 42 : 12;
+      placedBoxes.push({
+        x1: x - Math.max(pillW / 2, td.length * 35) - 6,
+        y1: y - pillH / 2 - (K.isDeceased(sp) ? 14 : 6),
+        x2: x + Math.max(pillW / 2, td.length * 35) + 6,
+        y2: y + pillH / 2 + extraBottom,
+      });
     }
 
-    for (const [id, d] of depths.entries()) {
-      const a = d === 1 && ring1PillAngles.has(id) ? ring1PillAngles.get(id) : (branchAngles.get(id) ?? 0);
+    // Reserve approximate ring label boxes at x = 0 so d >= 2 labels stay cleanly off them
+    for (let d = 2; d <= maxDepth; d++) {
+      placedBoxes.push({ x1: -95, y1: -R[d] - 32, x2: 95, y2: -R[d] + 4 });
+    }
+
+    // Place d >= 2 nodes ring-by-ring with collision-aware radial tiers so ALL horizontal labels read cleanly!
+    const drCandidates = [0, -24, 24, -48, 48, -72, 72, -96, 96];
+    const bandMin = new Map([[0, 0], [1, R[1] || 0]]);
+    const bandMax = new Map([[0, 0], [1, R[1] || 0]]);
+
+    for (let d = 2; d <= maxDepth; d++) {
+      const ids = [...(nodesByDepth.get(d) || [])];
+      // Parents/branch heads first so they anchor closer to the base ring R[d]
+      ids.sort((a, b) => {
+        const da = (descCount.get(a) || 0) > 0 ? 0 : 1;
+        const db = (descCount.get(b) || 0) > 0 ? 0 : 1;
+        if (da !== db) return da - db;
+        return (branchAngles.get(a) ?? 0) - (branchAngles.get(b) ?? 0);
+      });
       const baseR = R[d] || 0;
-      let r = baseR;
-      if (d >= 3) {
-        const ringCount = nodesByDepth.get(d)?.length || 0;
-        const idx = ringOrder.get(id) || 0;
-        if (ringCount > 36) r += (idx % 3 === 0 ? -30 : idx % 3 === 1 ? 0 : 30);
-        else if (ringCount > 18) r += (idx % 2 === 0 ? -20 : 20);
+      const minAllowR = d === 2 ? Math.max((bandMax.get(1) || 0) + 120, baseR - 98) : Math.max((bandMax.get(d - 1) || 0) + 68, baseR - 102);
+      let dMin = Infinity, dMax = -Infinity;
+
+      for (const id of ids) {
+        const p = graph.byId.get(id);
+        const a = branchAngles.get(id) ?? 0;
+        const dCount = descCount.get(id) || 0;
+        const dead = K.isDeceased(p);
+        const dotR = d === 2 ? 11 : dCount > 0 ? 7.5 : 5.6;
+        const [first] = splitName2(K.getFullName(p));
+        const display = (first || K.getFullName(p)) + (d === 2 && dCount > 0 ? ` (${dCount})` : "");
+        const cls = d === 2 ? "r-label-mid" : dCount > 0 ? "r-label-parent" : "r-label";
+        const tw = measureRadialWidth(display, cls);
+        const ripW = dead ? 36 : 0;
+        const naturalDir = Math.cos(a) < -0.02 ? -1 : 1;
+        const tdList = tuckedDaughters.get(id) || [];
+        const labelY = tdList.length ? -3 : 0;
+        const maxDTw = tdList.reduce((mx, dg) => {
+          const [df] = splitName2(K.getFullName(dg));
+          const lbl = (K.isDeceased(dg) ? "† " : "") + (df || K.getFullName(dg));
+          return Math.max(mx, measureRadialWidth(lbl, "r-label") + 16);
+        }, 0);
+        const extRightOrLeft = Math.max(dotR + 7 + ripW + tw + 4, maxDTw);
+        const topPad = Math.max(dotR + 4, 10 - labelY);
+        const botPad = tdList.length ? 15 + (tdList.length - 1) * 14 + 10 : Math.max(dotR + 4, 10 + labelY);
+
+        let best = null;
+        let bestOverlap = Infinity;
+        const dirTries = Math.abs(Math.cos(a)) < 0.35 ? [naturalDir, -naturalDir] : [naturalDir];
+
+        outerTry:
+        for (const tryDir of dirTries) {
+          for (const dr of drCandidates) {
+            const rr = Math.max(minAllowR, baseR + dr);
+            const cx = rr * Math.cos(a);
+            const cy = rr * Math.sin(a);
+            const box = tryDir > 0
+              ? { x1: cx - dotR - 4, y1: cy - topPad, x2: cx + extRightOrLeft, y2: cy + botPad }
+              : { x1: cx - extRightOrLeft, y1: cy - topPad, x2: cx + dotR + 4, y2: cy + botPad };
+            let overlap = 0;
+            for (const pb of placedBoxes) {
+              if (boxesHit(box, pb)) overlap += calcOverlapArea(box, pb);
+              if (overlap >= bestOverlap) break;
+            }
+            if (overlap === 0) {
+              best = { rr, cx, cy, dir: tryDir, box };
+              bestOverlap = 0;
+              break outerTry;
+            }
+            if (overlap < bestOverlap) {
+              bestOverlap = overlap;
+              best = { rr, cx, cy, dir: tryDir, box };
+            }
+          }
+        }
+        const chosen = best || { rr: baseR, cx: baseR * Math.cos(a), cy: baseR * Math.sin(a), dir: naturalDir, box: null };
+        pos.set(id, { x: chosen.cx, y: chosen.cy, r: chosen.rr, angle: a, depth: d });
+        angleOf.set(id, a);
+        labelSpec.set(id, { dir: chosen.dir, labelY });
+        if (chosen.box) placedBoxes.push(chosen.box);
+        if (chosen.rr < dMin) dMin = chosen.rr;
+        if (chosen.rr > dMax) dMax = chosen.rr;
       }
-      const x = r * Math.cos(a);
-      const y = r * Math.sin(a);
-      pos.set(id, { x, y, r, angle: a, depth: d });
-      angleOf.set(id, a);
+      bandMin.set(d, Number.isFinite(dMin) ? dMin : baseR);
+      bandMax.set(d, Number.isFinite(dMax) ? dMax : baseR);
     }
 
     const cx = 0, cy = 0;
@@ -852,12 +966,20 @@
     const gNodes = el("g"); gNodes.setAttribute("class", "nodes");
     group.append(gZones, gRings, gLabels, gLinks, gNodes);
 
+    // Compute generation zone boundaries: Zone 1 fills central royal court 0..R[1], outer zones frame staggered Gen 3+ rings
+    const zoneBands = [[0, R[1] || 320, 1]];
+    let prevOut = R[1] || 320;
+    for (let d = 2; d <= maxDepth; d++) {
+      const rOut = d < maxDepth
+        ? Math.round(((bandMax.get(d) ?? R[d]) + (bandMin.get(d + 1) ?? R[d + 1])) / 2)
+        : Math.round((bandMax.get(d) ?? R[d]) + 95);
+      zoneBands.push([prevOut, rOut, Math.min(d, 7)]);
+      prevOut = rOut;
+    }
+
     // Subtle colored concentric generation zone bands + guides + labels
-    const zoneCount = Math.max(1, maxDepth);
-    for (let d = zoneCount; d >= 1; d--) {
-      const rOut = R[d];
-      const rIn = d === 1 ? 0 : R[d - 1];
-      const zoneIdx = Math.min(d, 7);
+    for (let i = zoneBands.length - 1; i >= 0; i--) {
+      const [rIn, rOut, zoneIdx] = zoneBands[i];
       if (!isFan) {
         const band = el("path");
         band.setAttribute("class", `gen-zone gen-zone-${zoneIdx}`);
@@ -885,34 +1007,33 @@
       }
     }
     for (let d = 1; d <= maxDepth; d++) {
-      const r = R[d];
       const zoneIdx = Math.min(d, 7);
       if (!isFan) {
         const c = el("circle");
         c.setAttribute("class", `gen-ring gen-ring-${zoneIdx}` + (d === 1 ? " is-primary" : ""));
         c.setAttribute("cx", String(cx));
         c.setAttribute("cy", String(cy));
-        c.setAttribute("r", String(r));
+        c.setAttribute("r", String(R[d]));
         gRings.appendChild(c);
         const lbl = el("text");
         lbl.setAttribute("class", `gen-ring-label gen-ring-label-${zoneIdx}`);
         lbl.setAttribute("x", "0");
-        lbl.setAttribute("y", String(-r - (d === 1 ? 48 : 14)));
+        lbl.setAttribute("y", String(d === 1 ? -R[1] - 48 : -(R[d]) - 14));
         lbl.setAttribute("text-anchor", "middle");
         lbl.textContent = tr("generationFmt", d + 1);
         gRings.appendChild(lbl);
       } else {
         const a1 = -Math.PI * 0.985, a2 = -Math.PI * 0.015;
-        const x1 = r * Math.cos(a1), y1 = r * Math.sin(a1);
-        const x2 = r * Math.cos(a2), y2 = r * Math.sin(a2);
+        const x1 = R[d] * Math.cos(a1), y1 = R[d] * Math.sin(a1);
+        const x2 = R[d] * Math.cos(a2), y2 = R[d] * Math.sin(a2);
         const path = el("path");
         path.setAttribute("class", `gen-ring gen-ring-${zoneIdx}` + (d === 1 ? " is-primary" : ""));
-        path.setAttribute("d", `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`);
+        path.setAttribute("d", `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${R[d]} ${R[d]} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`);
         gRings.appendChild(path);
         const lbl = el("text");
         lbl.setAttribute("class", `gen-ring-label gen-ring-label-${zoneIdx}`);
         lbl.setAttribute("x", "0");
-        lbl.setAttribute("y", String(-r - (d === 1 ? 48 : 16)));
+        lbl.setAttribute("y", String(d === 1 ? -R[1] - 48 : -(R[d]) - 16));
         lbl.setAttribute("text-anchor", "middle");
         lbl.textContent = tr("generationFmt", d + 1);
         gRings.appendChild(lbl);
@@ -989,18 +1110,15 @@
       if (!pt) continue;
       const hi = belongsToHighlight(id);
       const golden = isGoldenHeir(graph.byId.get(id), d);
-      const nodeEl = buildRadialNode(ctx, id, pt.x, pt.y, pt.angle, d, hi, dimActive, golden);
+      const spec = labelSpec.get(id) || {};
+      const nodeEl = buildRadialNode(ctx, id, pt.x, pt.y, pt.angle, d, hi, dimActive, golden, spec);
       if (nodeEl) gNodes.appendChild(nodeEl);
 
-      // Render tucked leaf daughters (Gens 1..5) right beside their father (never shooting outward!)
+      // Render tucked leaf daughters (Gens 1..5) right beside their father in 100% upright horizontal layout!
       const dList = tuckedDaughters.get(id) || [];
       if (dList.length) {
-        const deg0 = (pt.angle * 180) / Math.PI;
-        let deg = deg0;
-        while (deg > 180) deg -= 360;
-        while (deg <= -180) deg += 360;
-        const flip = deg > 90 || deg < -90;
-        const tang = pt.angle + (flip ? -Math.PI / 2 : Math.PI / 2);
+        const dir = spec.dir || (Math.cos(pt.angle) < -0.02 ? -1 : 1);
+        const flip = dir < 0;
         const canQuickCheck = (person) => typeof state?.canQuickEdit === "function" && state.canQuickEdit(person);
         dList.forEach((dg, idx) => {
           const dgId = String(dg.id);
@@ -1014,9 +1132,8 @@
             dx = pt.x + (idx - (dList.length - 1) / 2) * 68;
             dy = pt.y + 38;
           } else {
-            const perpDist = 17 + idx * 14.5;
-            dx = pt.x + perpDist * Math.cos(tang);
-            dy = pt.y + perpDist * Math.sin(tang);
+            dx = pt.x + dir * 13;
+            dy = pt.y + 15 + idx * 14;
           }
           const chip = el("g");
           chip.setAttribute("class", "r-daughter-chip" + (dgDead ? " deceased" : "") + (dimActive && !hi ? " is-dimmed" : ""));
@@ -1030,7 +1147,9 @@
           tip.textContent = K.getFullName(dg) + (dgDead ? " · † RIP" : "");
           const tick = el("path");
           tick.setAttribute("class", "r-daughter-tick" + (dgDead ? " is-deceased-link" : ""));
-          tick.setAttribute("d", `M ${pt.x.toFixed(1)} ${pt.y.toFixed(1)} L ${dx.toFixed(1)} ${dy.toFixed(1)}`);
+          tick.setAttribute("d", d <= 1
+            ? `M ${pt.x.toFixed(1)} ${pt.y.toFixed(1)} L ${dx.toFixed(1)} ${dy.toFixed(1)}`
+            : `M ${pt.x.toFixed(1)} ${pt.y.toFixed(1)} L ${pt.x.toFixed(1)} ${dy.toFixed(1)} L ${dx.toFixed(1)} ${dy.toFixed(1)}`);
           gLinks.appendChild(tick);
 
           const cdot = el("circle");
@@ -1043,20 +1162,12 @@
             ctxt.setAttribute("text-anchor", "middle");
             ctxt.setAttribute("y", "13");
           } else {
-            const rot = flip ? deg + 180 : deg;
-            const rotG = el("g");
-            rotG.setAttribute("transform", `rotate(${rot.toFixed(1)})`);
             ctxt.setAttribute("x", flip ? "-7" : "7");
             ctxt.setAttribute("text-anchor", flip ? "end" : "start");
             ctxt.setAttribute("dominant-baseline", "central");
-            ctxt.textContent = labelTxt;
-            rotG.appendChild(ctxt);
-            chip.append(tip, cdot, rotG);
           }
-          if (d <= 1) {
-            ctxt.textContent = labelTxt;
-            chip.append(tip, cdot, ctxt);
-          }
+          ctxt.textContent = labelTxt;
+          chip.append(tip, cdot, ctxt);
           const openDg = (e) => {
             e.stopPropagation();
             if (canQuickCheck(dg)) state?.onSelect?.(dg);
@@ -1084,7 +1195,7 @@
         link.setAttribute("class", "r-union-link" + (unionDeceased ? " is-deceased-union" : "") + (dimActive && !hi ? " is-dimmed" : ""));
         link.setAttribute("d", `M ${pt.x.toFixed(1)} ${pt.y.toFixed(1)} L ${sx.toFixed(1)} ${sy.toFixed(1)}`);
         gLinks.appendChild(link);
-        const spEl = buildRadialNode(ctx, spId, sx, sy, pt.angle, Math.max(2, d + 1), hi, dimActive);
+        const spEl = buildRadialNode(ctx, spId, sx, sy, pt.angle, Math.max(2, d + 1), hi, dimActive, false, { labelDir: spec.dir });
         if (spEl) {
           spEl.classList.add(entry.isUnion ? "is-spouse" : "is-coparent");
           gNodes.appendChild(spEl);

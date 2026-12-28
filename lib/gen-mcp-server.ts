@@ -31,6 +31,8 @@ type PersonRecord = Record<string, unknown> & {
   status?: string;
   note?: string;
   isHead?: boolean;
+  spouse?: string;
+  isSpouseCard?: boolean;
   unions?: Array<Record<string, unknown>>;
 };
 
@@ -137,6 +139,8 @@ function projectFull(p: PersonRecord) {
     burialPlace: typeof p.burialPlace === "string" ? p.burialPlace : "",
     occupation: typeof p.occupation === "string" ? p.occupation : "",
     spouse: typeof p.spouse === "string" ? p.spouse : "",
+    isSpouseCard: Boolean(p.isSpouseCard),
+    unionsCount: Array.isArray(p.unions) ? p.unions.length : 0,
     clan: p.clan ?? null,
     hasPhoto: Boolean(p.photoUrl || p.photo),
   };
@@ -463,6 +467,9 @@ async function addPerson(
     sex?: "M" | "F" | "unknown";
     birthYear?: number | null;
     deathYear?: number | null;
+    deceased?: boolean;
+    spouse?: string;
+    isSpouseCard?: boolean;
     note?: string;
     isHead?: boolean;
   },
@@ -485,6 +492,7 @@ async function addPerson(
   const { sex, gender } = normSexInput(args.sex);
   const isHead = Boolean(args.isHead);
   if (isHead) clearHeadFlag(people);
+  const deceased = deathYear !== null || Boolean(args.deceased);
 
   const record: PersonRecord = {
     id,
@@ -496,8 +504,10 @@ async function addPerson(
     gender,
     birthYear,
     deathYear,
-    deceased: deathYear !== null,
-    status: deathYear !== null ? "deceased" : "alive",
+    deceased,
+    status: deceased ? "deceased" : "alive",
+    spouse: args.spouse ? nfc(args.spouse).slice(0, 160) : "",
+    isSpouseCard: Boolean(args.isSpouseCard),
     note: nfc(args.note).slice(0, 2000),
     isHead,
     fatherId: null,
@@ -533,6 +543,9 @@ async function updatePerson(
     sex?: "M" | "F" | "unknown";
     birthYear?: number | null;
     deathYear?: number | null;
+    deceased?: boolean;
+    spouse?: string | null;
+    isSpouseCard?: boolean;
     note?: string | null;
     isHead?: boolean;
   },
@@ -546,6 +559,9 @@ async function updatePerson(
     "sex",
     "birthYear",
     "deathYear",
+    "deceased",
+    "spouse",
+    "isSpouseCard",
     "note",
     "isHead",
   ] as const;
@@ -599,10 +615,21 @@ async function updatePerson(
     if (args.deathYear !== null) {
       next.deceased = true;
       next.status = "deceased";
-    } else if (!next.deathDate) {
+    } else if (!next.deathDate && args.deceased === undefined) {
       next.deceased = false;
       next.status = "alive";
     }
+  }
+  if (args.deceased !== undefined) {
+    const isDead = args.deceased || next.deathYear != null || Boolean(next.deathDate);
+    next.deceased = isDead;
+    next.status = isDead ? "deceased" : "alive";
+  }
+  if (args.spouse !== undefined) {
+    next.spouse = args.spouse === null ? "" : nfc(args.spouse).slice(0, 160);
+  }
+  if (args.isSpouseCard !== undefined) {
+    next.isSpouseCard = Boolean(args.isSpouseCard);
   }
   if (args.note !== undefined) {
     next.note = args.note === null ? "" : nfc(args.note).slice(0, 2000);
@@ -977,6 +1004,101 @@ async function removeParent(
   };
 }
 
+async function setUnion(
+  db: Bridge,
+  access: Access,
+  normalize: NormalizeTreeFn,
+  args: {
+    partnerA: string;
+    partnerB: string;
+    status?: "married" | "divorced" | "widowed" | "separated" | "partner";
+    startYear?: number | null;
+    endYear?: number | null;
+    place?: string;
+    note?: string;
+  },
+) {
+  const aId = nfc(args.partnerA);
+  const bId = nfc(args.partnerB);
+  if (!aId || !bId || aId === bId) {
+    throw new ToolValidationError("Two distinct partner IDs are required.");
+  }
+  if (args.startYear != null && args.endYear != null && args.endYear < args.startYear) {
+    throw new ToolValidationError("Union endYear cannot be earlier than startYear.");
+  }
+  const { people, branches } = await loadTree(db, access, normalize);
+  const personA = people.find((p) => p.id === aId);
+  const personB = people.find((p) => p.id === bId);
+  if (!personA) throw new ToolValidationError(`Partner "${aId}" not found.`);
+  if (!personB) throw new ToolValidationError(`Partner "${bId}" not found.`);
+
+  const status = args.status ?? "married";
+  const recordFor = (partnerId: string) => ({
+    partnerId,
+    status,
+    startYear: args.startYear ?? null,
+    endYear: args.endYear ?? null,
+    place: nfc(args.place).slice(0, 160),
+    note: nfc(args.note).slice(0, 500),
+  });
+
+  const nextPeople = people.map((p) => {
+    if (p.id !== aId && p.id !== bId) return p;
+    const otherId = p.id === aId ? bId : aId;
+    const existing = Array.isArray(p.unions) ? p.unions.filter((u) => u && idStr(u.partnerId) !== otherId) : [];
+    return { ...p, unions: [...existing, recordFor(otherId)] };
+  });
+  await saveTree(db, access, normalize, nextPeople, branches);
+
+  await appendAudit(db, access, {
+    action: "set_union",
+    targetId: `${aId}::${bId}`,
+    summary: `Linked union (${status}) between ${personA.name} (${aId}) and ${personB.name} (${bId})`,
+    changedFields: ["unions", "spouse"],
+    before: null,
+    after: { partnerA: aId, partnerB: bId, status },
+  });
+
+  return {
+    linked: true,
+    status,
+    partnerA: projectBrief(personA),
+    partnerB: projectBrief(personB),
+  };
+}
+
+async function removeUnion(
+  db: Bridge,
+  access: Access,
+  normalize: NormalizeTreeFn,
+  args: { partnerA: string; partnerB: string },
+) {
+  const aId = nfc(args.partnerA);
+  const bId = nfc(args.partnerB);
+  const { people, branches } = await loadTree(db, access, normalize);
+  let removed = false;
+  const nextPeople = people.map((p) => {
+    if (p.id !== aId && p.id !== bId) return p;
+    const otherId = p.id === aId ? bId : aId;
+    const existing = Array.isArray(p.unions) ? p.unions : [];
+    const filtered = existing.filter((u) => u && idStr(u.partnerId) !== otherId);
+    if (filtered.length !== existing.length) removed = true;
+    return { ...p, unions: filtered };
+  });
+  if (!removed) return { removed: false, message: "No matching union found." };
+
+  await saveTree(db, access, normalize, nextPeople, branches);
+  await appendAudit(db, access, {
+    action: "remove_union",
+    targetId: `${aId}::${bId}`,
+    summary: `Removed union between ${aId} and ${bId}`,
+    changedFields: ["unions", "spouse"],
+    before: { partnerA: aId, partnerB: bId },
+    after: null,
+  });
+  return { removed: true, partnerA: aId, partnerB: bId };
+}
+
 async function members(db: Bridge, access: Access): Promise<Member[]> {
   const { people } = await db("genealogy.get_tree", { userId: access.id });
   const rows = Array.isArray(people) && people.length ? people : [{ id: "M-0001", name: access.ownerName }];
@@ -1077,6 +1199,9 @@ export async function serveMcp(
         sex: z.enum(["M", "F", "unknown"]).optional().describe("Sex: M (male), F (female), or unknown."),
         birthYear: z.number().int().min(0).max(2200).nullable().optional().describe("Birth year (integer, optional)."),
         deathYear: z.number().int().min(0).max(2200).nullable().optional().describe("Death year (integer, optional; must be >= birthYear)."),
+        deceased: z.boolean().optional().describe("Mark as deceased even if deathYear is unknown."),
+        spouse: z.string().max(160).optional().describe("Optional display spouse name (synced automatically when unions exist)."),
+        isSpouseCard: z.boolean().optional().describe("Mark person as an in-law/spouse card."),
         note: z.string().max(2000).optional().describe("Notes (UTF-8, optional)."),
         isHead: z.boolean().optional().describe("Whether this person is the head of the lineage (տոհմի գլխավոր)."),
       },
@@ -1092,6 +1217,9 @@ export async function serveMcp(
         sex: z.enum(["M", "F", "unknown"]).optional().describe("New sex (blocked if inconsistent with existing father/mother links)."),
         birthYear: z.number().int().min(0).max(2200).nullable().optional().describe("New birth year (null clears it)."),
         deathYear: z.number().int().min(0).max(2200).nullable().optional().describe("New death year (null clears it)."),
+        deceased: z.boolean().optional().describe("Set or clear deceased status (stays true if deathYear/deathDate is set)."),
+        spouse: z.string().max(160).nullable().optional().describe("New display spouse name (null clears it)."),
+        isSpouseCard: z.boolean().optional().describe("Set or clear spouse-card flag."),
         note: z.string().max(2000).nullable().optional().describe("New notes (null clears it)."),
         isHead: z.boolean().optional().describe("Set or clear lineage head status."),
       },
@@ -1131,6 +1259,27 @@ export async function serveMcp(
       },
       annotations: writeAnnotations,
     }, async (args) => result(async () => removeParent(db, access, normalizeTree, args)));
+    server.registerTool("set_union", {
+      description: "Link two existing people symmetrically as spouses/partners (updates unions and spouse display field). Records audit history.",
+      inputSchema: {
+        partnerA: z.string().trim().min(1).max(80).describe("First partner ID."),
+        partnerB: z.string().trim().min(1).max(80).describe("Second partner ID."),
+        status: z.enum(["married", "divorced", "widowed", "separated", "partner"]).optional().describe("Union status (default married)."),
+        startYear: z.number().int().min(0).max(2200).nullable().optional().describe("Start year (optional)."),
+        endYear: z.number().int().min(0).max(2200).nullable().optional().describe("End year (optional)."),
+        place: z.string().max(160).optional().describe("Place (optional)."),
+        note: z.string().max(500).optional().describe("Note (optional)."),
+      },
+      annotations: writeAnnotations,
+    }, async (args) => result(async () => setUnion(db, access, normalizeTree, args)));
+    server.registerTool("remove_union", {
+      description: "Remove a symmetric spouse/partner union link between two people without deleting either person. Records audit history.",
+      inputSchema: {
+        partnerA: z.string().trim().min(1).max(80).describe("First partner ID."),
+        partnerB: z.string().trim().min(1).max(80).describe("Second partner ID."),
+      },
+      annotations: writeAnnotations,
+    }, async (args) => result(async () => removeUnion(db, access, normalizeTree, args)));
   }
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined, enableJsonResponse: true,
