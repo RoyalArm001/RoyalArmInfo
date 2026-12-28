@@ -40,6 +40,9 @@
     if (st === "deceased" || st === "dead" || st === "rip") return true;
     if (parseYear(p.deathYear ?? p.diedYear ?? p.death) !== null) return true;
     if (String(p.deathDate || "").trim() !== "") return true;
+    if (p.confirmedAlive === true) return false;
+    const by = parseYear(p.birthYear ?? p.birthDate);
+    if (by !== null && by > 0 && (new Date().getFullYear() - by) >= 115) return true;
     return false;
   }
 
