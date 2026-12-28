@@ -368,7 +368,84 @@
 }
 #m-more[open] summary::after {transform:rotate(225deg);margin-top:4px}
 #m-more .person-extra {display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding-top:12px}
-#m-more .person-years, .person-union-box .person-years {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#m-more .person-years, .person-union-box .person-years, .deceased-dates-box .person-years {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.deceased-quick-wrap {display:grid;gap:8px;min-width:0}
+#editModal label.deceased-check-row {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:9px 12px;
+  border-radius:11px;
+  border:1px solid var(--line);
+  background:var(--hover);
+  cursor:pointer;
+  color:var(--ink);
+  font-size:13px;
+  font-weight:600;
+  user-select:none;
+  transition:border-color .16s ease, background .16s ease;
+}
+#editModal label.deceased-check-row:hover {border-color:var(--accent)}
+#editModal label.deceased-check-row input[type="checkbox"] {
+  width:17px !important;
+  height:17px;
+  margin:0 !important;
+  padding:0 !important;
+  flex:none;
+  accent-color:#e2e8f0;
+  cursor:pointer;
+}
+.deceased-check-label {flex:1;min-width:0}
+.life-status-pill {
+  flex:none;
+  font-size:11.5px;
+  font-weight:700;
+  padding:3px 9px;
+  border-radius:999px;
+  background:rgba(85,201,165,.16);
+  border:1px solid rgba(110,231,183,.42);
+  color:#8ff0cf;
+}
+body.gen-light .life-status-pill {
+  background:rgba(15,118,110,.10);
+  border-color:rgba(15,118,110,.34);
+  color:#0f766e;
+}
+.life-status-pill.is-deceased {
+  background:rgba(241,245,249,.14);
+  border-color:rgba(241,245,249,.56);
+  color:#f8fafc;
+}
+body.gen-light .life-status-pill.is-deceased {
+  background:rgba(71,85,105,.12);
+  border-color:rgba(71,85,105,.45);
+  color:#1e293b;
+}
+.deceased-dates-box {
+  display:grid;
+  gap:8px;
+  padding:11px 12px;
+  border-radius:11px;
+  border:1px solid rgba(241,245,249,.42);
+  background:rgba(241,245,249,.06);
+  animation:decBoxIn .18s ease-out;
+}
+.deceased-dates-box[hidden] {display:none !important}
+body.gen-light .deceased-dates-box {
+  border-color:rgba(71,85,105,.32);
+  background:rgba(15,23,42,.04);
+}
+.deceased-dates-title {
+  font-size:12px;
+  font-weight:700;
+  color:var(--ink);
+  opacity:.88;
+  letter-spacing:.02em;
+}
+@keyframes decBoxIn {
+  from {opacity:0;transform:translateY(-4px)}
+  to {opacity:1;transform:translateY(0)}
+}
 .person-union-box {
   display:grid;
   gap:8px;

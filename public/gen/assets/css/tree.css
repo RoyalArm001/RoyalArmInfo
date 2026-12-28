@@ -32,6 +32,11 @@ body.gen-light #tree-container {
   --line-shadow: rgba(2, 10, 25, 0.45);
   --trunk-fill: rgba(245, 201, 106, 0.14);
   --trunk-stroke: rgba(245, 201, 106, 0.45);
+  --deceased-line: rgba(255, 255, 255, 0.88);
+  --rip-bg: rgba(11, 20, 32, 0.94);
+  --rip-border: rgba(241, 245, 249, 0.86);
+  --rip-text: #f8fafc;
+  --rip-halo: rgba(255, 255, 255, 0.34);
 }
 body.gen-light #tree-svg {
   --card: #ffffff;
@@ -48,6 +53,11 @@ body.gen-light #tree-svg {
   --line-shadow: rgba(20, 36, 64, 0.14);
   --trunk-fill: rgba(184, 123, 22, 0.12);
   --trunk-stroke: rgba(184, 123, 22, 0.42);
+  --deceased-line: rgba(71, 85, 105, 0.72);
+  --rip-bg: rgba(248, 250, 252, 0.96);
+  --rip-border: rgba(51, 65, 85, 0.74);
+  --rip-text: #1e293b;
+  --rip-halo: rgba(51, 65, 85, 0.26);
 }
 
 #tree-svg .links,
@@ -119,6 +129,71 @@ body.gen-light #tree-svg .r-link { opacity: 0.90; }
 #tree-svg .r-link.r-depth-4 { stroke-width: 1.7; opacity: 0.70; }
 #tree-svg .r-link.r-depth-5 { stroke-width: 1.25; opacity: 0.62; }
 
+/* Deceased branch: calm static white line with zero animation */
+#tree-svg .is-deceased-link,
+#tree-svg .s-trunk.is-deceased-link {
+  stroke: var(--deceased-line) !important;
+  animation: none !important;
+  opacity: 0.86;
+}
+#tree-svg .is-deceased-union {
+  stroke: var(--deceased-line) !important;
+  opacity: 0.62;
+}
+
+/* Living branch: smooth flowing light pulse moving parent -> child */
+#tree-svg .link-flow-pulse {
+  fill: none;
+  pointer-events: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke: color-mix(in srgb, var(--pulse-color, #ffffff), #ffffff 68%);
+  stroke-dasharray: 16 48;
+  opacity: 0.92;
+  animation: livingBranchFlow 2.6s linear infinite;
+}
+#tree-svg .link-flow-pulse.r-depth-1 { stroke-width: 3.4; }
+#tree-svg .link-flow-pulse.r-depth-2 { stroke-width: 2.6; }
+#tree-svg .link-flow-pulse.r-depth-3 { stroke-width: 2.1; }
+#tree-svg .link-flow-pulse.r-depth-4 { stroke-width: 1.5; }
+#tree-svg .link-flow-pulse.r-depth-5 { stroke-width: 1.1; }
+#tree-svg .link-flow-pulse.s-pulse { stroke-width: 2.2; }
+#tree-svg .link-flow-pulse.is-dimmed { opacity: 0.06 !important; }
+
+@keyframes livingBranchFlow {
+  from { stroke-dashoffset: 64; }
+  to { stroke-dashoffset: 0; }
+}
+
+/* Elegant RIP memorial badges & halos */
+#tree-svg .r-rip-ring {
+  fill: none;
+  stroke: var(--rip-halo);
+  stroke-width: 1.4;
+  pointer-events: none;
+}
+#tree-svg .rip-badge,
+#tree-svg .r-rip-badge {
+  pointer-events: none;
+}
+#tree-svg .rip-badge rect,
+#tree-svg .r-rip-badge rect {
+  fill: var(--rip-bg);
+  stroke: var(--rip-border);
+  stroke-width: 1;
+}
+#tree-svg .rip-badge text,
+#tree-svg .node .rip-badge text {
+  font: 700 8.5px Georgia, "Times New Roman", serif;
+  fill: var(--rip-text);
+  letter-spacing: 0.06em;
+}
+#tree-svg .r-rip-badge text {
+  font: 700 6.8px Georgia, "Times New Roman", serif;
+  fill: var(--rip-text);
+  letter-spacing: 0.04em;
+}
+
 #tree-svg .is-dimmed { opacity: 0.14 !important; }
 #tree-svg .r-link.is-dimmed,
 #tree-svg .s-link.is-dimmed { opacity: 0.08 !important; }
@@ -142,7 +217,17 @@ body.gen-light #tree-svg .r-link { opacity: 0.90; }
   stroke-width: 3.4;
 }
 #tree-svg .r-node.deceased .r-dot {
-  stroke-opacity: 0.82;
+  stroke: var(--rip-border);
+  fill: var(--rip-bg);
+  stroke-opacity: 0.92;
+}
+#tree-svg .r-node.deceased.is-founder-son .r-founder-pill {
+  stroke: var(--rip-border);
+  stroke-opacity: 0.85;
+}
+#tree-svg .node.deceased .person-surface {
+  stroke: var(--rip-border);
+  stroke-opacity: 0.72;
 }
 #tree-svg .r-node.is-spouse .r-dot,
 #tree-svg .r-node.is-coparent .r-dot {
@@ -320,9 +405,11 @@ body.gen-light #tree-svg .r-link { opacity: 0.90; }
 #tree-svg .tree-overview .node .scheme-generation { display: none; }
 body.gen-light #tree-svg .node .monogram { fill: var(--name); }
 #tree-svg .node.deceased image { filter: grayscale(.55); }
-#tree-svg .node .patriarch-badge rect { stroke: var(--gold-ring); fill: #f8d795; }
-#tree-svg .node .patriarch-badge .head-label { fill: #432b10; font-size: 12px; }
+#tree-svg .patriarch-badge rect { stroke: var(--gold-ring); fill: #f8d795; }
+#tree-svg .patriarch-badge .head-label { fill: #432b10; font-size: 12px; font-weight: 700; }
+#tree-svg .r-node.is-patriarch .patriarch-badge .head-label { font-size: 10.5px; }
 #tree-svg .patriarch-badge path { stroke: #62410c; fill: none; stroke-width: 1.6; stroke-linejoin: round; }
+#tree-svg .node:is(:hover, :focus-within) .rip-badge { opacity: 0.25; }
 #tree-svg .collapse-badge { cursor: pointer; outline: none; }
 #tree-svg .collapse-badge rect {
   fill: color-mix(in srgb, var(--branch) 16%, var(--card));
@@ -657,3 +744,7 @@ body.gen-light #legend .legend-item.is-active {
   html:not(.anim-off) #tree-svg .link { animation: tree-link-in 0.4s ease-out; }
   @keyframes tree-link-in { from { opacity: 0.16; } }
 }
+@media (prefers-reduced-motion: reduce) {
+  #tree-svg .link-flow-pulse { display: none !important; }
+}
+html.anim-off #tree-svg .link-flow-pulse { display: none !important; }

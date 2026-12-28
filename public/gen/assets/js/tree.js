@@ -174,6 +174,30 @@
     return (deceased ? "† " : "") + years;
   }
 
+  function addRipBadge(parent, x, y, cls = "rip-badge") {
+    const g = el("g");
+    g.setAttribute("class", cls);
+    g.setAttribute("transform", `translate(${x.toFixed(1)},${y.toFixed(1)})`);
+    g.setAttribute("aria-hidden", "true");
+    const compact = cls === "r-rip-badge";
+    const w = compact ? 33 : 40;
+    const h = compact ? 13 : 16;
+    const rect = el("rect");
+    rect.setAttribute("x", String(-w / 2));
+    rect.setAttribute("y", String(-h / 2));
+    rect.setAttribute("width", String(w));
+    rect.setAttribute("height", String(h));
+    rect.setAttribute("rx", String(h / 2));
+    const txt = el("text");
+    txt.setAttribute("text-anchor", "middle");
+    txt.setAttribute("dominant-baseline", "central");
+    txt.setAttribute("y", "0.3");
+    txt.textContent = "† RIP";
+    g.append(rect, txt);
+    parent.appendChild(g);
+    return g;
+  }
+
   function buildFullCardNode(ctx, id, x, y, options = {}) {
     const { graph, K, chosenPatriarchId, colorOf, descCount, state, defs, onToggleCollapse } = ctx;
     const { isHighlighted = true, dimActive = false, showCollapse = false, isCollapsed = false } = options;
@@ -275,6 +299,10 @@
         text.setAttribute("lengthAdjust", "spacingAndGlyphs");
       }
     });
+
+    if (deceased) {
+      addRipBadge(g, HALF_CARD - 22, -CARD_BOTTOM, "rip-badge");
+    }
 
     if (isPatriarch) {
       const badge = el("g");
@@ -406,6 +434,7 @@
 
       addText(g, "r-patriarch-name", -6, fitName(fullName, "given-name", 112));
       if (dates) addText(g, "r-patriarch-dates", 16, dates);
+      if (deceased) addRipBadge(g, 0, -35, "rip-badge");
       const pill = el("g");
       pill.setAttribute("class", "patriarch-badge");
       pill.setAttribute("transform", "translate(0,44)");
@@ -446,12 +475,21 @@
       if (p.birthYear) {
         addText(g, "r-founder-year", 11, (deceased ? "† " : "") + String(p.birthYear), textX);
       }
+      if (deceased) {
+        addRipBadge(g, pillW / 2 - 22, -pillH / 2, "rip-badge");
+      }
     } else {
       // Sleek dot node + auto-flipped outward Armenian label (NEVER upside down!)
       const r = depth === 2 ? 11 : dCount > 0 ? 7.5 : 5.6;
       const hit = el("circle");
       hit.setAttribute("class", "r-hit");
       hit.setAttribute("r", String(Math.max(16, r + 8)));
+      if (deceased) {
+        const memRing = el("circle");
+        memRing.setAttribute("class", "r-rip-ring");
+        memRing.setAttribute("r", String(r + 3.6));
+        g.appendChild(memRing);
+      }
       const ring = el("circle");
       ring.setAttribute("class", "r-dot");
       ring.setAttribute("r", String(r));
@@ -464,11 +502,16 @@
       const flip = deg > 90 || deg < -90;
       const rot = flip ? deg + 180 : deg;
       const anchor = flip ? "end" : "start";
-      const offset = flip ? -(r + 6) : r + 6;
+      const ripOffset = deceased ? 36 : 0;
+      const offset = flip ? -(r + 6 + ripOffset) : r + 6 + ripOffset;
       const display = (first || fullName) + (depth === 2 && dCount > 0 ? ` (${dCount})` : "");
 
       const txtG = el("g");
       txtG.setAttribute("transform", `rotate(${rot.toFixed(1)})`);
+      if (deceased) {
+        const bx = flip ? -(r + 5 + 16.5) : (r + 5 + 16.5);
+        addRipBadge(txtG, bx, 0, "r-rip-badge");
+      }
       const txt = el("text");
       txt.setAttribute("class", depth === 2 ? "r-label-mid" : dCount > 0 ? "r-label-parent" : "r-label");
       txt.setAttribute("x", String(offset));
@@ -671,6 +714,7 @@
 
     // Tapered organic Bézier curves along radial rays!
     const drawnPairs = new Set();
+    let pulseIdx = 0;
     for (const [parentId, kids] of treeChildren) {
       const a = pos.get(parentId);
       if (!a) continue;
@@ -679,6 +723,7 @@
         const b = pos.get(childId);
         if (!b) continue;
         drawnPairs.add(`${parentId}->${childId}`);
+        const childDeceased = K.isDeceased(graph.byId.get(childId));
         const col = colorOf(childId);
         const d = b.depth;
         const rMid = (a.r + b.r) / 2;
@@ -686,15 +731,30 @@
         const cp1y = rMid * Math.sin(a.angle);
         const cp2x = (a.r + (b.r - a.r) * 0.56) * Math.cos(b.angle);
         const cp2y = (a.r + (b.r - a.r) * 0.56) * Math.sin(b.angle);
+        const dAttr = `M ${a.x.toFixed(1)} ${a.y.toFixed(1)} C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)} ${cp2x.toFixed(1)} ${cp2y.toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
         const path = el("path");
         const hi = belongsToHighlight(childId);
         path.setAttribute(
           "class",
-          `link r-link r-depth-${Math.min(d, 5)}` + (dimActive && !hi ? " is-dimmed" : ""),
+          `link r-link r-depth-${Math.min(d, 5)}` +
+            (childDeceased ? " is-deceased-link" : " is-living-link") +
+            (dimActive && !hi ? " is-dimmed" : ""),
         );
-        path.setAttribute("stroke", col);
-        path.setAttribute("d", `M ${a.x.toFixed(1)} ${a.y.toFixed(1)} C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)} ${cp2x.toFixed(1)} ${cp2y.toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`);
+        path.setAttribute("stroke", childDeceased ? "#ffffff" : col);
+        path.setAttribute("d", dAttr);
         gLinks.appendChild(path);
+
+        if (!childDeceased) {
+          const pulse = el("path");
+          pulse.setAttribute(
+            "class",
+            `link-flow-pulse r-pulse r-depth-${Math.min(d, 5)}` + (dimActive && !hi ? " is-dimmed" : ""),
+          );
+          pulse.style.setProperty("--pulse-color", col);
+          pulse.style.animationDelay = `-${((pulseIdx++ % 12) * 0.24).toFixed(2)}s`;
+          pulse.setAttribute("d", dAttr);
+          gLinks.appendChild(pulse);
+        }
       }
     }
 
@@ -718,7 +778,8 @@
         const sx = pt.x + dist * Math.cos(tang);
         const sy = pt.y + dist * Math.sin(tang);
         const link = el("path");
-        link.setAttribute("class", "r-union-link" + (dimActive && !hi ? " is-dimmed" : ""));
+        const unionDeceased = K.isDeceased(graph.byId.get(id)) || K.isDeceased(graph.byId.get(spId));
+        link.setAttribute("class", "r-union-link" + (unionDeceased ? " is-deceased-union" : "") + (dimActive && !hi ? " is-dimmed" : ""));
         link.setAttribute("d", `M ${pt.x.toFixed(1)} ${pt.y.toFixed(1)} L ${sx.toFixed(1)} ${sy.toFixed(1)}`);
         gLinks.appendChild(link);
         const spEl = buildRadialNode(ctx, spId, sx, sy, pt.angle, Math.max(2, d + 1), hi, dimActive);
@@ -799,6 +860,7 @@
       }
     }
 
+    let sPulseIdx = 0;
     function connect(parent, child, secondary = false) {
       const a = pos.get(parent), b = pos.get(child);
       if (!a || !b) return;
@@ -807,9 +869,17 @@
       const x1 = SHIFT.x + (joint ?? a.x), y1 = SHIFT.y + a.y + (joint == null ? CARD_BOTTOM : 0);
       const x2 = SHIFT.x + b.x, y2 = SHIFT.y + b.y;
       const hi = belongsToHighlight(child);
+      const childDeceased = K.isDeceased(graph.byId.get(child));
+      const col = colorOf(child);
       const path = el("path");
-      path.setAttribute("class", (secondary ? "coparent-link" : "link s-link") + (dimActive && !hi ? " is-dimmed" : ""));
-      path.setAttribute("stroke", colorOf(child));
+      path.setAttribute(
+        "class",
+        (secondary ? "coparent-link" : "link s-link") +
+          (childDeceased ? " is-deceased-link" : " is-living-link") +
+          (dimActive && !hi ? " is-dimmed" : ""),
+      );
+      path.setAttribute("stroke", childDeceased ? "#ffffff" : col);
+      let fullPulseD = "";
       if (secondary) {
         const mid = (y1 + y2 - CARD_BOTTOM) / 2;
         path.setAttribute("d", `M${x1} ${y1} C${x1} ${mid} ${x2} ${mid} ${x2} ${y2 - CARD_BOTTOM}`);
@@ -821,16 +891,27 @@
         const turn = Math.sign(end - x1) * Math.min(12, Math.abs(end - x1) / 2);
         const d = `M${x1} ${y1} V${mid - Math.abs(turn)} Q${x1} ${mid} ${x1 + turn} ${mid} H${end - turn} Q${end} ${mid} ${end} ${mid + Math.abs(turn)}`;
         if (b.via == null) {
-          path.setAttribute("d", d + " V" + (y2 - CARD_BOTTOM));
+          fullPulseD = d + " V" + (y2 - CARD_BOTTOM);
+          path.setAttribute("d", fullPulseD);
         } else {
           const trunk = el("path");
-          trunk.setAttribute("class", "s-trunk" + (dimActive && !hi ? " is-dimmed" : ""));
+          trunk.setAttribute("class", "s-trunk" + (childDeceased ? " is-deceased-link" : "") + (dimActive && !hi ? " is-dimmed" : ""));
           trunk.setAttribute("d", d + " V" + (y2 - 12));
           gLinks.appendChild(trunk);
-          path.setAttribute("d", `M${end} ${y2 - 12} Q${end} ${y2} ${end + 12} ${y2} H${x2 - HALF_CARD}`);
+          const legD = `M${end} ${y2 - 12} Q${end} ${y2} ${end + 12} ${y2} H${x2 - HALF_CARD}`;
+          path.setAttribute("d", legD);
+          fullPulseD = d + ` V${y2 - 12} Q${end} ${y2} ${end + 12} ${y2} H${x2 - HALF_CARD}`;
         }
       }
       gLinks.appendChild(path);
+      if (!secondary && !childDeceased && fullPulseD) {
+        const pulse = el("path");
+        pulse.setAttribute("class", "link-flow-pulse s-pulse" + (dimActive && !hi ? " is-dimmed" : ""));
+        pulse.style.setProperty("--pulse-color", col);
+        pulse.style.animationDelay = `-${((sPulseIdx++ % 12) * 0.24).toFixed(2)}s`;
+        pulse.setAttribute("d", fullPulseD);
+        gLinks.appendChild(pulse);
+      }
     }
 
     const drawnPairs = new Set();
@@ -853,7 +934,8 @@
       if (!partnerPt) continue;
       const line = el("path");
       const status = pt.union?.status || "married";
-      line.setAttribute("class", "union-link" + (status !== "married" ? " is-ended" : ""));
+      const unionDeceased = K.isDeceased(graph.byId.get(id)) || K.isDeceased(graph.byId.get(pt.partnerId));
+      line.setAttribute("class", "union-link" + (status !== "married" ? " is-ended" : "") + (unionDeceased ? " is-deceased-union" : ""));
       line.setAttribute("d", `M ${SHIFT.x + partnerPt.x} ${SHIFT.y + partnerPt.y} L ${SHIFT.x + pt.x} ${SHIFT.y + pt.y}`);
       gUnions.appendChild(line);
     }

@@ -213,7 +213,11 @@
     $("#m-death").value = p?.deathYear ?? "";
     $("#m-death-date").value = String(p?.deathDate || "").trim();
     const dead = p ? K().isDeceased(p) : false;
-    $("#m-deceased").value = String(dead);
+    setDeceasedUi(dead);
+    const qb = $("#m-deceased-birth");
+    const qd = $("#m-deceased-death");
+    if (qb) qb.value = String(p?.birthDate || "").trim() || (p?.birthYear ?? "");
+    if (qd) qd.value = String(p?.deathDate || "").trim() || (p?.deathYear ?? "");
     $("#m-burial-place").value = p?.burialPlace || "";
     $("#m-occupation").value = p?.occupation || "";
     $("#m-biography").value = p?.biography || "";
@@ -240,6 +244,51 @@
     $("#m-union-year").value = "";
   }
 
+  function setDeceasedUi(isDead) {
+    const dead = Boolean(isDead);
+    const chk = $("#m-deceased-check");
+    const hid = $("#m-deceased");
+    const box = $("#m-deceased-box");
+    const pill = $("#m-life-pill");
+    if (chk) chk.checked = dead;
+    if (hid) hid.value = String(dead);
+    if (box) box.hidden = !dead;
+    if (pill) {
+      pill.textContent = t(dead ? "deceased" : "alive");
+      pill.classList.toggle("is-deceased", dead);
+    }
+  }
+
+  function applyQuickDate(raw, yearSel, dateSel) {
+    const v = String(raw || "").trim();
+    const yrEl = $(yearSel);
+    const dtEl = $(dateSel);
+    if (!yrEl || !dtEl) return;
+    if (!v) {
+      yrEl.value = "";
+      dtEl.value = "";
+      return;
+    }
+    if (/^\d{1,4}$/.test(v)) {
+      yrEl.value = v;
+      // Preserve an existing YYYY-MM / YYYY-MM-DD only if it belongs to the same year; otherwise clear stale full date.
+      const prevDt = String(dtEl.value || "").trim();
+      if (prevDt && !prevDt.startsWith(v + "-")) dtEl.value = "";
+    } else {
+      dtEl.value = v;
+      const parsed = K().parseYear(v);
+      yrEl.value = parsed !== null ? String(parsed) : "";
+    }
+  }
+
+  function mirrorToQuick(yearSel, dateSel, quickSel) {
+    const q = $(quickSel);
+    if (!q) return;
+    const dt = String($(dateSel)?.value || "").trim();
+    const yr = String($(yearSel)?.value || "").trim();
+    q.value = dt || yr;
+  }
+
   function readForm() {
     const firstName = $("#m-first-name").value.trim();
     const lastName = $("#m-last-name").value.trim();
@@ -258,7 +307,7 @@
       ? dyNum
       : (deathDate ? K().parseYear(deathDate) : null);
 
-    const decSel = $("#m-deceased").value === "true";
+    const decSel = $("#m-deceased-check") ? $("#m-deceased-check").checked : $("#m-deceased").value === "true";
     const deceased = decSel || deathYear !== null || Boolean(deathDate);
     const sexRaw = $("#m-sex").value.trim();
     const sex = (sexRaw === "M" || sexRaw === "F") ? sexRaw : "";
@@ -685,7 +734,6 @@
 
       const birthChanged = d.birthYearRaw !== initialSnap.birthYearRaw || d.birthDate !== initialSnap.birthDate;
       const deathChanged = d.deathYearRaw !== initialSnap.deathYearRaw || d.deathDate !== initialSnap.deathDate;
-      const decChanged = d.deceased !== initialSnap.deceased;
 
       if (birthChanged) {
         if (d.birthYearRaw !== "" && (!/^\d+$/.test(d.birthYearRaw) || Number(d.birthYearRaw) > 2200)) {
@@ -701,8 +749,16 @@
         next.deathDate = d.deathDate;
         next.deathYear = d.deathYearRaw !== "" ? Number(d.deathYearRaw) : (d.deathDate ? K().parseYear(d.deathDate) : null);
       }
-      if (decChanged || deathChanged) {
-        const isDead = $("#m-deceased").value === "true" || next.deathYear !== null || Boolean(next.deathDate);
+      const decChecked = $("#m-deceased-check") ? $("#m-deceased-check").checked : $("#m-deceased").value === "true";
+      const decChanged = decChecked !== initialSnap.deceased;
+      if (decChanged && !decChecked) {
+        // User explicitly unchecked "Deceased" -> mark as living and clear death dates.
+        next.deceased = false;
+        next.status = "alive";
+        next.deathYear = null;
+        next.deathDate = "";
+      } else if (decChanged || deathChanged) {
+        const isDead = decChecked || next.deathYear !== null || Boolean(next.deathDate);
         next.deceased = isDead;
         next.status = isDead ? "deceased" : "alive";
       }
@@ -1048,6 +1104,24 @@
     $("#linksModal")?.addEventListener("click", (e) => { if (e.target.id === "linksModal") $("#linksModal").classList.add("hidden"); });
     $("#m-add-social")?.addEventListener("click", () => appendSocialRow("", ""));
     $("#m-add-doc")?.addEventListener("click", () => appendDocRow({}));
+    $("#m-deceased-check")?.addEventListener("change", (e) => {
+      const checked = Boolean(e.target.checked);
+      setDeceasedUi(checked);
+      if (checked) {
+        mirrorToQuick("#m-birth", "#m-birth-date", "#m-deceased-birth");
+        mirrorToQuick("#m-death", "#m-death-date", "#m-deceased-death");
+        const focusEl = String($("#m-deceased-birth")?.value || "").trim()
+          ? $("#m-deceased-death")
+          : $("#m-deceased-birth");
+        focusEl?.focus({ preventScroll: true });
+      }
+    });
+    $("#m-deceased-birth")?.addEventListener("input", (e) => applyQuickDate(e.target.value, "#m-birth", "#m-birth-date"));
+    $("#m-deceased-death")?.addEventListener("input", (e) => applyQuickDate(e.target.value, "#m-death", "#m-death-date"));
+    $("#m-birth")?.addEventListener("input", () => mirrorToQuick("#m-birth", "#m-birth-date", "#m-deceased-birth"));
+    $("#m-birth-date")?.addEventListener("input", () => mirrorToQuick("#m-birth", "#m-birth-date", "#m-deceased-birth"));
+    $("#m-death")?.addEventListener("input", () => mirrorToQuick("#m-death", "#m-death-date", "#m-deceased-death"));
+    $("#m-death-date")?.addEventListener("input", () => mirrorToQuick("#m-death", "#m-death-date", "#m-deceased-death"));
     $("#m-photo")?.addEventListener("input", (e) => setPhotoPreview(e.target.value));
     $("#m-photo-clear")?.addEventListener("click", () => {
       $("#m-photo").value = "";
