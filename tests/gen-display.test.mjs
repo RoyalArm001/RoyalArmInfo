@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import chart from "../public/gen/assets/js/core/scheme.js";
+import paper from "../public/gen/assets/js/core/print-plan.js";
 
 test("automatic theme uses Yerevan boundaries, manual choices override them", () => {
   const window = {};
@@ -34,7 +35,8 @@ for (const mode of ["layout", "roots"]) {
       for (const kid of kids) {
         const pt = positions.get(kid.id);
         assert.equal(pt.depth, positions.get(parent).depth + 1);
-        assert.ok(pt.y > positions.get(parent).y);
+        const delta = pt.y - positions.get(parent).y;
+        assert.ok(mode === "roots" ? delta < 0 : delta > 0);
       }
     }
     const all = [...positions.values()];
@@ -53,5 +55,42 @@ test("roots staggers wide terminal generations within the desktop canvas", () =>
   assert.equal(pos.size, 10);
   assert.equal([...pos.values()].filter(p => p.longRoot).length, 4);
   assert.ok(pos.get("8").x - pos.get("0").x < 1000);
-  assert.ok(pos.get("1").y - pos.get("2").y >= chart.height);
+  assert.ok(pos.get("2").y - pos.get("1").y >= chart.height);
+});
+
+test("one open family rises above the folded siblings without accumulating their widths", () => {
+  const children = new Map();
+  for (let level = 0; level < 7; level++) {
+    const ids = Array.from({ length: 9 }, (_, i) => ({ id: level + "-" + i }));
+    ids[7] = { id: String(level + 1) };
+    children.set(String(level), ids);
+  }
+  const pos = chart.roots("0", children, new Map());
+  assert.equal(pos.size, 64);
+  for (let level = 0; level < 6; level++) {
+    const opened = pos.get(String(level + 1));
+    assert.equal(opened.x, 0);
+    for (const kid of children.get(String(level))) {
+      const sibling = pos.get(kid.id);
+      assert.ok(Math.abs(sibling.x) <= 500);
+      if (sibling !== opened) assert.ok(sibling.y > opened.y);
+    }
+  }
+});
+
+test("readable posters cover the full drawing and overlap at sheet joins", () => {
+  const box = { x: -3750, y: -5200, width: 7500, height: 5500 };
+  for (const format of Object.keys(paper.sizes)) {
+    const plan = paper.plan(box, format, "auto", true, 14);
+    assert.ok(plan.points >= 9.99);
+    const first = plan.pages[0], last = plan.pages.at(-1);
+    assert.ok(first.x <= box.x && first.y <= box.y);
+    assert.ok(last.x + last.width >= box.x + box.width);
+    assert.ok(last.y + last.height >= box.y + box.height);
+    assert.ok(first.x + first.width - plan.pages[1].x >= chart.width);
+    assert.ok(first.y + first.height - plan.pages[plan.cols].y >= chart.height);
+    const one = paper.plan(box, format, "landscape", false, 14);
+    assert.equal(one.pages.length, 1);
+    assert.ok(one.width > one.height);
+  }
 });

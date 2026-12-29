@@ -104,6 +104,7 @@ body.gen-light #usersModal {
   stroke:color-mix(in srgb, var(--branch) 40%, var(--name));
   stroke-width:1; opacity:.88;
 }
+#tree-svg .root-strand.root-rail { fill:none; stroke-width:3; }
 #tree-svg .root-strand.is-dimmed { opacity:.09; }
 #tree-layout-bar #btn-living::before {
   content:""; display:block; position:static; width:7px; height:7px; background:#15cc89; border-radius:50%;

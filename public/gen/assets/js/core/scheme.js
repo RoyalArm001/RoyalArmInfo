@@ -91,37 +91,68 @@
     return positions;
   }
 
-  // Root systems fan downwards. Reserve each family a disjoint horizontal
-  // interval, then bend each generation towards the central taproot.
+  // Grow towards negative Y. Reserve space for short siblings below the
+  // crown, so their widths never accumulate along a single open lineage.
   function roots(rootId, children, partners) {
     const positions = new Map();
     function measure(id) {
       const family = partners.get(id) || [];
-      const kids = (children.get(id) || []).map(child => measure(String(child.id)));
-      // Alternate two levels of tips only when every child is a leaf.
-      // Deeper families always have their entire interval to themselves.
-      const stagger = kids.length > 5 && kids.every(k => !k.kids.length && !k.family.length);
-      const span = stagger ? width + (kids.length - 1) * 122
-        : kids.reduce((sum, kid) => sum + kid.width + 12, 0) - 12;
-      return { id, family, kids, span, stagger, width: Math.max(width + family.length * partnerStep, span) };
+      const kids = (children.get(id) || []).map(kid => measure(String(kid.id)));
+      const tips = kids.filter(kid => !kid.hasKids && !kid.family.length);
+      const limbs = kids.filter(kid => kid.hasKids || kid.family.length);
+      const cols = columnsFor(limbs, id === rootId);
+      const span = cols.reduce((total, c) => total + c.w + gap, -gap);
+      const lower = [];
+      let base = 0, extent = 0;
+      // Each band has two offset rows. The centre stays open for the stem.
+      for (let i = 0; i < tips.length; i += 9) {
+        const row = tips.slice(i, i + 9);
+        const split = limbs.length || i + row.length < tips.length;
+        const stagger = row.length > (split ? 4 : 5);
+        const pitch = stagger ? 122 : 194;
+        const half = Math.ceil(row.length / 2);
+        row.forEach((kid, n) => {
+          const rank = n < half ? half - n - 1 : n - half;
+          const x = split ? (n < half ? -1 : 1) * (132 + pitch * rank)
+            : (n - (row.length - 1) / 2) * pitch;
+          const high = stagger && (split ? rank : n) % 2 === 1;
+          const rise = base + 280 - Math.abs(x) * 0.085 + (high ? 194 : 0);
+          lower.push({ kid, x, rise, high, base });
+          extent = Math.max(extent, Math.abs(x) + width / 2);
+        });
+        base += stagger ? 472 : 282;
+      }
+      const fork = base && limbs.length > 1 ? base + 24 : 0;
+      const rise = base && limbs.length === 1 ? base + 156 : fork + 266;
+      const w = Math.max(width + family.length * partnerStep, 2 * extent, span);
+      const h = Math.max(height, ...lower.map(t => t.rise + height), ...cols.map(c => rise + c.h));
+      return { id, family, lower, cols, w, h, span, rise, fork, hasKids: kids.length > 0 };
     }
-    function grow(block, center, y, depth) {
-      const { id, family, kids, span } = block;
+
+    function grow(block, center, y, depth, route = {}) {
+      const { id, family, cols, span } = block;
       const x = center - family.length * partnerStep / 2;
-      positions.set(id, { x, y, depth });
+      positions.set(id, { x, y, depth, ...route });
       family.forEach((p, index) => positions.set(String(p.person.id), {
         x: x + (index + 1) * partnerStep, y, depth, partnerId: id,
         isSpouse: p.isUnion, isCoParent: !p.isUnion, union: p.union,
       }));
+      for (const tip of block.lower) {
+        grow(tip.kid, center + tip.x, y - tip.rise, depth + 1,
+          { longRoot: tip.high, fork: tip.base, stem: center });
+      }
       let left = center - span / 2;
-      for (const [index, child] of kids.entries()) {
-        const childX = left + child.width / 2;
-        const inward = 1 - Math.abs(childX - center) / (span / 2);
-        const lower = block.stagger && index % 2 === 1;
-        const drop = block.stagger ? 42 + 74 * inward + (lower ? 192 : 0) : 64 + 110 * inward;
-        grow(child, childX, y + step + drop, depth + 1);
-        if (lower) positions.get(child.id).longRoot = true;
-        left += block.stagger ? 122 : child.width + 12;
+      for (const col of cols) {
+        const stacked = col.items.length > 1;
+        const childX = left + (col.w + (stacked ? rail : 0)) / 2;
+        let top = y - block.rise;
+        for (const kid of col.items) {
+          grow(kid, childX, top, depth + 1, {
+            stem: center, fork: block.fork, via: stacked ? left + 6 : null,
+          });
+          top -= kid.h + gap;
+        }
+        left += col.w + gap;
       }
     }
     const start = measure(rootId);

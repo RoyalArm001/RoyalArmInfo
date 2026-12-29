@@ -189,6 +189,7 @@
       // Settings tabs
       tabAppearance: "Արտաքին տեսք",
       tabDisplay: "Ցուցադրում",
+      tabPrint: "Տպել",
       tabBackup: "Պահուստ",
       tabHelp: "Օգնություն",
       tabAuthor: "Հեղինակ",
@@ -498,6 +499,7 @@
       quickDelete: "Delete",
       tabAppearance: "Appearance",
       tabDisplay: "Display",
+      tabPrint: "Print",
       tabBackup: "Backup",
       tabHelp: "Help",
       tabAuthor: "Author",
@@ -812,6 +814,7 @@
       quickDelete: "Удалить",
       tabAppearance: "Внешний вид",
       tabDisplay: "Отображение",
+      tabPrint: "Печать",
       tabBackup: "Резервная копия",
       tabHelp: "Помощь",
       tabAuthor: "Автор",

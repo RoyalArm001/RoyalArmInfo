@@ -327,7 +327,7 @@
     if (isPatriarch) {
       const badge = el("g");
       badge.setAttribute("class", "patriarch-badge");
-      badge.setAttribute("transform", "translate(0,-84)");
+      badge.setAttribute("transform", ctx.roots ? `translate(0,${42 + lines.length * 19})` : "translate(0,-84)");
       const rect = el("rect");
       rect.setAttribute("x", "-68");
       rect.setAttribute("y", "-14");
@@ -358,7 +358,7 @@
       rect.setAttribute("height", "28");
       rect.setAttribute("rx", "14");
       const arrow = el("path");
-      arrow.setAttribute("d", isCollapsed ? "M-5 -2L0 3L5 -2" : "M-5 2L0 -3L5 2");
+      arrow.setAttribute("d", isCollapsed !== ctx.roots ? "M-5 -2L0 3L5 -2" : "M-5 2L0 -3L5 2");
       arrow.setAttribute("transform", "translate(" + (15 - w / 2) + ",0)");
       btn.append(tip, rect, arrow);
       addText(btn, "collapse-label", 0, String(dCount), 9);
@@ -403,15 +403,17 @@
     return g;
   }
 
-  function renderScheme(group, defs, layoutRootId, chosenPatriarchId, graph, K, gens, branchOfPerson, treeChildren, attachedPartners, extraParentLinks, state, totalCount) {
-    foldableIds = [...treeChildren].filter(([id, kids]) =>
-      id !== layoutRootId && id !== chosenPatriarchId && kids.length).map(([id]) => id);
-    if (autoCollapsedForRoot !== layoutRootId) {
-      collapsedSet.clear();
-      if (totalCount > 24) for (const id of foldableIds) collapsedSet.add(id);
-      autoCollapsedForRoot = layoutRootId;
+  function renderScheme(group, defs, layoutRootId, chosenPatriarchId, graph, K, gens, branchOfPerson, treeChildren, attachedPartners, extraParentLinks, state, totalCount, printing = false) {
+    if (!printing) {
+      foldableIds = [...treeChildren].filter(([id, kids]) =>
+        id !== layoutRootId && id !== chosenPatriarchId && kids.length).map(([id]) => id);
+      if (autoCollapsedForRoot !== layoutRootId) {
+        collapsedSet.clear();
+        if (totalCount > 24) for (const id of foldableIds) collapsedSet.add(id);
+        autoCollapsedForRoot = layoutRootId;
+      }
+      for (const id of collapsedSet) if (!treeChildren.get(id)?.length) collapsedSet.delete(id);
     }
-    for (const id of collapsedSet) if (!treeChildren.get(id)?.length) collapsedSet.delete(id);
 
     // Precompute total descendant counts (full tree, not just visible!)
     const descCount = new Map();
@@ -427,7 +429,7 @@
     // Filter visible children according to collapsedSet
     const visChildren = new Map();
     function collectVis(id) {
-      const kids = collapsedSet.has(id) ? [] : treeChildren.get(id) || [];
+      const kids = !printing && collapsedSet.has(id) ? [] : treeChildren.get(id) || [];
       visChildren.set(id, kids);
       for (const k of kids) collectVis(String(k.id));
     }
@@ -448,7 +450,7 @@
       }
     }
     const nextLiving = document.getElementById("btn-living");
-    if (nextLiving) {
+    if (!printing && nextLiving) {
       nextLiving.hidden = roots || !living.size;
       nextLiving.onclick = () => {
         const people = [...living];
@@ -491,17 +493,22 @@
       }
     }
 
+    function textBottom(id) {
+      const p = graph.byId.get(id);
+      const surname = splitName2(K.getFullName(p))[1];
+      const dates = formatDates(p, K.isDeceased(p));
+      return 47 + (surname ? 19 : 0) + (dates ? 19 : 0);
+    }
+
     let sPulseIdx = 0;
+    const drawnStems = new Set();
     function connect(parent, child, secondary = false) {
       const a = pos.get(parent), b = pos.get(child);
       if (!a || !b) return;
       const joint = joined.get(child);
       if (joint !== undefined && secondary) return;
-      const parentPerson = graph.byId.get(parent);
-      const hasSurname = splitName2(K.getFullName(parentPerson))[1];
-      const hasDates = formatDates(parentPerson, K.isDeceased(parentPerson));
-      const textBottom = 47 + (hasSurname ? 19 : 0) + (hasDates ? 19 : 0);
-      const x1 = SHIFT.x + (joint ?? a.x), y1 = SHIFT.y + a.y + (joint == null ? textBottom : 0);
+      const x1 = SHIFT.x + (joint ?? a.x);
+      const y1 = SHIFT.y + a.y + (joint != null ? 0 : roots ? -73 : textBottom(parent));
       const x2 = SHIFT.x + b.x, y2 = SHIFT.y + b.y;
       const hi = belongsToHighlight(child);
       const childDeceased = K.isDeceased(graph.byId.get(child));
@@ -515,33 +522,53 @@
       );
       path.setAttribute("stroke", childDeceased ? "#ffffff" : col);
       let fullPulseD = "";
-      if (roots && !secondary) {
-        // A single tapered SVG silhouette per branch. Keep bends in the
-        // gap between generations so no path crosses a sibling's portrait.
-        const tip = y2 - CARD_BOTTOM;
-        const dy = tip - y1;
-        const dx = x2 - x1;
-        const bend = Math.abs(dx) < 35 ? 26 : dx * 0.08;
+      if (roots) {
+        // Only the branches grow upwards. Text and portraits stay upright.
+        const fork = secondary ? 0 : b.fork || 0;
+        const sx = fork ? SHIFT.x + b.stem : x1;
+        const sy = y1 - fork;
+        const stemKey = parent + "/" + fork + "/" + x1;
+        if (fork && !drawnStems.has(stemKey)) {
+          drawnStems.add(stemKey);
+          const stem = el("path");
+          stem.setAttribute("class", "root-strand");
+          stem.style.setProperty("--branch", colorOf(parent));
+          stem.setAttribute("d", `M${x1-9} ${y1} Q${sx-18} ${sy+fork/2} ${sx-4} ${sy}
+            H${sx+4} Q${sx-3} ${sy+fork/2} ${x1+9} ${y1}Z`);
+          gLinks.appendChild(stem);
+        }
+        const tip = y2 + textBottom(child);
+        const dx = x2 - sx, dy = sy - tip;
+        const bend = Math.abs(dx) < 35 ? 24 : dx * 0.08;
         const thickness = Math.max(2.5, 10 - a.depth * 1.5);
-        const start = y1 + Math.min(dy * 0.46, 72);
-        const end = b.longRoot ? y1 + 28 : tip - dy * 0.52;
-        path.setAttribute("class", "root-strand" + (dimActive && !hi ? " is-dimmed" : ""));
-        path.style.setProperty("--branch", col);
-        if (b.longRoot) {
-          // Long roots pass between the two rows of portraits.
-          const elbow = y1 + 116;
-          path.setAttribute("d", `M${x2} ${elbow+8}
-            q-1 20 -20 31 t-23 31 q0 -18 19 -32 t21 -34Z
-            M${x2-9} ${tip-58} q25 10 32 35 q-3 -23 -32 -42Z
-            M${x1-thickness} ${y1}
-            C${x1+bend-thickness} ${start} ${x2-5} ${end} ${x2-5} ${elbow}
-            C${x2-5} ${elbow+42} ${x2-28} ${tip-48} ${x2} ${tip}
-            C${x2-16} ${tip-48} ${x2+5} ${elbow+42} ${x2+5} ${elbow}
-            C${x2+5} ${end} ${x1+bend+thickness} ${start} ${x1+thickness} ${y1}Z`);
+        const start = sy - Math.min(dy * 0.46, 72);
+        const end = tip + dy * 0.52;
+        if (secondary) {
+          path.setAttribute("d", `M${sx} ${sy} C${sx} ${start} ${x2} ${end} ${x2} ${tip}`);
         } else {
-          path.setAttribute("d", `M${x1-thickness} ${y1}
-            C${x1+bend-thickness} ${start} ${x2-bend-2} ${end} ${x2} ${tip}
-            C${x2-bend+4} ${end} ${x1+bend+thickness} ${start} ${x1+thickness} ${y1}Z`);
+          path.setAttribute("class", "root-strand" + (dimActive && !hi ? " is-dimmed" : ""));
+          path.style.setProperty("--branch", col);
+          if (b.via != null) {
+            const via = SHIFT.x + b.via;
+            const forkY = sy - 50, joinY = y2 - 28;
+            path.setAttribute("d", `M${sx} ${sy} C${sx} ${forkY} ${via} ${forkY} ${via} ${forkY-36}
+              V${joinY+34} Q${via} ${joinY} ${x2-45} ${joinY}`);
+            path.classList.add("root-rail");
+          } else if (b.longRoot) {
+            const elbow = sy - 110;
+            path.setAttribute("d", `M${x2} ${elbow-8}
+              q-1 -20 -20 -31 t-23 -31 q0 18 19 32 t21 34Z
+              M${x2-9} ${tip+58} q25 -10 32 -35 q-3 23 -32 42Z
+              M${sx-thickness} ${sy}
+              C${sx+bend-thickness} ${start} ${x2-5} ${sy-28} ${x2-5} ${elbow}
+              C${x2-5} ${elbow-42} ${x2-28} ${tip+48} ${x2} ${tip}
+              C${x2-16} ${tip+48} ${x2+5} ${elbow-42} ${x2+5} ${elbow}
+              C${x2+5} ${sy-28} ${sx+bend+thickness} ${start} ${sx+thickness} ${sy}Z`);
+          } else {
+            path.setAttribute("d", `M${sx-thickness} ${sy}
+              C${sx+bend-thickness} ${start} ${x2-bend-2} ${end} ${x2} ${tip}
+              C${x2-bend+4} ${end} ${sx+bend+thickness} ${start} ${sx+thickness} ${sy}Z`);
+          }
         }
       } else if (secondary) {
         const mid = (y1 + y2 - CARD_BOTTOM) / 2;
@@ -605,7 +632,7 @@
     }
 
     const ctx = {
-      graph, K, chosenPatriarchId, colorOf, descCount, state, defs, living, nodeIdx: 0,
+      graph, K, chosenPatriarchId, colorOf, descCount, state, defs, living, roots, nodeIdx: 0,
       onToggleCollapse: (toggleId) => {
         if (collapsedSet.has(toggleId)) collapsedSet.delete(toggleId);
         else collapsedSet.add(toggleId);
@@ -622,13 +649,14 @@
         isBranchHead: pt.depth === 1,
         isHighlighted: dimActive && belongsToHighlight(id),
         dimActive,
-        showCollapse: hasKids && id !== layoutRootId,
+        showCollapse: !printing && hasKids && id !== layoutRootId,
         isCollapsed: collapsedSet.has(id),
         onToggleCollapse: ctx.onToggleCollapse,
       });
       if (nodeEl) gNodes.appendChild(nodeEl);
     }
 
+    if (printing) return;
     window.FT_TREE_SHIFT = { ...SHIFT, rowHeight: GAP_Y, mode: roots ? "roots" : "scheme", rootId: layoutRootId };
     window.FT_NODE_POS = new Map([...pos.entries()].map(([id, pt]) => [id, { x: SHIFT.x + pt.x, y: SHIFT.y + pt.y }]));
     window.FT_LAST_COUNT = totalCount;
@@ -662,6 +690,7 @@
 
   function render(group, peopleArg, branchesArg, state) {
     if (!group) return;
+    window.FTLayout.expandedGroup = null;
     group.replaceChildren();
     const K = window.FTKinship;
     if (!K) return;
@@ -726,7 +755,15 @@
         onRendered: (totalPlaced) => syncLayoutUi(totalPlaced),
       });
     } else {
-      renderScheme(group, defs, layoutRootId, chosenPatriarchId, graph, K, gens, branchOfPerson, treeChildren, attachedPartners, extraParentLinks, state, placed.size);
+      const args = [layoutRootId, chosenPatriarchId, graph, K, gens, branchOfPerson, treeChildren, attachedPartners, extraParentLinks];
+      renderScheme(group, defs, ...args, state, placed.size);
+      // Print a detached copy without changing the user's folded branches or zoom.
+      window.FTLayout.expandedGroup = () => {
+        const copy = el("g"), masks = el("defs");
+        copy.append(masks);
+        renderScheme(copy, masks, ...args, {}, placed.size, true);
+        return copy;
+      };
     }
   }
 

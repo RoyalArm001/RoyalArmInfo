@@ -1,0 +1,76 @@
+/* The same vector artwork is measured, previewed and sent to the printer. */
+#usersModal .paper-options { display:grid; grid-template-columns: 1fr 1.4fr 2.7fr; gap:10px; }
+#usersModal .paper-options label, #usersModal .paper-expand {
+  min-width:0; margin:0; font:600 13px/1.5 system-ui,sans-serif; color:inherit;
+}
+#usersModal .paper-options select {
+  display:block; margin:5px 0 0; background:#19343d; border:1px solid var(--line); border-radius:10px;
+  padding:8px; width:100%; min-width:0; font:500 13px system-ui; color:inherit;
+}
+.gen-light #usersModal .paper-options select { background:#fff; }
+#usersModal .paper-expand { display:flex; align-items:center; gap:8px; margin-top:12px; cursor:pointer; }
+#usersModal .paper-expand input { width:17px; height:17px; margin:0; accent-color:#13806d; }
+#usersModal .paper-info { color:var(--muted); font:500 13px/1.5 system-ui; margin:10px 0; }
+#usersModal .paper-preview {
+  height:clamp(176px,34vh,280px); overflow:auto; display:grid; justify-items:center; align-items:center;
+  container-type:size; background:#65859626; border:1px solid var(--line); border-radius:12px;
+}
+.paper-sheet { position:relative; background:white; color:#15293a; overflow:hidden; }
+.paper-preview .paper-sheet { height:93cqh; max-width:96cqw; box-shadow:0 2px 12px #06172a33; }
+#usersModal .paper-preview.zoom { display:block; }
+.paper-preview.zoom .paper-sheet { height:auto; width:200%; max-width:none; }
+.paper-sheet svg { position:absolute; display:block; overflow:hidden; }
+.paper-footer { position:absolute; left:0; bottom:1%; width:100%; color:#344b60; text-align:center; font:500 8px system-ui; }
+#usersModal .paper-actions { margin-top:12px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+#usersModal .paper-actions button { padding:7px 12px; }
+#usersModal .paper-actions button:disabled { opacity:.42; cursor:default; }
+#usersModal .paper-actions output { min-width:48px; text-align:center; font:600 13px system-ui; }
+#usersModal .paper-print { margin-left:auto; }
+@media(max-width:760px) {
+  #usersModal .paper-options { grid-template-columns:1fr 1fr; }
+  #usersModal .paper-options label:last-child { grid-column:1/-1; }
+}
+.paper-measure { position:fixed; left:0; top:0; width:1px; height:1px; visibility:hidden; pointer-events:none; }
+.gen-ink, .gen-ink * { animation:none !important; transition:none !important; filter:none !important; pointer-events:none; }
+.gen-ink { --branch:#357369; --ink:#122c3c; }
+.gen-ink text { font:700 17px system-ui,sans-serif; fill:var(--ink); stroke:none; }
+.gen-ink :is(.family-name,.life-dates,.r-founder-year) { font-size:14px; font-weight:500; }
+.gen-ink .scheme-generation { font-size:12px; }
+.gen-ink .monogram { font-size:25px; }
+.gen-ink :is(.person-surface,.portrait,.r-founder-pill,.r-patriarch-disk,.r-dot,.r-daughter-dot) {
+  fill:color-mix(in srgb,var(--branch) 12%,white); stroke:color-mix(in srgb,var(--branch) 74%,var(--ink)); stroke-width:2;
+}
+.gen-ink .person-surface { fill:white; }
+.gen-ink .living-mark { fill:#008652; stroke:white; stroke-width:2; }
+.gen-ink :is(.link,.s-trunk,.union-link,.coparent-link,.r-daughter-tick,.r-link,.root-rail) {
+  fill:none !important; stroke-width:2.6 !important; stroke-linecap:round;
+}
+.gen-ink :is(.s-trunk,.union-link,.r-union-link,.coparent-link,.r-daughter-tick,.is-deceased-link) { stroke:#617785; }
+.gen-ink .root-strand { fill:color-mix(in srgb,var(--branch) 74%,#766c48); stroke:color-mix(in srgb,var(--branch) 63%,#243840); }
+.gen-ink .patriarch-badge rect { fill:#ffe6ac; stroke:#a46714; }
+.gen-ink .patriarch-badge path { fill:none; stroke:#674015; stroke-width:1.6; }
+.gen-ink .head-label { font-size:12px; }
+.gen-ink :is(.rip-badge,.r-rip-badge) rect { fill:white; stroke:#526675; }
+.gen-ink :is(.rip-badge,.r-rip-badge) text { font-size:9px; }
+.gen-ink :is(.r-label,.r-label-mid,.r-label-parent,.r-daughter-label) {
+  font-size:11px; stroke:white; stroke-width:3; paint-order:stroke; stroke-linejoin:round;
+}
+.gen-ink .r-label-mid { font-size:13.5px; }
+.gen-ink :is(.r-daughter-label,.r-node .head-label) { font-size:10px; }
+.gen-ink .r-founder-label { font-size:16px; }
+.gen-ink :is(.r-patriarch-halo,.r-patriarch-halo-outer,.r-gold-ring,.r-rip-ring) { stroke:#b58d42; stroke-width:1.4; fill:none; }
+.gen-ink .r-patriarch-dates { font-size:12px; }
+#gen-print-output { display:none; }
+@media print {
+  html:has(#gen-print-output), body:has(#gen-print-output) {
+    width:auto !important; height:auto !important; min-height:0 !important; overflow:visible !important;
+    position:static !important; display:block !important; margin:0 !important; padding:0 !important;
+    background:white !important; transform:none !important;
+  }
+  body:has(#gen-print-output) > :not(#gen-print-output),
+  body:has(#gen-print-output)::before, body:has(#gen-print-output)::after { display:none !important; }
+  #gen-print-output { display:block; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+  #gen-print-output .paper-sheet { break-after:page; break-inside:avoid; }
+  #gen-print-output .paper-sheet:last-child { break-after:auto; }
+  #gen-print-output .paper-footer { bottom:5mm; font-size:10pt; }
+}

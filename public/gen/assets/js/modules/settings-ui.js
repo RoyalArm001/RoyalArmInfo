@@ -983,6 +983,7 @@
       <button type="button" class="set-tab active" data-tab="colors">${t("tabAppearance")}</button>
       <button type="button" class="set-tab" data-tab="lineage">${t("tabLineage")}</button>
       <button type="button" class="set-tab" data-tab="settings">${t("tabDisplay")}</button>
+      <button type="button" class="set-tab" data-tab="print">${t("tabPrint")}</button>
       ${isOwner ? `<button type="button" class="set-tab" data-tab="collaborators">${t("tabCollaborators")}</button>` : ""}
       ${isOwner ? `<button type="button" class="set-tab" data-tab="backup">${t("tabBackup")}</button>` : ""}
       <button type="button" class="set-tab" data-tab="help">${t("tabHelp")}</button>
@@ -990,6 +991,7 @@
     `;
 
     const icons = {
+      print: "M6 8V3h12v5M6 18H3V8h18v10h-3M6 14h12v7H6zM17 11h1",
       colors: "M12 2a10 10 0 1 0 0 20c3 0 3-3 2-4.5S14 14 16 14h2c6 0 5-12-6-12Z M7 11h.5 M10 7h.5 M15 7h.5 M18 10h.5",
       lineage: "M12 3a3 3 0 1 0 0 6 3 3 0 1 0 0-6ZM5 17a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5ZM19 17a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5ZM12 9v4M5 17v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2",
       settings: "M4 4h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V6q0-2 2-2ZM12 18v3m-5 0h10",
@@ -1012,7 +1014,8 @@
     const pBackup = isOwner ? buildBackupPanel() : null;
     const pHelp = buildHelpPanel();
     const pAuthor = buildAuthorPanel();
-    panels.append(pColors, pLineage, pPrefs);
+    const pPrint = window.FTPrintPanel();
+    panels.append(pColors, pLineage, pPrefs, pPrint);
     if (pCollaborators) panels.append(pCollaborators);
     if (pBackup) panels.append(pBackup);
     panels.append(pHelp, pAuthor);
@@ -1028,8 +1031,10 @@
     card.appendChild(wrap);
     new MutationObserver(() => {
       if (modal.classList.contains("hidden")) {
+        pPrint._clear();
         document.getElementById("profile-toggle")?.focus();
       } else {
+        if (!pPrint.classList.contains("hidden")) pPrint._refresh();
         tabs.querySelector(".active")?.focus();
       }
     }).observe(modal, {attributes:true, attributeFilter:["class"]});
@@ -1053,6 +1058,8 @@
       }
       panels.scrollTop = 0;
       panels.querySelectorAll(".set-panel").forEach(p => p.classList.toggle("hidden", p.dataset.panel !== tab));
+      if(tab === "print") pPrint._refresh();
+      else pPrint._clear();
       if(tab === "colors") pColors._refresh?.();
       if(tab === "lineage") pLineage._refresh?.();
       if(tab === "settings") pPrefs._refresh?.();
@@ -1060,6 +1067,7 @@
     });
 
     const tabLabelKeys = {
+      print: "tabPrint",
       colors: "tabAppearance",
       lineage: "tabLineage",
       settings: "tabDisplay",

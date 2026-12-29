@@ -233,7 +233,7 @@
           scale = 1;
           const root = window.FT_TREE_SHIFT;
           tx = space.cx - root.x * scale;
-          ty = top + 98 - root.y * scale;
+          ty = (lm === "roots" ? top + sideH - 124 : top + 98) - root.y * scale;
         }
       }
       apply();
@@ -242,11 +242,15 @@
     function showBranch(id, opening) {
       const pt = window.FT_NODE_POS?.get(String(id));
       if (!pt || !space || isRadialLike()) return;
+      // Show both the lifted branch and the lower families while they
+      // still fit. Once the tree is very large, follow the selected limb.
+      if (currentLayout() === "roots" && fit >= 0.46) return layout("fit");
       if (!opening && fit >= minReadable) return reset();
       mode = "manual";
       scale = Math.max(0.94, Math.min(scale, 1.15));
       tx = space.cx - pt.x * scale;
-      ty = (opening ? space.top + 94 : space.cy) - pt.y * scale;
+      const anchor = currentLayout() === "roots" ? space.top + space.h - 92 : space.top + 94;
+      ty = (opening ? anchor : space.cy) - pt.y * scale;
       apply();
     }
     function reset() { layout(isRadialLike() ? "fit" : "home"); }
