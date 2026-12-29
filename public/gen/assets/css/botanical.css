@@ -1,51 +1,189 @@
-/* All geometry lives in the SVG. The same artwork works in the paper preview. */
+/* Strictly planar Armenian living oak family tree styles.
+   - Smooth sky-blue (#b6e3f4) -> warm cream (#fdf3d8) background gradient
+   - 3-depth layered oak twig <symbol> canopy with wavy oak leaves & veins
+   - Rich volumetric wood gradients + longitudinal bark grain lines (opacity 0.18-0.30)
+   - Upright cream uppercase <textPath> continuer names + embedded + N / − N pills
+   - Cream oval daughter pills attached directly via thin curved brown twigs */
+
+html:not(.bg-2):not(.bg-3):not(.bg-4) body.gen-light #tree-container:has(#tree-svg[data-layout-mode="radial"]) {
+  background: linear-gradient(96deg, #b6e3f4 0%, #ddf0f6 48%, #fdf3d8 100%);
+}
+body.gen-light #tree-container:has(#tree-svg[data-layout-mode="radial"]) .gen-sky {
+  display: none;
+}
+body.mobile-tree:not(.bg-dark) .m-tree-radial {
+  background: linear-gradient(96deg, #b6e3f4 0%, #ddf0f6 48%, #fdf3d8 100%);
+}
+
 .wood-art, .wood-tags, .gen-ink {
-  --wood:#402821;
-  --bark:#69402c;
-  --ridge:#ab7044;
-  --paper:#fffaf0;
-  --text:#352518;
-  --accent:#286050;
+  --wood: #7a4f30;
+  --grain-shd: #3c2212;
+  --grain-lit: #c89b6e;
+  --twig-stroke: #6f492e;
+  --leaf-air: #9ec96e;
+  --leaf-mid: #5c9d48;
+  --leaf-mid2: #468038;
+  --leaf-deep: #2d5e2b;
+  --leaf-deep2: #366f32;
+  --inscribed: #fff7e6;
+  --paper: #fffaf0;
+  --tag-border: #8a6345;
+  --text: #352518;
+  --dot: #5aa069;
+  --fold-closed: #2d5e3b;
+  --fold-open: #5a4332;
 }
-:is(body:not(.gen-light) #tree-svg, body.bg-dark #mRadialSvg) :is(.wood-art,.wood-tags) {
-  --wood:#221921;
-  --bark:#644036;
-  --ridge:#b67b53;
-  --paper:#19343a;
-  --text:#fffaea;
-  --accent:#246756;
+
+:is(body:not(.gen-light) #tree-svg, body.bg-dark #mRadialSvg) :is(.wood-art, .wood-tags) {
+  --wood: #684226;
+  --grain-shd: #2b180c;
+  --grain-lit: #ae8155;
+  --twig-stroke: #6c462b;
+  --leaf-air: #6da155;
+  --leaf-mid: #3c7538;
+  --leaf-mid2: #31602f;
+  --leaf-deep: #1e4520;
+  --leaf-deep2: #265327;
+  --inscribed: #fff7e6;
+  --paper: #fffaf0;
+  --tag-border: #8a6345;
+  --text: #352518;
+  --dot: #5aa069;
+  --fold-closed: #2d5e3b;
+  --fold-open: #5a4332;
 }
-.wood-art { pointer-events:none; }
-.wood-branch,.wood-log { fill:var(--wood); stroke:none; }
-.wood-earth { fill:var(--wood); opacity:.18; }
-.wood-grain { fill:var(--bark); }
-.wood-ridge { fill:none; stroke:var(--ridge); stroke-width:1.5; stroke-linecap:round; }
-.wood-union { fill:none; stroke:var(--ridge); stroke-width:2; stroke-dasharray:4 4; }
-.wood-person { cursor:pointer; outline:none; }
-.wood-tag { fill:var(--paper); stroke:#997445; stroke-width:1.4; }
-.wood-dot { fill:var(--branch); stroke:color-mix(in srgb,var(--branch),#483627 35%); stroke-width:1; }
+
+.wood-art { pointer-events: none; }
+
+/* Layer 2: 3-depth detailed oak leaf <symbol> twig sprays with wavy lobes & veins. */
+.oak-sym-leaf { fill: var(--lf, #5c9d48); stroke: var(--ls, #2d5e2b); stroke-width: 0.7; stroke-opacity: 0.34; }
+.oak-sym-vein { fill: none; stroke: var(--lv, #d4eab0); stroke-width: 0.8; stroke-linecap: round; opacity: 0.42; }
+.oak-sym-stem { fill: none; stroke: #5d3d24; stroke-width: 1.5; stroke-linecap: round; opacity: 0.72; }
+
+.oak-l-air { --lf: var(--leaf-air); --ls: #638c42; --lv: #e7f4c9; }
+.oak-l-mid { --lf: var(--leaf-mid); --ls: #34632c; --lv: #c7e49d; }
+.oak-l-mid2 { --lf: var(--leaf-mid2); --ls: #285223; --lv: #b5d88b; }
+.oak-l-deep { --lf: var(--leaf-deep); --ls: #1c3f1c; --lv: #74a562; }
+.oak-l-deep2 { --lf: var(--leaf-deep2); --ls: #224b22; --lv: #82b46c; }
+
+/* Layer 3: Filled tapered wood trunk/branches + subtle bark grain (0.18-0.30). */
+.wood-ground-shadow { fill: #5e4c36; opacity: 0.14; }
+.wood-grain {
+  fill: none;
+  stroke: var(--grain-shd);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  opacity: 0.28;
+}
+.wood-grain-lit {
+  fill: none;
+  stroke: var(--grain-lit);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  opacity: 0.22;
+}
+.wood-daughter-twig {
+  fill: none;
+  stroke: var(--twig-stroke, #6f492e);
+  stroke-width: 2px;
+  stroke-linecap: round;
+}
+.wood-union {
+  fill: none;
+  stroke: var(--grain-lit);
+  stroke-width: 1.8;
+  stroke-dasharray: 4 4;
+}
+
+/* Layer 4a: Crisp cream uppercase continuer names engraved straight along oak wood. */
+.wood-person { cursor: pointer; outline: none; }
+.wood-inscribed .wood-trunk-name,
+.wood-inscribed .wood-branch-name {
+  fill: var(--inscribed, #fff7e6);
+  stroke: none;
+  font-family: system-ui, "Segoe UI", "Noto Sans Armenian", sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  pointer-events: visiblePainted;
+  filter: drop-shadow(0 1px 1.5px rgba(40, 22, 10, 0.75));
+}
+.wood-founder .wood-trunk-name { font-weight: 800; }
+.wood-inscribed:is(:hover, :focus-visible, .wood-selected) :is(.wood-trunk-name, .wood-branch-name) {
+  fill: #ffffff;
+  filter: drop-shadow(0 0 3px #2d5e3b) drop-shadow(0 1px 1.5px rgba(24, 14, 6, 0.85));
+}
+
+/* Layer 4b: Cream oval daughter pills attached beside father's branch. */
+.wood-daughter .wood-tag {
+  fill: var(--paper, #fffaf0);
+  stroke: var(--tag-border, #8a6345);
+  stroke-width: 1.3;
+  filter: drop-shadow(0 2px 4px rgba(58, 38, 22, 0.18));
+  transition: stroke-width 140ms ease, stroke 140ms ease;
+}
+.wood-daughter .wood-dot {
+  fill: var(--dot, #5aa069);
+  stroke: rgba(45, 94, 59, 0.25);
+  stroke-width: 0.7;
+}
 .wood-photo { clip-path:circle(50%); overflow:hidden; }
-.wood-person .wood-name {
-  fill:var(--text); stroke:none; pointer-events:none;
-  font:650 16px system-ui,"Segoe UI",sans-serif;
+.wood-daughter .wood-name {
+  fill: var(--text, #352518);
+  stroke: none;
+  pointer-events: none;
+  white-space: nowrap;
+  font: 650 14px system-ui, "Segoe UI", "Noto Sans Armenian", sans-serif;
 }
-.wood-founder .wood-name { fill:#fff5d5; font-weight:750; }
-.wood-founder .wood-tag { fill:#402821; stroke:#e6be71; stroke-width:2.5; }
-.wood-person:is(:hover,:focus-visible,.wood-selected) .wood-tag { stroke:var(--accent); stroke-width:3; }
-.wood-person .wood-fold { outline:none; }
-.wood-person .wood-fold rect { fill:var(--accent); }
-.wood-person .wood-fold:is(:hover,:focus-visible) rect { fill:#115949; stroke:#eec57b; stroke-width:2; }
-.wood-person .wood-fold path { fill:none; stroke:#fff9e3; stroke-width:2; stroke-linecap:round; pointer-events:none; }
-.wood-person .wood-fold text { fill:#fffdf7; font:650 13px system-ui,sans-serif; stroke:none; pointer-events:none; }
-.wood-person .wood-fold[aria-expanded=false] path { stroke:#ffda8f; }
-.wood-person .wood-fold[aria-expanded=true] rect { fill:#7c4b2f; }
-#mRadialSvg .wood-name { font-size:17px; }
-#mRadialSvg .wood-fold text { font-size:15px; }
-#tree-svg .wood-branch.is-dimmed { opacity:.19 !important; }
-#tree-svg .wood-person.is-dimmed { opacity:.42 !important; }
-.gen-ink .wood-branch, .gen-ink .wood-log { fill:#402821; }
-.gen-ink .wood-grain { fill:#69402c; }
-.gen-ink .wood-ridge { stroke:#ab7044; }
-.gen-ink .wood-union { stroke:#a86a46; }
-.gen-ink .wood-earth { fill:#50312a; }
-.gen-ink .wood-person { --text:#352518; --paper:#fffaf0; }
+.wood-daughter:is(:hover, :focus-visible, .wood-selected) .wood-tag {
+  stroke: var(--fold-closed, #2d5e3b);
+  stroke-width: 2.3;
+}
+
+/* Expand/collapse counter pills: closed = #2d5e3b (+ N), open = #5a4332 (− N). */
+.wood-person .wood-fold { outline: none; cursor: pointer; }
+.wood-person .wood-fold rect {
+  fill: var(--fold-closed, #2d5e3b);
+  stroke: rgba(255, 247, 230, 0.82);
+  stroke-width: 1;
+  filter: drop-shadow(0 1px 2px rgba(28, 16, 8, 0.4));
+  transition: fill 140ms ease;
+}
+.wood-person .wood-fold:is(:hover, :focus-visible) rect {
+  fill: #204a2c;
+  stroke: #f3d28f;
+  stroke-width: 1.5;
+}
+.wood-person .wood-fold text {
+  fill: #ffffff;
+  font: 700 11.5px system-ui, "Segoe UI", sans-serif;
+  stroke: none;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.wood-person .wood-fold[aria-expanded="true"] rect {
+  fill: var(--fold-open, #5a4332);
+  stroke: rgba(242, 214, 152, 0.85);
+}
+.wood-person .wood-fold[aria-expanded="true"]:is(:hover, :focus-visible) rect {
+  fill: #453224;
+  stroke: #f7d996;
+  stroke-width: 1.5;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.anim-off) .wood-bloom {
+    animation: wood-bloom-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+@keyframes wood-bloom-in { from { opacity: 0; } to { opacity: 1; } }
+
+#tree-svg :is(.wood-branch, .wood-grain, .wood-grain-lit, .wood-daughter-twig).is-dimmed { opacity: 0.22 !important; }
+#tree-svg .wood-person.is-dimmed { opacity: 0.42 !important; }
+
+/* Print paper styles (.gen-ink). */
+.gen-ink .wood-tag, .gen-ink .wood-trunk-name, .gen-ink .wood-branch-name { filter: none; }
+.gen-ink .wood-daughter-twig { stroke: #6f492e; }
+.gen-ink .wood-grain { stroke: #3c2212; opacity: 0.22; }
+.gen-ink .wood-grain-lit { stroke: #c89b6e; opacity: 0.18; }
+.gen-ink .wood-union { stroke: #9f6e47; }
+.gen-ink .wood-person { --text: #352518; --paper: #fffaf0; --inscribed: #fff7e6; }
