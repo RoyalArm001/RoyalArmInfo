@@ -1478,14 +1478,16 @@ document.addEventListener('click', (e)=>{
       selected:opts.highlightId || localStorage.getItem(LS.FOCUS),
       select: person => openMobilePersonSheet(person),
       toggle(id, keyboard) {
-        const opening = mobileBranches.toggle(id);
-        renderRadialTree({resetRadial:true});
-        if(RVIEW.scale < 0.5) {
-          focusRadialPerson(id);
-          if(opening) {
-            RVIEW.y += wrap.clientHeight * 0.28;
-            applyRadialView();
-          }
+        const prev = window.FT_NODE_POS?.get?.(String(id));
+        const anchor = prev ? { x: RVIEW.x + prev.x * RVIEW.scale, y: RVIEW.y + prev.y * RVIEW.scale } : null;
+        mobileBranches.toggle(id);
+        renderRadialTree({ keepTransform: true, resetRadial: false });
+        const next = window.FT_NODE_POS?.get?.(String(id));
+        if (anchor && next) {
+          RVIEW.x = anchor.x - next.x * RVIEW.scale;
+          RVIEW.y = anchor.y - next.y * RVIEW.scale;
+          RVIEW.manual = true;
+          applyRadialView();
         }
         if(keyboard) vp.querySelector('[data-person-id="' + CSS.escape(id) + '"] .wood-fold')?.focus({preventScroll:true});
       }

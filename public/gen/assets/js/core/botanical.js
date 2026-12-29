@@ -1,16 +1,16 @@
-/* Strictly planar weighted-angular-wedge Armenian oak family tree renderer.
-   - Continuers (root + male line / anyone with descendants) are inscribed directly
-     along filled, tapered, S-curved cubic Bezier wood branches in upright L->R <textPath>.
-   - Daughters without descendants sit on cream oval pills attached right beside
-     their father's branch segment via slender curved brown twigs.
-   - Dynamic canvas/canopy grows naturally to fit every open branch with ZERO crossings.
+/* 2.5D Illustrated Armenian Oak Family Tree renderer (strictly planar).
+   - Mighty bell-skirted sculpted oak trunk with unified sinuous roots, bark furrows & sunlit ridges.
+   - Sweeping S-curved cubic Bezier boughs with staggered organic flank forks & graceful twig tips.
+   - 4-layer detailed veined oak-leaf canopy (airy sage rim, deep shadow mass, olive mid, sunlit tips).
+   - Engraved cream uppercase <textPath> names (always upright L->R) + compact +N / −N counters.
+   - Delicate cream oval daughter pills hugging their father's branch on short curved woody twigs.
    - Zero hardcoded family names. Shared by desktop, mobile, and print preview. */
 (function (root) {
   "use strict";
   const NS = "http://www.w3.org/2000/svg";
-  const THETA_MIN = (-165 * Math.PI) / 180;
-  const THETA_MAX = (-15 * Math.PI) / 180;
-  const TOTAL_SPAN = THETA_MAX - THETA_MIN; // 150° strictly upward fan
+  const THETA_MIN = (-166 * Math.PI) / 180;
+  const THETA_MAX = (-14 * Math.PI) / 180;
+  const TOTAL_SPAN = THETA_MAX - THETA_MIN;
 
   function svg(type, attrs, text) {
     const el = document.createElementNS(NS, type);
@@ -64,9 +64,6 @@
       }
       for (const id of closed) if (!foldable.has(id)) closed.delete(id);
 
-      // On very large trees (>100 people), auto-open the largest 1-2 depth-1 branches on
-      // initial load so ~20-35 crisp nodes appear immediately while keeping smaller test
-      // fixtures (e.g. 73-node test) at their expected initial folded depth.
       if (reset && placed.size > 100) {
         const rootKids = treeChildren.get(key) || [];
         let vis = 1 + rootKids.length;
@@ -156,57 +153,62 @@
     const canFold = !isRoot && state.count(id) > 0 && !printing;
     const closed = canFold ? state.collapsed(id) : false;
     const count = canFold ? state.count(id) : 0;
-    const counterText = canFold ? (closed ? "+ " : "\u2212 ") + count : "";
+    const counterText = canFold ? (closed ? "+" : "\u2212") + count : "";
 
     if (isDaughter) {
       const photo = person ? String(person.photoUrl || person.photo || "").trim() : "";
-      const fs = narrow ? 14.5 : 14;
+      const fs = 14;
       const nameFont = `650 ${fs}px system-ui, "Segoe UI", "Noto Sans Armenian", sans-serif`;
-      const nameW = Math.max(34, Math.ceil(measureText(first, nameFont, fs * 0.68) * 1.05) + 4);
-      const leftInset = photo ? 30 : 21;
+      const nameW = Math.max(32, Math.ceil(measureText(first, nameFont, fs * 0.68) * 1.04) + 4);
+      const leftInset = photo ? 29 : 20;
       const rightPad = 12;
       const w = Math.ceil(leftInset + nameW + rightPad);
-      const h = narrow ? 32 : 30;
+      const h = narrow ? 30 : 29;
       return { isDaughter: true, isRoot: false, first, label: first, canFold: false, closed: false, count: 0, counterText: "", counterW: 0, counterH: 0, photo, leftInset, rightPad, nameW, fs, w, h };
     }
 
     const label = toUpperHy(first);
     const fs = isRoot
-      ? (narrow ? 20 : 22)
-      : depth <= 2
-        ? (narrow ? 15 : 15.5)
-        : depth <= 4
-          ? (narrow ? 13.5 : 13.5)
-          : 12;
-    const nameFont = `700 ${fs}px system-ui, "Segoe UI", "Noto Sans Armenian", sans-serif`;
-    const counterFs = narrow ? 11.5 : (depth <= 2 ? 11.5 : 10.5);
+      ? (narrow ? 23 : 27)
+      : depth <= 1
+        ? (narrow ? 16 : 18)
+        : depth <= 2
+          ? (narrow ? 14 : 15)
+          : depth <= 4
+            ? (narrow ? 12.5 : 13.5)
+            : 12;
+    const nameFont = `800 ${fs}px system-ui, "Segoe UI", "Noto Sans Armenian", sans-serif`;
+    const counterFs = depth <= 1 ? 12.5 : (depth <= 2 ? 11.5 : 10.5);
     const counterFont = `700 ${counterFs}px system-ui, "Segoe UI", sans-serif`;
-    const nameW = Math.max(42, Math.ceil(measureText(label, nameFont, fs * 0.72) * 1.08) + 8);
-    const counterW = canFold ? Math.max(38, measureText(counterText, counterFont, counterFs * 0.68) + 16) : 0;
-    const counterH = canFold ? (depth <= 2 ? 22 : 20) : 0;
-    const gap = canFold ? 10 : 0;
-    const w = Math.ceil(nameW + gap + counterW + 18);
-    const h = Math.max(fs + 12, counterH + 8);
+    const nameW = Math.max(42, Math.ceil(measureText(label, nameFont, fs * 0.72) * 1.07) + 8);
+    const counterW = canFold ? Math.max(32, measureText(counterText, counterFont, counterFs * 0.68) + 14) : 0;
+    const counterH = canFold ? (depth <= 1 ? 23 : depth <= 2 ? 21 : 19) : 0;
+    const gap = canFold ? 8 : 0;
+    const w = Math.ceil(nameW + gap + counterW + 20);
+    const h = Math.max(fs + 14, counterH + 8);
     return { isDaughter: false, isRoot, first, label, canFold, closed, count, counterText, counterW, counterH, counterFs, gap, photo: "", leftInset: 0, rightPad: 0, nameW, fs, w, h };
   }
 
-  // Exact branch widths adhering to spec (always >= fontSize + 10px for text legibility).
-  function branchWidths(depth, fs, hasMoreConts) {
+  // Adaptive branch widths: thick organic boughs at trunk, gracefully slender toward outer canopy!
+  function branchWidths(depth, fs, childContCount) {
+    const minTextW = fs + 11;
     let w0, w1;
-    if (depth <= 2) {
-      w0 = Math.max(fs + 13, depth === 1 ? 33 : 29);
-      w1 = Math.max(fs + 11, hasMoreConts ? 25 : 22);
+    if (depth === 1) {
+      w0 = Math.max(minTextW + 12, 42);
+      w1 = childContCount >= 3 ? Math.max(minTextW + 5, 32) : childContCount >= 1 ? Math.max(minTextW, 25) : Math.max(fs * 0.78, 12.5);
+    } else if (depth === 2) {
+      w0 = Math.max(minTextW + 4, 30);
+      w1 = childContCount >= 3 ? Math.max(minTextW, 24) : childContCount >= 1 ? Math.max(fs + 6, 19) : Math.max(fs * 0.72, 10.5);
     } else if (depth <= 4) {
-      w0 = Math.max(fs + 11, depth === 3 ? 23 : 20);
-      w1 = Math.max(fs + 10, hasMoreConts ? 18 : 16);
+      w0 = Math.max(fs + 10, depth === 3 ? 22 : 19);
+      w1 = childContCount >= 1 ? Math.max(fs + 4, 14) : Math.max(fs * 0.68, 8.8);
     } else {
-      w0 = Math.max(fs + 10, 16);
-      w1 = Math.max(fs + 9, hasMoreConts ? 13 : 11);
+      w0 = Math.max(fs + 8, 15.5);
+      w1 = childContCount >= 1 ? Math.max(fs + 2, 11.5) : 7.5;
     }
     return [w0, w1];
   }
 
-  // Cubic Bezier sampling & geometry helpers.
   function cubicPoint(p0, c1, c2, p3, t) {
     const u = 1 - t, uu = u * u, tt = t * t;
     return [
@@ -223,7 +225,7 @@
     ];
   }
 
-  function sampleCubic(p0, c1, c2, p3, steps = 22) {
+  function sampleCubic(p0, c1, c2, p3, steps = 26) {
     const pts = [];
     let total = 0;
     for (let i = 0; i <= steps; i++) {
@@ -253,7 +255,10 @@
     return { x: last.x, y: last.y, ang: Math.atan2(last.y - prev.y, last.x - prev.x) };
   }
 
-  function taperedCubicPath(p0, c1, c2, p3, startFullW, endFullW, steps = 16, flare = true) {
+  // Smooth filled tapered cubic Bezier limb.
+  // For terminal limbs (`keepTextBand=true`), holds comfortable width across the inscribed text
+  // zone (0..0.68) and then gracefully narrows down into organic twig thickness over (0.68..1.0)!
+  function taperedCubicPath(p0, c1, c2, p3, startFullW, endFullW, steps = 22, flareAmp = 0.24, keepTextBand = false) {
     const left = [], right = [];
     for (let i = 0; i <= steps; i++) {
       const t = i / steps;
@@ -261,49 +266,78 @@
       const [tx, ty] = cubicTangent(p0, c1, c2, p3, t);
       const len = Math.hypot(tx, ty) || 1;
       const nx = -ty / len, ny = tx / len;
-      const baseFlare = flare ? (i === 0 ? 1.16 : i === 1 ? 1.05 : 1.0) : 1.0;
-      const half = Math.max(0.5, ((startFullW + (endFullW - startFullW) * Math.pow(t, 0.88)) * 0.5) * baseFlare);
+      let baseW;
+      if (keepTextBand) {
+        // Hold cozy readable channel through t=0.68, then gracefully taper to slim twig base!
+        const holdW = Math.max(endFullW + 9, startFullW * 0.64);
+        if (t <= 0.66) baseW = startFullW + (holdW - startFullW) * (t / 0.66);
+        else {
+          const u = (t - 0.66) / 0.34;
+          baseW = holdW + (endFullW - holdW) * Math.pow(u, 0.85);
+        }
+      } else {
+        baseW = startFullW + (endFullW - startFullW) * Math.pow(t, 0.82);
+      }
+      const collar = flareAmp > 0 ? 1 + flareAmp * Math.pow(1 - t, 3.8) : 1;
+      const half = Math.max(0.45, baseW * 0.5 * collar);
       left.push([x + nx * half, y + ny * half]);
       right.push([x - nx * half, y - ny * half]);
     }
+    const [tx0, ty0] = cubicTangent(p0, c1, c2, p3, 0);
+    const l0 = Math.hypot(tx0, ty0) || 1;
+    const ux0 = tx0 / l0, uy0 = ty0 / l0;
+    const capBack = Math.max(3, startFullW * 0.30);
+
+    const [tx1, ty1] = cubicTangent(p0, c1, c2, p3, 1);
+    const l1 = Math.hypot(tx1, ty1) || 1;
+    const ux1 = tx1 / l1, uy1 = ty1 / l1;
+    const tipExt = Math.max(1.5, endFullW * 0.25);
+
     let d = "M" + pt(left[0][0], left[0][1]);
     for (let i = 1; i < left.length; i++) d += "L" + pt(left[i][0], left[i][1]);
-    for (let i = right.length - 1; i >= 0; i--) d += "L" + pt(right[i][0], right[i][1]);
-    return d + "Z";
+    d += `Q${pt(p3[0] + ux1 * tipExt, p3[1] + uy1 * tipExt)} ${pt(right[right.length - 1][0], right[right.length - 1][1])}`;
+    for (let i = right.length - 2; i >= 0; i--) d += "L" + pt(right[i][0], right[i][1]);
+    d += `Q${pt(p0[0] - ux0 * capBack, p0[1] - uy0 * capBack)} ${pt(left[0][0], left[0][1])}Z`;
+    return d;
   }
 
-  function barkGrainPath(p0, c1, c2, p3, startFullW, endFullW, sideFrac) {
+  function barkGrainPath(p0, c1, c2, p3, startFullW, endFullW, sideFrac, wobbleAmp = 0, seedStr = "", keepTextBand = false) {
+    const rnd = seedStr ? randomFor(seedStr) : null;
     let d = "";
-    for (let i = 0; i <= 10; i++) {
-      const t = 0.06 + (i / 10) * 0.88;
+    const steps = 12;
+    for (let i = 0; i <= steps; i++) {
+      const t = 0.05 + (i / steps) * 0.88;
       const [x, y] = cubicPoint(p0, c1, c2, p3, t);
       const [tx, ty] = cubicTangent(p0, c1, c2, p3, t);
       const len = Math.hypot(tx, ty) || 1;
-      const off = (startFullW + (endFullW - startFullW) * t) * 0.5 * sideFrac;
+      const holdW = Math.max(endFullW + 9, startFullW * 0.64);
+      const wHere = keepTextBand
+        ? (t <= 0.66 ? startFullW + (holdW - startFullW) * (t / 0.66) : holdW + (endFullW - holdW) * ((t - 0.66) / 0.34))
+        : (startFullW + (endFullW - startFullW) * t);
+      const wob = wobbleAmp ? Math.sin(t * Math.PI * 2.5) * wobbleAmp + (rnd ? (rnd() - 0.5) * wobbleAmp * 0.7 : 0) : 0;
+      const off = wHere * 0.5 * sideFrac + wob;
       const gx = x + (-ty / len) * off, gy = y + (tx / len) * off;
       d += (i === 0 ? "M" : "L") + pt(gx, gy);
     }
     return d;
   }
 
-  // Always reverse left-leaning branches (dx < 0) so <textPath> reads naturally left-to-right!
   function centerlinePath(p0, c1, c2, p3) {
     const reverse = p3[0] < p0[0] - 0.5;
     if (reverse) {
       return {
         reverse: true,
         d: `M${pt(p3[0], p3[1])}C${pt(c2[0], c2[1])} ${pt(c1[0], c1[1])} ${pt(p0[0], p0[1])}`,
-        sampled: sampleCubic(p3, c2, c1, p0, 26),
+        sampled: sampleCubic(p3, c2, c1, p0, 28),
       };
     }
     return {
       reverse: false,
       d: `M${pt(p0[0], p0[1])}C${pt(c1[0], c1[1])} ${pt(c2[0], c2[1])} ${pt(p3[0], p3[1])}`,
-      sampled: sampleCubic(p0, c1, c2, p3, 26),
+      sampled: sampleCubic(p0, c1, c2, p3, 28),
     };
   }
 
-  // Pure polar-segment planar check (proves zero crossings between main branches!).
   function segIntersect(a, b, c, d) {
     const cross = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
     const d1 = cross(a, b, c), d2 = cross(a, b, d);
@@ -315,7 +349,7 @@
   function checkCrossings(curvesMap) {
     const entries = [...curvesMap.entries()].map(([id, info]) => {
       const { p0, c1, c2, p3 } = info.curve;
-      const pts = sampleCubic(p0, c1, c2, p3, 12).pts.map((p) => [p.x, p.y]);
+      const pts = sampleCubic(p0, c1, c2, p3, 14).pts.map((p) => [p.x, p.y]);
       return { id, parentId: info.parentId, pts };
     });
     const hits = [];
@@ -336,22 +370,21 @@
     return hits;
   }
 
-  // Build 5 detailed scalloped oak-leaf twig <symbol> variants (wavy oak lobes + midrib & lateral veins).
   function createOakDefs(defs, uid) {
-    // Wood directional linear gradients matching user's exact palette: #4b2e1b / #7a4f30 / #9f6e47.
-    const mkWood = (id, x1, y1, x2, y2, rev = false) => {
+    const mkWood = (id, x1, y1, x2, y2, mode) => {
       const g = svg("linearGradient", { id, x1, y1, x2, y2 });
-      const stops = rev
-        ? [["0%", "#9f6e47"], ["36%", "#7a4f30"], ["78%", "#593620"], ["100%", "#4b2e1b"]]
-        : [["0%", "#4b2e1b"], ["26%", "#6c4428"], ["62%", "#7a4f30"], ["84%", "#9f6e47"], ["100%", "#5c3922"]];
+      const stops = mode === "trunk"
+        ? [["0%", "#492A1B"], ["20%", "#663A22"], ["48%", "#78472B"], ["76%", "#A16B42"], ["92%", "#855233"], ["100%", "#492A1B"]]
+        : mode === "left"
+          ? [["0%", "#492A1B"], ["28%", "#683D24"], ["62%", "#78472B"], ["86%", "#A16B42"], ["100%", "#603821"]]
+          : [["0%", "#5D351E"], ["20%", "#A16B42"], ["54%", "#78472B"], ["84%", "#5D351F"], ["100%", "#492A1B"]];
       for (const [offset, color] of stops) g.append(svg("stop", { offset, "stop-color": color }));
       defs.append(g);
     };
-    mkWood(uid + "-trunk", "0%", "0%", "100%", "0%", false);
-    mkWood(uid + "-limb-l", "0%", "100%", "100%", "0%", false);
-    mkWood(uid + "-limb-r", "0%", "0%", "100%", "100%", true);
+    mkWood(uid + "-trunk", "0%", "0%", "100%", "0%", "trunk");
+    mkWood(uid + "-limb-l", "0%", "100%", "100%", "0%", "left");
+    mkWood(uid + "-limb-r", "0%", "0%", "100%", "100%", "right");
 
-    // Classic wavy oak leaf generator inside local symbol space (0,0 = stem base, pointing UP along -Y).
     const oakLeafD = (x, y, angDeg, len, wid, asym = 0) => {
       const rad = (angDeg * Math.PI) / 180;
       const ux = Math.sin(rad), uy = -Math.cos(rad);
@@ -359,52 +392,48 @@
       const P = (a, s) => pt(x + ux * len * a + nx * wid * (s + asym * a * (1 - a)), y + uy * len * a + ny * wid * (s + asym * a * (1 - a)));
       return (
         "M" + P(0, 0) +
-        "C" + P(0.08, 0.24) + " " + P(0.18, 0.44) + " " + P(0.24, 0.40) +
-        "C" + P(0.29, 0.36) + " " + P(0.29, 0.16) + " " + P(0.35, 0.22) +
-        "C" + P(0.41, 0.28) + " " + P(0.45, 0.68) + " " + P(0.54, 0.60) +
-        "C" + P(0.60, 0.54) + " " + P(0.59, 0.24) + " " + P(0.65, 0.30) +
-        "C" + P(0.71, 0.36) + " " + P(0.74, 0.66) + " " + P(0.83, 0.52) +
-        "C" + P(0.90, 0.40) + " " + P(0.94, 0.20) + " " + P(1.0, 0) +
-        "C" + P(0.94, -0.22) + " " + P(0.90, -0.42) + " " + P(0.82, -0.52) +
-        "C" + P(0.73, -0.64) + " " + P(0.70, -0.34) + " " + P(0.64, -0.28) +
-        "C" + P(0.58, -0.22) + " " + P(0.59, -0.54) + " " + P(0.52, -0.62) +
-        "C" + P(0.43, -0.70) + " " + P(0.39, -0.26) + " " + P(0.33, -0.20) +
-        "C" + P(0.28, -0.15) + " " + P(0.28, -0.36) + " " + P(0.22, -0.42) +
-        "C" + P(0.16, -0.46) + " " + P(0.08, -0.24) + " " + P(0, 0) + "Z"
+        "C" + P(0.08, 0.25) + " " + P(0.16, 0.50) + " " + P(0.24, 0.44) +
+        "C" + P(0.30, 0.40) + " " + P(0.30, 0.22) + " " + P(0.35, 0.26) +
+        "C" + P(0.41, 0.32) + " " + P(0.46, 0.72) + " " + P(0.56, 0.64) +
+        "C" + P(0.62, 0.58) + " " + P(0.60, 0.30) + " " + P(0.66, 0.36) +
+        "C" + P(0.72, 0.42) + " " + P(0.75, 0.68) + " " + P(0.84, 0.54) +
+        "C" + P(0.92, 0.42) + " " + P(0.96, 0.22) + " " + P(1.0, 0) +
+        "C" + P(0.95, -0.22) + " " + P(0.91, -0.44) + " " + P(0.83, -0.54) +
+        "C" + P(0.74, -0.68) + " " + P(0.71, -0.40) + " " + P(0.65, -0.34) +
+        "C" + P(0.59, -0.28) + " " + P(0.61, -0.58) + " " + P(0.54, -0.65) +
+        "C" + P(0.45, -0.73) + " " + P(0.40, -0.30) + " " + P(0.34, -0.24) +
+        "C" + P(0.29, -0.20) + " " + P(0.29, -0.40) + " " + P(0.23, -0.46) +
+        "C" + P(0.15, -0.52) + " " + P(0.08, -0.25) + " " + P(0, 0) + "Z"
       );
     };
-    const oakVeinD = (x, y, angDeg, len, wid) => {
+    const oakVeinD = (x, y, angDeg, len, wid, asym = 0) => {
       const rad = (angDeg * Math.PI) / 180;
       const ux = Math.sin(rad), uy = -Math.cos(rad);
       const nx = -uy, ny = ux;
-      const P = (a, s) => pt(x + ux * len * a + nx * wid * s, y + uy * len * a + ny * wid * s);
+      const P = (a, s) => pt(x + ux * len * a + nx * wid * (s + asym * a * (1 - a)), y + uy * len * a + ny * wid * (s + asym * a * (1 - a)));
       return (
-        "M" + P(0.05, 0) + "L" + P(0.90, 0) +
-        "M" + P(0.22, 0) + "L" + P(0.30, 0.24) + "M" + P(0.22, 0) + "L" + P(0.30, -0.24) +
-        "M" + P(0.44, 0) + "L" + P(0.54, 0.42) + "M" + P(0.44, 0) + "L" + P(0.54, -0.42) +
-        "M" + P(0.66, 0) + "L" + P(0.76, 0.36) + "M" + P(0.66, 0) + "L" + P(0.76, -0.36)
+        "M" + P(0.04, 0) + "Q" + P(0.50, asym * 0.1) + " " + P(0.92, 0) +
+        "M" + P(0.20, 0) + "L" + P(0.28, 0.28) + "M" + P(0.20, 0) + "L" + P(0.28, -0.28) +
+        "M" + P(0.42, 0) + "L" + P(0.53, 0.48) + "M" + P(0.42, 0) + "L" + P(0.53, -0.48) +
+        "M" + P(0.65, 0) + "L" + P(0.77, 0.40) + "M" + P(0.65, 0) + "L" + P(0.77, -0.40)
       );
     };
 
     const specs = [
-      // Variant 0: Classic 5-leaf spreading oak sprig
-      { stem: "M0,26 Q-2,2 0,-22 M-1,8 L-16,-6 M1,4 L16,-8", leaves: [[0, -18, 0, 34, 15, 0.08], [-15, -5, -52, 29, 13, -0.1], [15, -7, 48, 30, 13.5, 0.1], [-10, 10, -78, 25, 11.5, 0.05], [10, 10, 76, 25, 11.5, -0.05]] },
-      // Variant 1: Tall 4-leaf crown tip sprig
-      { stem: "M0,28 Q4,4 0,-24 M2,6 L-12,-4 M1,-6 L14,-14", leaves: [[0, -20, -6, 36, 15.5, -0.08], [-12, -3, -44, 30, 13.5, 0.08], [13, -12, 42, 31, 13.5, -0.08], [0, 8, 66, 26, 12, 0.05]] },
-      // Variant 2: Broad 6-leaf lush cluster
-      { stem: "M0,26 L0,-18 M0,4 L-18,-4 M0,4 L18,-4 M0,-8 L-12,-18 M0,-8 L12,-18", leaves: [[0, -16, 4, 32, 14.5, 0.05], [-16, -4, -64, 29, 13.5, -0.08], [16, -4, 62, 29, 13.5, 0.08], [-11, -16, -30, 27, 12, 0.06], [11, -16, 32, 27, 12, -0.06], [0, 12, -108, 24, 11, 0]] },
-      // Variant 3: Asymmetric sweeping oak spray
-      { stem: "M-4,26 Q6,4 10,-22 M2,8 L-16,-2 M6,-4 L22,-8", leaves: [[9, -19, 16, 35, 15, 0.1], [-15, -1, -58, 31, 14, -0.06], [20, -7, 56, 28, 12.5, 0.08], [-4, -12, -26, 29, 13, 0.06], [4, 12, 86, 25, 11.5, -0.05]] },
-      // Variant 4: Dense rounded 5-leaf rosette
-      { stem: "M0,22 L0,-12", leaves: [[0, -10, -8, 32, 15.5, 0], [-10, 0, -54, 29, 14, 0.08], [10, 0, 54, 29, 14, -0.08], [-12, 10, -96, 26, 12.5, 0], [12, 10, 96, 26, 12.5, 0]] },
+      { stem: "M0,26 Q-2,2 0,-22 M-1,8 L-16,-6 M1,4 L16,-8", leaves: [[0, -18, 0, 36, 16, 0.08], [-15, -5, -50, 31, 14, -0.1], [15, -7, 48, 32, 14.5, 0.1], [-10, 10, -78, 26, 12.5, 0.05], [10, 10, 76, 26, 12.5, -0.05]] },
+      { stem: "M0,28 Q4,4 0,-24 M2,6 L-13,-4 M1,-6 L14,-14", leaves: [[0, -20, -5, 38, 16.5, -0.08], [-13, -3, -44, 32, 14.5, 0.08], [13, -12, 42, 33, 14.5, -0.08], [0, 8, 66, 28, 13, 0.05]] },
+      { stem: "M0,26 L0,-18 M0,4 L-19,-4 M0,4 L19,-4 M0,-8 L-12,-18 M0,-8 L12,-18", leaves: [[0, -16, 4, 35, 16, 0.05], [-17, -4, -64, 32, 15, -0.08], [17, -4, 62, 32, 15, 0.08], [-11, -16, -30, 30, 13.5, 0.06], [11, -16, 32, 30, 13.5, -0.06], [-8, 12, -108, 27, 12.5, 0], [8, 12, 108, 27, 12.5, 0]] },
+      { stem: "M-4,26 Q6,4 10,-22 M2,8 L-16,-2 M6,-4 L22,-8", leaves: [[9, -19, 16, 37, 16, 0.1], [-15, -1, -56, 33, 15, -0.06], [20, -7, 56, 30, 13.5, 0.08], [-4, -12, -26, 31, 14, 0.06], [4, 12, 86, 27, 12.5, -0.05]] },
+      { stem: "M0,22 L0,-12", leaves: [[0, -10, -6, 35, 16.5, 0], [-10, 0, -52, 32, 15, 0.08], [10, 0, 52, 32, 15, -0.08], [-12, 10, -96, 29, 13.5, 0], [12, 10, 96, 29, 13.5, 0], [0, 12, 172, 26, 12.5, 0]] },
+      { stem: "M0,24 Q0,2 0,-18 M0,4 L-12,-4 M0,4 L12,-4", leaves: [[0, -16, 2, 34, 15, 0.05], [-11, -3, -44, 28, 13, -0.06], [11, -3, 46, 28, 13, 0.06]] },
     ];
 
     specs.forEach((sp, idx) => {
-      const sym = svg("symbol", { id: `${uid}-oak-${idx}`, viewBox: "-56 -64 112 104", overflow: "visible" });
+      const sym = svg("symbol", { id: `${uid}-oak-${idx}`, viewBox: "-60 -68 120 112", overflow: "visible" });
       let leavesD = "", veinsD = "";
       for (const [lx, ly, a, l, w, asym] of sp.leaves) {
         leavesD += oakLeafD(lx, ly, a, l, w, asym);
-        veinsD += oakVeinD(lx, ly, a, l, w);
+        veinsD += oakVeinD(lx, ly, a, l, w, asym);
       }
       sym.append(
         svg("path", { d: leavesD, class: "oak-sym-leaf" }),
@@ -415,67 +444,107 @@
     });
   }
 
-  // Organic wide wavy roots (no sharp triangular spikes!), balanced centered trunk.
-  function drawTrunk(woodGroup, x, rootY, forkY, botHalfW, topHalfW, gradId) {
-    const groundY = rootY + 94;
+  // Unified bell-skirted sculpted 2.5D oak trunk + sinuous undulating roots (ZERO stick legs!).
+  function drawTrunk(woodGroup, x, rootY, forkY, botHalfW, topHalfW, uid) {
+    const gY = rootY + 108;
     const g = svg("g", { class: "wood-trunk-group" });
+    const grad = `${uid}-trunk`;
+    const bw = botHalfW;
+    const tw = topHalfW;
 
-    // Whisper-soft contact shadow beneath wavy roots.
+    // Whisper-soft contact ground shadow under rippling roots.
     g.append(svg("ellipse", {
-      cx: r1(x), cy: r1(groundY + 7), rx: r1(botHalfW * 2.45), ry: 9,
+      cx: r1(x), cy: r1(gY + 12), rx: r1(bw * 2.55), ry: 12,
       class: "wood-ground-shadow",
     }));
 
-    // Main sturdy slightly-curved oak trunk blending seamlessly into wavy spreading root lobes.
+    // Single continuous organic silhouette: curved crown shoulders -> sturdy waist ->
+    // wide sinuous bell-skirted buttress roots rippling naturally left & right!
     const trunkD =
-      `M${pt(x - botHalfW - 62, groundY + 4)}` +
-      `C${pt(x - botHalfW - 38, groundY - 4)} ${pt(x - botHalfW - 22, groundY - 22)} ${pt(x - botHalfW - 6, groundY - 40)}` +
-      `C${pt(x - botHalfW + 2, groundY - 56)} ${pt(x - botHalfW + 6, rootY + 18)} ${pt(x - topHalfW - 10, rootY - 12)}` +
-      `C${pt(x - topHalfW - 6, (rootY + forkY) * 0.52)} ${pt(x - topHalfW - 2, forkY + 26)} ${pt(x - topHalfW, forkY + 8)}` +
-      `Q${pt(x, forkY - 18)} ${pt(x + topHalfW, forkY + 8)}` +
-      `C${pt(x + topHalfW + 2, forkY + 26)} ${pt(x + topHalfW + 6, (rootY + forkY) * 0.52)} ${pt(x + topHalfW + 10, rootY - 12)}` +
-      `C${pt(x + botHalfW - 6, rootY + 18)} ${pt(x + botHalfW - 2, groundY - 56)} ${pt(x + botHalfW + 6, groundY - 40)}` +
-      `C${pt(x + botHalfW + 22, groundY - 22)} ${pt(x + botHalfW + 38, groundY - 4)} ${pt(x + botHalfW + 62, groundY + 4)}` +
-      // Organic wavy rounded root base edge!
-      `C${pt(x + botHalfW + 32, groundY + 12)} ${pt(x + botHalfW * 0.85, groundY - 4)} ${pt(x + botHalfW * 0.62, groundY + 9)}` +
-      `C${pt(x + botHalfW * 0.36, groundY + 16)} ${pt(x + 18, groundY - 4)} ${pt(x, groundY + 6)}` +
-      `C${pt(x - 18, groundY + 14)} ${pt(x - botHalfW * 0.36, groundY - 4)} ${pt(x - botHalfW * 0.62, groundY + 9)}` +
-      `C${pt(x - botHalfW * 0.85, groundY - 4)} ${pt(x - botHalfW - 32, groundY + 12)} ${pt(x - botHalfW - 62, groundY + 4)}Z`;
+      // Outer far-left sweeping root toe (rounded!)
+      `M${pt(x - bw * 2.42, gY + 8)}` +
+      `C${pt(x - bw * 2.08, gY - 2)} ${pt(x - bw * 1.78, gY - 2)} ${pt(x - bw * 1.48, gY - 14)}` +
+      `C${pt(x - bw * 1.18, gY - 26)} ${pt(x - bw * 0.98, gY - 58)} ${pt(x - tw - 14, rootY - 22)}` +
+      // Left waist up into flared crown shoulder
+      `C${pt(x - tw - 10, (rootY + forkY) * 0.56)} ${pt(x - tw - 26, forkY + 34)} ${pt(x - tw - 18, forkY + 12)}` +
+      `Q${pt(x - tw * 0.5, forkY - 18)} ${pt(x, forkY - 20)}` +
+      `Q${pt(x + tw * 0.5, forkY - 18)} ${pt(x + tw + 18, forkY + 12)}` +
+      // Right waist flaring down into right sweeping root
+      `C${pt(x + tw + 26, forkY + 34)} ${pt(x + tw + 10, (rootY + forkY) * 0.56)} ${pt(x + tw + 14, rootY - 22)}` +
+      `C${pt(x + bw * 0.98, gY - 58)} ${pt(x + bw * 1.18, gY - 26)} ${pt(x + bw * 1.48, gY - 14)}` +
+      `C${pt(x + bw * 1.78, gY - 2)} ${pt(x + bw * 2.08, gY - 2)} ${pt(x + bw * 2.42, gY + 8)}` +
+      // Undulating sculpted bottom root edge with deep organic arch hollows!
+      `C${pt(x + bw * 2.24, gY + 18)} ${pt(x + bw * 1.88, gY + 8)} ${pt(x + bw * 1.54, gY + 12)}` +
+      `C${pt(x + bw * 1.32, gY + 14)} ${pt(x + bw * 1.16, gY - 2)} ${pt(x + bw * 1.02, gY + 10)}` +
+      `C${pt(x + bw * 0.90, gY + 22)} ${pt(x + bw * 0.66, gY + 28)} ${pt(x + bw * 0.44, gY + 18)}` +
+      `C${pt(x + bw * 0.28, gY + 10)} ${pt(x + bw * 0.16, gY - 2)} ${pt(x + 2, gY + 10)}` +
+      `C${pt(x - 14, gY + 22)} ${pt(x - bw * 0.30, gY + 24)} ${pt(x - bw * 0.48, gY + 12)}` +
+      `C${pt(x - bw * 0.64, gY)} ${pt(x - bw * 0.78, gY + 18)} ${pt(x - bw * 1.04, gY + 24)}` +
+      `C${pt(x - bw * 1.24, gY + 28)} ${pt(x - bw * 1.38, gY + 4)} ${pt(x - bw * 1.62, gY + 10)}` +
+      `C${pt(x - bw * 1.92, gY + 16)} ${pt(x - bw * 2.24, gY + 18)} ${pt(x - bw * 2.42, gY + 8)}Z`;
 
-    g.append(svg("path", { class: "wood-log", d: trunkD, fill: `url(#${gradId})` }));
+    // Clip ALL interior shading, bark furrows, sunlit ridges & knots strictly inside the trunk silhouette!
+    const clipId = `${uid}-trunk-clip`;
+    const clip = svg("clipPath", { id: clipId });
+    clip.append(svg("path", { d: trunkD }));
+    g.append(clip);
 
-    // Broad organic wavy lateral root shoulders (rounded soft ends, never sharp triangles!).
-    const wavyRoots = [
-      [[x - botHalfW * 0.72, groundY - 36], [x - botHalfW * 1.42, groundY - 22], [x - botHalfW * 1.98, groundY - 4], [x - botHalfW * 2.38, groundY + 4], 26, 5.5],
-      [[x - botHalfW * 0.42, groundY - 24], [x - botHalfW * 0.90, groundY - 6], [x - botHalfW * 1.18, groundY + 12], [x - botHalfW * 1.56, groundY + 14], 20, 5.0],
-      [[x + botHalfW * 0.72, groundY - 36], [x + botHalfW * 1.44, groundY - 22], [x + botHalfW * 2.00, groundY - 4], [x + botHalfW * 2.40, groundY + 4], 26, 5.5],
-      [[x + botHalfW * 0.42, groundY - 24], [x + botHalfW * 0.90, groundY - 6], [x + botHalfW * 1.18, groundY + 12], [x + botHalfW * 1.58, groundY + 14], 20, 5.0],
-    ];
-    for (const [p0, c1, c2, p3, w0, w1] of wavyRoots) {
-      g.append(svg("path", { class: "wood-log", d: taperedCubicPath(p0, c1, c2, p3, w0, w1, 14, true), fill: `url(#${gradId})` }));
-      g.append(svg("path", { class: "wood-grain-lit", d: barkGrainPath(p0, c1, c2, p3, w0, w1, 0.35) }));
-    }
+    g.append(svg("path", { class: "wood-log", d: trunkD, fill: `url(#${grad})` }));
 
-    // Subtle longitudinal bark grain lines (opacity 0.18-0.30).
-    const grainD = [
-      [-0.58, -0.56], [-0.28, -0.26], [0.16, 0.18], [0.50, 0.48],
-    ].map(([fBot, fTop]) =>
-      `M${pt(x + botHalfW * fBot, groundY - 6)}C${pt(x + botHalfW * fBot * 0.85, groundY - 38)} ${pt(x + topHalfW * fTop * 1.05, rootY - 12)} ${pt(x + topHalfW * fTop, forkY + 14)}`
-    ).join("");
-    const grainLit = [
-      [-0.42, -0.40], [0.34, 0.32],
-    ].map(([fBot, fTop]) =>
-      `M${pt(x + botHalfW * fBot, groundY - 10)}C${pt(x + botHalfW * fBot * 0.85, groundY - 40)} ${pt(x + topHalfW * fTop * 1.02, rootY - 10)} ${pt(x + topHalfW * fTop, forkY + 16)}`
-    ).join("");
-    g.append(
-      svg("path", { class: "wood-grain", d: grainD }),
-      svg("path", { class: "wood-grain-lit", d: grainLit }),
+    const detail = svg("g", { "clip-path": `url(#${clipId})` });
+    // Soft sculpted 2.5D shading: cool left shadow + warm right sunlit flank.
+    detail.append(
+      svg("path", {
+        class: "wood-trunk-shade",
+        d: `M${pt(x - bw * 1.48, gY - 2)}C${pt(x - bw * 0.92, gY - 38)} ${pt(x - tw - 12, forkY + 26)} ${pt(x - tw * 0.64, forkY)}L${pt(x - tw * 0.18, forkY)}C${pt(x - tw * 0.38, rootY)} ${pt(x - bw * 0.36, gY - 18)} ${pt(x - bw * 0.42, gY + 10)}Z`,
+      }),
+      svg("path", {
+        class: "wood-trunk-sun",
+        d: `M${pt(x + bw * 0.24, gY + 10)}C${pt(x + bw * 0.34, gY - 22)} ${pt(x + tw * 0.30, rootY)} ${pt(x + tw * 0.26, forkY - 4)}L${pt(x + tw * 0.86, forkY + 8)}C${pt(x + tw + 10, rootY)} ${pt(x + bw * 0.94, gY - 34)} ${pt(x + bw * 1.50, gY - 2)}Z`,
+      }),
     );
+
+    // Rich S-flowing 2.5D bark furrows curving naturally down into the wide wavy roots!
+    const rootFurrows = [
+      // Left sweeping root flow
+      `M${pt(x - tw * 0.82, forkY + 18)}C${pt(x - tw * 0.86, rootY - 16)} ${pt(x - bw * 0.96, gY - 36)} ${pt(x - bw * 2.02, gY + 6)}`,
+      `M${pt(x - tw * 0.58, forkY + 10)}C${pt(x - tw * 0.64, rootY - 12)} ${pt(x - bw * 0.72, gY - 28)} ${pt(x - bw * 1.24, gY + 16)}`,
+      `M${pt(x - tw * 0.36, forkY + 8)}C${pt(x - tw * 0.38, rootY + 4)} ${pt(x - bw * 0.42, gY - 20)} ${pt(x - bw * 0.56, gY + 10)}`,
+      // Soft center bark lines behind trunk name
+      `M${pt(x - tw * 0.14, forkY + 6)}C${pt(x - tw * 0.16, rootY)} ${pt(x - bw * 0.14, gY - 22)} ${pt(x - bw * 0.08, gY + 6)}`,
+      `M${pt(x + tw * 0.14, forkY + 6)}C${pt(x + tw * 0.18, rootY)} ${pt(x + bw * 0.18, gY - 24)} ${pt(x + bw * 0.34, gY + 10)}`,
+      // Right sweeping root flow
+      `M${pt(x + tw * 0.36, forkY + 8)}C${pt(x + tw * 0.42, rootY)} ${pt(x + bw * 0.54, gY - 22)} ${pt(x + bw * 0.88, gY + 16)}`,
+      `M${pt(x + tw * 0.60, forkY + 10)}C${pt(x + tw * 0.68, rootY - 12)} ${pt(x + bw * 0.82, gY - 28)} ${pt(x + bw * 1.48, gY + 6)}`,
+      `M${pt(x + tw * 0.82, forkY + 18)}C${pt(x + tw * 0.86, rootY - 16)} ${pt(x + bw * 1.02, gY - 36)} ${pt(x + bw * 2.04, gY + 6)}`,
+    ];
+    rootFurrows.forEach((d, idx) => {
+      const sw = idx === 0 || idx === 7 ? 2.6 : (idx === 3 || idx === 4 ? 1.25 : 2.1);
+      detail.append(svg("path", { class: "wood-bark-furrow", d, "stroke-width": String(sw) }));
+    });
+
+    // Paired warm sunlit bark crest ridges!
+    const rootRidges = [
+      `M${pt(x - tw * 0.72, forkY + 20)}C${pt(x - tw * 0.74, rootY - 14)} ${pt(x - bw * 0.82, gY - 32)} ${pt(x - bw * 1.76, gY + 2)}`,
+      `M${pt(x - tw * 0.46, forkY + 12)}C${pt(x - tw * 0.48, rootY - 4)} ${pt(x - bw * 0.52, gY - 24)} ${pt(x - bw * 0.92, gY + 14)}`,
+      `M${pt(x + tw * 0.46, forkY + 12)}C${pt(x + tw * 0.52, rootY - 4)} ${pt(x + bw * 0.64, gY - 24)} ${pt(x + bw * 1.12, gY + 14)}`,
+      `M${pt(x + tw * 0.70, forkY + 20)}C${pt(x + tw * 0.74, rootY - 14)} ${pt(x + bw * 0.90, gY - 32)} ${pt(x + bw * 1.78, gY + 2)}`,
+    ];
+    for (const d of rootRidges) detail.append(svg("path", { class: "wood-bark-ridge", d, "stroke-width": "1.6" }));
+
+    // Subtle dark root-arch crevice shadows & sculpted wood knots.
+    detail.append(
+      svg("ellipse", { cx: r1(x - bw * 0.72), cy: r1(gY + 10), rx: 14, ry: 5, class: "wood-knot" }),
+      svg("ellipse", { cx: r1(x + bw * 0.62), cy: r1(gY + 11), rx: 13, ry: 4.5, class: "wood-knot" }),
+      svg("ellipse", { cx: r1(x - bw * 0.36), cy: r1(gY - 18), rx: 5, ry: 8.5, class: "wood-knot" }),
+      svg("path", { class: "wood-knot-ring", d: `M${pt(x - bw * 0.48, gY - 18)}Q${pt(x - bw * 0.36, gY - 32)} ${pt(x - bw * 0.24, gY - 16)}` }),
+    );
+    g.append(detail);
+
     woodGroup.append(g);
-    return { groundY, forkY, botHalfW, topHalfW };
+    return { groundY: gY, forkY, botHalfW: bw, topHalfW: tw };
   }
 
-  // Strictly planar Weighted Angular Wedge Radial Layout (`θ ∈ [-165°, -15°]`).
   function layout(model, state, narrow, full = false, K = root.FTKinship) {
     const visible = new Map();
     const parents = new Map();
@@ -494,7 +563,6 @@
       const d = depths.get(id);
       for (const kid of rawKids) {
         const kidId = String(kid.id);
-        // Deduplicate strictly by ID (different relatives sharing the same name stay!).
         if (visited.has(kidId)) continue;
         visited.add(kidId);
         kids.push(kid);
@@ -529,12 +597,11 @@
       }
     }
 
-    // Rule 1: Subtree weight includes daughter padding so neighbors always leave room!
     const daughterPad = (id) => {
       const ds = daughtersOf.get(id) || [];
       if (!ds.length) return 0;
       const maxW = Math.max(...ds.map((k) => metrics.get(String(k.id))?.w || 64));
-      return Math.min(220, maxW * 1.15 + ds.length * 14);
+      return Math.min(230, maxW * 1.15 + ds.length * 16);
     };
 
     const branchLenBase = new Map();
@@ -547,22 +614,22 @@
       const m = metrics.get(id);
       const conts = continuersOf.get(id) || [];
       const ds = daughtersOf.get(id) || [];
-      const [w0, w1] = branchWidths(d, m.fs, conts.length > 0);
+      const [w0, w1] = branchWidths(d, m.fs, conts.length);
       branchW.set(id, [w0, w1]);
-      // Exact dynamic branch length formula from spec + room along branch for daughters!
-      const minLen = d === 1 ? 185 : d === 2 ? 158 : d === 3 ? 136 : 118;
-      const daughterLen = ds.length ? Math.ceil(ds.length / 2) * 44 + 78 + m.nameW * 0.35 : 0;
-      branchLenBase.set(id, Math.max(minLen, m.nameW + m.counterW + 56, daughterLen));
+      // Extra breathing length when peeling >=3 children off the upper flank!
+      const forkExtra = conts.length >= 4 ? 46 : conts.length === 3 ? 26 : 0;
+      const minLen = (d === 1 ? 196 : d === 2 ? 168 : d === 3 ? 142 : 120) + forkExtra;
+      const daughterLen = ds.length ? Math.ceil(ds.length / 2) * 44 + 84 + m.nameW * 0.35 : 0;
+      branchLenBase.set(id, Math.max(minLen, m.nameW + m.counterW + 64 + forkExtra, daughterLen));
 
-      let w = w0 + 26 + daughterPad(id);
-      for (const c of conts) w += subtreeWeight.get(String(c.id)) || 60;
+      let w = w0 + 30 + daughterPad(id);
+      for (const c of conts) w += subtreeWeight.get(String(c.id)) || 62;
       subtreeWeight.set(id, w);
     }
 
     const rootConts = continuersOf.get(model.layoutRootId) || [];
     const rootM = metrics.get(model.layoutRootId);
 
-    // Optional hub on upper trunk when a single dominant child carries almost the whole default tree.
     let hubId = null;
     if (rootConts.length >= 1 && totalNodes <= 52) {
       const ranked = rootConts
@@ -576,13 +643,12 @@
 
     const hubM = hubId ? metrics.get(hubId) : null;
     const trunkTopHalfW = hubM
-      ? Math.max(32, Math.min(54, hubM.w * 0.54))
-      : Math.max(30, Math.min(48, rootM.w * 0.44));
-    const trunkBotHalfW = Math.max(46, Math.min(68, Math.max(trunkTopHalfW + 10, rootM.w * 0.58)));
-    const hubY = hubId ? -(narrow ? 88 : 96) : 0;
-    const trunkForkY = hubId ? hubY - 26 : -(narrow ? 96 : 108);
+      ? Math.max(46, Math.min(68, hubM.w * 0.56))
+      : Math.max(44, Math.min(62, rootM.w * 0.50));
+    const trunkBotHalfW = Math.max(66, Math.min(88, Math.max(trunkTopHalfW + 18, rootM.w * 0.64)));
+    const hubY = hubId ? -(narrow ? 94 : 104) : 0;
+    const trunkForkY = hubId ? hubY - 34 : -(narrow ? 104 : 118);
 
-    // Collect top-level crown children departing directly from (0, trunkForkY).
     const crownRoots = [];
     for (const k of rootConts) {
       const kidId = String(k.id);
@@ -593,31 +659,30 @@
       }
     }
 
-    // Rule 2 & 3: Solve exact radial scale `rScale` so ALL angular wedges fit inside 150°
-    // with strictly disjoint sectors (even when ALL 629 nodes are expanded simultaneously!).
     const radiusAt = new Map();
     const needRad = new Map();
     const computeRadiiAndNeeds = (rScale, rBase) => {
       radiusAt.clear();
       needRad.clear();
-      const setR = (id, rParent) => {
-        const len = branchLenBase.get(id) * (id === model.layoutRootId || id === hubId ? 1 : rScale);
-        const r = rParent + len;
+      const setR = (id, rParent, sibIdx, sibCount) => {
+        const baseL = branchLenBase.get(id) * (id === model.layoutRootId || id === hubId ? 1 : rScale);
+        const stagger = sibCount >= 3 && rScale <= 1.6 ? (sibIdx % 2 === 1 ? 20 : -10) : 0;
+        const r = rParent + Math.max(108, baseL + stagger);
         radiusAt.set(id, r);
-        for (const c of continuersOf.get(id) || []) setR(String(c.id), r);
+        const kids = continuersOf.get(id) || [];
+        kids.forEach((c, idx) => setR(String(c.id), r, idx, kids.length));
       };
       radiusAt.set(model.layoutRootId, 0);
       if (hubId) radiusAt.set(hubId, 0);
-      for (const cid of crownRoots) setR(cid, rBase);
+      crownRoots.forEach((cid, idx) => setR(cid, rBase, idx, crownRoots.length));
 
       const calcNeed = (id, rParent) => {
         const r = radiusAt.get(id);
-        const rMid = Math.max(85, (rParent + r) * 0.5);
-        const [w0] = branchW.get(id) || [20];
+        const rMid = Math.max(92, (rParent + r) * 0.54);
+        const [w0] = branchW.get(id) || [22];
         const ds = daughtersOf.get(id) || [];
-        // Pixel width reserved along the arc for this branch + its attached daughters!
-        const sidePad = ds.length ? Math.min(185, 62 + Math.ceil(ds.length / 2) * 32) : 0;
-        const selfPx = w0 + 18 + sidePad;
+        const sidePad = ds.length ? Math.min(188, 60 + Math.ceil(ds.length / 2) * 32) : 0;
+        const selfPx = w0 + 24 + sidePad;
         const selfRad = selfPx / rMid;
         let childSum = 0;
         for (const c of continuersOf.get(id) || []) childSum += calcNeed(String(c.id), r);
@@ -630,11 +695,10 @@
       return total;
     };
 
-    const usableSpan = TOTAL_SPAN - 0.04; // leave subtle crisp rim margins
+    const usableSpan = TOTAL_SPAN - 0.04;
     let rScale = 1.0;
     let totalNeed = computeRadiiAndNeeds(rScale, 0);
     if (totalNeed > usableSpan) {
-      // Binary search smallest rScale >= 1.0 that guarantees EVERY wedge gets its full angular need!
       let lo = 1.0, hi = Math.max(2.0, (totalNeed / usableSpan) * 1.6);
       while (computeRadiiAndNeeds(hi, 0) > usableSpan && hi < 24) hi *= 1.5;
       for (let i = 0; i < 18; i++) {
@@ -646,8 +710,7 @@
       totalNeed = computeRadiiAndNeeds(rScale, 0);
     }
 
-    // Center the fan cleanly around -90° (straight UP) while keeping all angles strictly in [-165°, -15°]!
-    const fanSpan = Math.min(usableSpan, Math.max(totalNeed * 1.16, crownRoots.length <= 3 ? 1.55 : usableSpan));
+    const fanSpan = Math.min(usableSpan, Math.max(totalNeed * 1.18, crownRoots.length <= 3 ? 1.62 : usableSpan));
     const fanCenter = -Math.PI / 2;
     const fanStart = Math.max(THETA_MIN, fanCenter - fanSpan * 0.5);
     const fanEnd = Math.min(THETA_MAX, fanCenter + fanSpan * 0.5);
@@ -655,20 +718,28 @@
     const positions = new Map();
     const wedgeOf = new Map();
     const curves = new Map();
+    const forkHubs = [];
 
-    // Root & optional hub stand dead-center on the sturdy oak trunk.
     positions.set(model.layoutRootId, { x: 0, y: 0, depth: 0, weight: subtreeWeight.get(model.layoutRootId) || 1, isContinuer: true });
     if (hubId) {
       positions.set(hubId, { x: 0, y: hubY, depth: 1, weight: subtreeWeight.get(hubId) || 1, parentId: model.layoutRootId, isHub: true, isContinuer: true });
     }
+    forkHubs.push({ x: 0, y: trunkForkY, r: trunkTopHalfW * 0.85 });
 
-    // Strictly monotonic angular wedge subdivision + polar S-curved cubic Bezier generation!
-    const allocate = (kidIds, a0, a1, pPos, rParent, parentId, isPrimary) => {
+    // Strictly monotonic angular wedge allocation with organic STAGGERED FLANK FORKS!
+    // When a parent has >= 3 children, outer siblings peel gracefully off the parent's upper flank
+    // (t = 0.78..0.98) instead of exploding like rigid rake spokes from a single pixel!
+    const allocate = (kidIds, a0, a1, pCurve, pPos, rParent, parentId, isPrimary, parentAng, parentW1) => {
       if (!kidIds.length) return;
       const sumNeed = kidIds.reduce((s, id) => s + (needRad.get(id) || 0.08), 0) || 1;
       const avail = a1 - a0;
       const slack = Math.max(0, avail - sumNeed);
+      if (!isPrimary && kidIds.length >= 2) forkHubs.push({ x: pPos[0], y: pPos[1], r: Math.max(26, parentW1 * 1.15) });
+
       let cursor = a0;
+      const nKids = kidIds.length;
+      const midIdx = (nKids - 1) * 0.5;
+
       kidIds.forEach((kidId, idx) => {
         const nr = needRad.get(kidId) || 0.08;
         const share = nr + slack * (nr / sumNeed);
@@ -678,13 +749,11 @@
         wedgeOf.set(kidId, [w0Ang, w1Ang]);
 
         let theta = (w0Ang + w1Ang) * 0.5;
-        // Gently nudge away from exact -90° vertical if space inside the wedge permits (easier reading!).
         const vert = -Math.PI / 2;
-        if (Math.abs(theta - vert) < 0.095 && share > 0.24) {
-          theta = theta <= vert ? vert - 0.11 : vert + 0.11;
+        if (Math.abs(theta - vert) < 0.11 && share > 0.25) {
+          theta = theta <= vert ? vert - 0.12 : vert + 0.12;
         }
         const r = radiusAt.get(kidId);
-        // Subtle radial end coordinate strictly from polar wedge center (0, trunkForkY).
         const ex = r * Math.cos(theta);
         const ey = trunkForkY + r * Math.sin(theta);
         positions.set(kidId, {
@@ -697,21 +766,49 @@
           r,
         });
 
-        // Origin point: primary boughs peel cleanly from the centered trunk shoulder.
-        const sx = isPrimary ? Math.cos(theta) * Math.min(trunkTopHalfW * 0.42, 16) : pPos[0];
-        const sy = isPrimary ? trunkForkY + 6 + Math.abs(Math.sin(theta)) * 4 : pPos[1];
+        let sx, sy, localRStart;
+        if (isPrimary) {
+          const u = Math.cos(theta);
+          sx = u * Math.min(trunkTopHalfW * 0.72, 42);
+          sy = trunkForkY + 28 * (u * u) + 6;
+          localRStart = Math.min(36, Math.hypot(sx, sy - trunkForkY));
+        } else if (nKids >= 3 && pCurve) {
+          // Staggered organic peel along parent's upper flank (strictly past parent text zone!).
+          const dist = Math.abs(idx - midIdx) / Math.max(1, midIdx);
+          const tFork = 1.0 - dist * 0.20;
+          const fp = cubicPoint(pCurve.p0, pCurve.c1, pCurve.c2, pCurve.p3, tFork);
+          const ft = cubicTangent(pCurve.p0, pCurve.c1, pCurve.c2, pCurve.p3, tFork);
+          const fl = Math.hypot(ft[0], ft[1]) || 1;
+          const rnx = -ft[1] / fl, rny = ft[0] / fl;
+          const sideFrac = (idx - midIdx) / Math.max(1, midIdx);
+          const latOff = sideFrac * Math.min(parentW1 * 0.42, 12);
+          sx = fp[0] + rnx * latOff;
+          sy = fp[1] + rny * latOff;
+          localRStart = Math.hypot(sx, sy - trunkForkY);
+        } else if (nKids === 2) {
+          const frac = idx === 0 ? -0.32 : 0.32;
+          const rnx = -Math.sin(parentAng), rny = Math.cos(parentAng);
+          sx = pPos[0] + rnx * frac * Math.min(parentW1 * 0.6, 14);
+          sy = pPos[1] + rny * frac * Math.min(parentW1 * 0.6, 14);
+          localRStart = rParent;
+        } else {
+          sx = pPos[0];
+          sy = pPos[1];
+          localRStart = rParent;
+        }
 
-        // Polar monotonic control points strictly inside child's wedge [w0Ang, w1Ang]
-        // with graceful S-curve inflection -> ZERO crossings mathematically guaranteed!
-        const rP = isPrimary ? 0 : rParent;
-        const pTheta = isPrimary ? theta : Math.atan2(pPos[1] - trunkForkY, pPos[0]);
+        // Flowing organic S-curves strictly inside child's wedge [w0Ang, w1Ang].
+        const pTheta = isPrimary ? theta : Math.atan2(sy - trunkForkY, sx);
         const rnd = randomFor(parentId + ">" + kidId);
-        const sAmp = Math.min(share * 0.16, 0.045) * (idx % 2 === 0 ? 1 : -1) * (0.75 + rnd() * 0.35);
-        const c1R = rP + (r - rP) * 0.34;
-        const c2R = rP + (r - rP) * 0.68;
-        const clampW = (a) => Math.max(w0Ang + 0.002, Math.min(w1Ang - 0.002, a));
-        const c1A = isPrimary ? clampW(theta + sAmp) : clampW(pTheta + (theta - pTheta) * 0.35 + sAmp);
-        const c2A = clampW(theta - sAmp * 0.65);
+        const lowSweep = isPrimary ? Math.pow(Math.abs(Math.cos(theta)), 1.5) : 0;
+        const sAmp = Math.min(share * 0.25, 0.075) * (idx % 2 === 0 ? 1 : -1) * (0.80 + rnd() * 0.32);
+        const clampW = (a) => Math.max(w0Ang + 0.003, Math.min(w1Ang - 0.003, a));
+
+        const blendP = isPrimary ? theta - lowSweep * 0.09 * Math.sign(Math.cos(theta)) : pTheta + (theta - pTheta) * 0.28;
+        const c1R = localRStart + (r - localRStart) * 0.34;
+        const c2R = localRStart + (r - localRStart) * 0.68;
+        const c1A = clampW(blendP + sAmp);
+        const c2A = clampW(theta - sAmp * 0.62);
 
         const p0 = [sx, sy];
         const c1 = [c1R * Math.cos(c1A), trunkForkY + c1R * Math.sin(c1A)];
@@ -720,25 +817,25 @@
 
         const center = centerlinePath(p0, c1, c2, p3);
         const m = metrics.get(kidId);
-        const [bw0, bw1] = branchW.get(kidId) || [20, 15];
+        const [bw0, bw1] = branchW.get(kidId) || [22, 16];
+        const kids = (continuersOf.get(kidId) || []).map((k) => String(k.id));
 
-        // Place uppercase text centered smoothly along the outer usable portion of the branch
-        // with counter button immediately after the name (never squeezing letters!).
         const totalL = center.sampled.length;
         const halfTextBlock = (m.nameW + (m.canFold ? m.gap + m.counterW : 0)) * 0.5;
-        // Put name slightly outward (around 58%-66%) so trunk junctions stay airy and clean.
-        const frac = isPrimary ? 0.58 : 0.60;
+        // Reserve clear upper flank when >=3 children peel off at t = 0.80..1.0!
+        const frac = kids.length >= 3 ? 0.45 : isPrimary ? 0.52 : 0.48;
+        const maxS = kids.length >= 3 ? totalL * 0.72 - halfTextBlock : totalL - halfTextBlock - 18;
         let sCenter = totalL * frac;
-        sCenter = Math.max(halfTextBlock + 10, Math.min(totalL - halfTextBlock - 10, sCenter));
-        const sName = center.reverse
-          ? sCenter - (m.canFold ? (m.gap + m.counterW) * 0.5 : 0)
-          : sCenter - (m.canFold ? (m.gap + m.counterW) * 0.5 : 0);
+        sCenter = Math.max(halfTextBlock + 14, Math.min(Math.max(halfTextBlock + 14, maxS), sCenter));
+        const sName = sCenter - (m.canFold ? (m.gap + m.counterW) * 0.5 : 0);
         const namePt = pointAtArc(center.sampled, sName);
         const sBtn = sName + m.nameW * 0.5 + m.gap + m.counterW * 0.5;
-        const btnPt = m.canFold ? pointAtArc(center.sampled, Math.min(totalL - 8, sBtn)) : null;
+        const btnPt = m.canFold ? pointAtArc(center.sampled, Math.min(totalL - 12, sBtn)) : null;
 
+        const outAng = Math.atan2(p3[1] - c2[1], p3[0] - c2[0]);
+        const myCurve = { p0, c1, c2, p3 };
         curves.set(kidId, {
-          curve: { p0, c1, c2, p3 },
+          curve: myCurve,
           center,
           w0: bw0,
           w1: bw1,
@@ -749,21 +846,19 @@
           parentId,
           theta,
           r,
+          outAng,
+          childCount: kids.length,
           wedge: [w0Ang, w1Ang],
-          hasMore: (continuersOf.get(kidId) || []).length > 0,
+          hasMore: kids.length > 0,
         });
 
-        allocate(
-          (continuersOf.get(kidId) || []).map((k) => String(k.id)),
-          w0Ang, w1Ang,
-          p3, r, kidId, false,
-        );
+        allocate(kids, w0Ang, w1Ang, myCurve, p3, r, kidId, false, outAng, bw1);
       });
     };
 
-    allocate(crownRoots, fanStart, fanEnd, [0, trunkForkY], 0, hubId || model.layoutRootId, true);
+    allocate(crownRoots, fanStart, fanEnd, null, [0, trunkForkY], 0, hubId || model.layoutRootId, true, -Math.PI / 2, trunkTopHalfW * 2);
 
-    // Rule 4: Place every DAUGHTER pill ONLY beside her own father's branch segment!
+    // Place every DAUGHTER pill hugging her own father's branch segment.
     const daughterMeta = new Map();
     const trunkDaughters = [];
     for (const dKid of daughtersOf.get(model.layoutRootId) || []) trunkDaughters.push({ kid: dKid, fatherId: model.layoutRootId });
@@ -774,12 +869,12 @@
       const m = metrics.get(id);
       const side = idx % 2 === 0 ? -1 : 1;
       const tier = Math.floor(idx / 2);
-      const y = (hubId ? hubY * 0.45 : -28) - tier * (m.h + 10);
-      const ax = side * (trunkBotHalfW * 0.85);
-      const ay = y + 4;
-      const px = side * (trunkBotHalfW + 18 + m.w * 0.5 + (tier % 2) * 8);
+      const y = (hubId ? hubY * 0.44 : -34) - tier * (m.h + 11);
+      const ax = side * (trunkBotHalfW * 0.88);
+      const ay = y + 5;
+      const px = side * (trunkBotHalfW + 14 + m.w * 0.5 + (tier % 2) * 8);
       positions.set(id, { x: px, y, depth: depths.get(id) || 1, parentId: it.fatherId, isDaughter: true });
-      daughterMeta.set(id, { fatherId: it.fatherId, ax, ay, side });
+      daughterMeta.set(id, { fatherId: it.fatherId, ax, ay, side, isTrunk: true });
     });
 
     for (const [fatherId, dKids] of daughtersOf) {
@@ -787,25 +882,23 @@
       const fc = curves.get(fatherId);
       if (!fc) continue;
       const n = dKids.length;
-      const [bw0] = branchW.get(fatherId) || [22];
+      const [bw0] = branchW.get(fatherId) || [24];
       dKids.forEach((kid, idx) => {
         const id = String(kid.id);
         const m = metrics.get(id);
-        const frac = n === 1 ? 0.56 : 0.28 + (idx / (n - 1)) * 0.52;
+        const frac = n === 1 ? 0.48 : 0.22 + (idx / (n - 1)) * 0.50;
         const ap = pointAtArc(fc.center.sampled, fc.center.sampled.length * frac);
-        // Perpendicular normal offset alternating on left/right sides of father's branch!
         let nx = -Math.sin(ap.ang), ny = Math.cos(ap.ang);
         if (ny > 0) { nx = -nx; ny = -ny; }
         const sideSign = idx % 2 === 0 ? 1 : -1;
-        const off = bw0 * 0.5 + m.h * 0.5 + 22 + Math.floor(idx / 2) * 8;
+        const off = bw0 * 0.5 + m.h * 0.5 + 22 + Math.floor(idx / 2) * 10;
         const px = ap.x + nx * sideSign * off;
         const py = ap.y + ny * sideSign * off;
         positions.set(id, { x: px, y: py, depth: depths.get(id) || 2, parentId: fatherId, isDaughter: true });
-        daughterMeta.set(id, { fatherId, ax: ap.x, ay: ap.y, side: Math.sign(px - ap.x) || 1 });
+        daughterMeta.set(id, { fatherId, ax: ap.x, ay: ap.y, side: Math.sign(px - ap.x) || 1, isTrunk: false });
       });
     }
 
-    // Partners stay attached cleanly next to their host node.
     const hostSide = new Map();
     for (const pr of partnerIds) {
       if (!hostSide.has(pr.hostId)) hostSide.set(pr.hostId, (positions.get(pr.hostId)?.x || 0) < 0 ? -1 : 1);
@@ -829,7 +922,7 @@
     };
     syncPartners();
 
-    // Light collision avoidance ONLY on daughter oval pills (never touches main branches!).
+    // Multi-segment curved-branch OBBs with generous text-channel clearance!
     const makeOBB = (cx, cy, ang, hl, ht) => ({
       cx, cy, ux: Math.cos(ang), uy: Math.sin(ang), nx: -Math.sin(ang), ny: Math.cos(ang), hl, ht,
     });
@@ -843,48 +936,76 @@
       return true;
     };
     const branchOBBs = [
-      makeOBB(0, 0, 0, trunkBotHalfW + 8, rootM.h * 0.5 + 8),
+      makeOBB(0, 0, 0, trunkBotHalfW + 8, rootM.h * 0.5 + 12),
     ];
-    if (hubId && hubM) branchOBBs.push(makeOBB(0, hubY, 0, trunkTopHalfW + 8, hubM.h * 0.5 + 8));
+    if (hubId && hubM) branchOBBs.push(makeOBB(0, hubY, 0, trunkTopHalfW + 8, hubM.h * 0.5 + 12));
     for (const [, info] of curves) {
-      const mPt = pointAtArc(info.center.sampled, info.center.sampled.length * 0.5);
-      branchOBBs.push(makeOBB(mPt.x, mPt.y, mPt.ang, info.center.sampled.length * 0.48, info.w0 * 0.5 + 6));
+      const len = info.center.sampled.length;
+      const segs = 4;
+      const segL = len / segs;
+      for (let s = 0; s < segs; s++) {
+        const f = (s + 0.5) / segs;
+        const mPt = pointAtArc(info.center.sampled, len * f);
+        const wHere = info.w0 + (info.w1 - info.w0) * f;
+        branchOBBs.push(makeOBB(mPt.x, mPt.y, mPt.ang, segL * 0.56, wHere * 0.5 + 11));
+      }
     }
 
     const daughterIds = [...positions.keys()].filter((id) => positions.get(id).isDaughter && !positions.get(id).partnerId);
-    for (let pass = 0; pass < 90; pass++) {
-      let moved = false;
-      for (const id of daughterIds) {
-        const p = positions.get(id), m = metrics.get(id);
-        const dObb = makeOBB(p.x, p.y, 0, m.w * 0.5 + 5, m.h * 0.5 + 5);
-        for (const bo of branchOBBs) {
-          if (!obbHit(dObb, bo)) continue;
-          const vx = p.x - bo.cx, vy = p.y - bo.cy;
-          const d = Math.hypot(vx, vy) || 1;
-          p.x += (vx / d) * 6;
-          p.y += (vy / d) * 6;
-          moved = true;
+    const pushFromBranches = (id) => {
+      const p = positions.get(id), m = metrics.get(id);
+      const dm = daughterMeta.get(id);
+      if (dm?.isTrunk) return false;
+      let hit = false;
+      for (const fh of forkHubs) {
+        const vx = p.x - fh.x, vy = p.y - fh.y;
+        const dist = Math.hypot(vx, vy) || 1;
+        const need = fh.r + m.h * 0.5 + 16;
+        if (dist < need) {
+          const push = (need - dist) * 0.5;
+          p.x += (vx / dist) * push;
+          p.y += (vy / dist) * push;
+          hit = true;
         }
       }
+      const dObb = makeOBB(p.x, p.y, 0, m.w * 0.5 + 6, m.h * 0.5 + 6);
+      for (const bo of branchOBBs) {
+        if (!obbHit(dObb, bo)) continue;
+        // Escape cleanly perpendicular to the branch so pills pop into open green space!
+        const dx = p.x - bo.cx, dy = p.y - bo.cy;
+        const sideDot = dx * bo.nx + dy * bo.ny;
+        const sign = sideDot === 0 ? (dm?.side || 1) : Math.sign(sideDot);
+        p.x += bo.nx * sign * 8;
+        p.y += bo.ny * sign * 8;
+        hit = true;
+      }
+      return hit;
+    };
+
+    for (let pass = 0; pass < 100; pass++) {
+      let moved = false;
+      for (const id of daughterIds) if (pushFromBranches(id)) moved = true;
       daughterIds.sort((a, b) => positions.get(a).x - positions.get(b).x);
       for (let i = 0; i < daughterIds.length; i++) {
         const idA = daughterIds[i], pA = positions.get(idA), mA = metrics.get(idA);
         for (let j = i + 1; j < daughterIds.length; j++) {
           const idB = daughterIds[j], pB = positions.get(idB), mB = metrics.get(idB);
-          const reqX = (mA.w + mB.w) * 0.5 + 8;
+          const reqX = (mA.w + mB.w) * 0.5 + 11;
           const dx = pB.x - pA.x;
-          if (dx >= reqX + 80) break;
+          if (dx >= reqX + 120) break;
           if (dx >= reqX) continue;
-          const reqY = (mA.h + mB.h) * 0.5 + 8;
+          const reqY = (mA.h + mB.h) * 0.5 + 10;
           const dy = pB.y - pA.y;
           if (Math.abs(dy) >= reqY) continue;
           const ox = reqX - Math.abs(dx), oy = reqY - Math.abs(dy);
-          if (ox / reqX < oy / reqY) {
+          const aT = daughterMeta.get(idA)?.isTrunk, bT = daughterMeta.get(idB)?.isTrunk;
+          if (ox / reqX < oy / reqY && !aT && !bT) {
             const s = dx === 0 ? (i < j ? 1 : -1) : Math.sign(dx);
             pA.x -= s * ox * 0.5; pB.x += s * ox * 0.5;
           } else {
             const s = dy === 0 ? (pA.y <= pB.y ? 1 : -1) : Math.sign(dy);
-            pA.y -= s * oy * 0.5; pB.y += s * oy * 0.5;
+            if (!aT) pA.y -= s * oy * (bT ? 1 : 0.5);
+            if (!bT) pB.y += s * oy * (aT ? 1 : 0.5);
           }
           moved = true;
         }
@@ -893,39 +1014,37 @@
       if (!moved) break;
     }
 
-    // Keep non-trunk daughters above the trunk base BEFORE final separation so clamping
-    // never squashes two sisters back onto the exact same Y row!
     for (const id of daughterIds) {
       const dm = daughterMeta.get(id);
-      if (dm && dm.fatherId !== model.layoutRootId && dm.fatherId !== hubId) {
+      if (dm && !dm.isTrunk) {
         const p = positions.get(id);
         if (p.y > trunkForkY + 2) p.y = trunkForkY + 2;
       }
     }
 
-    // Pure final daughter-to-daughter separation pass so NO two pills ever touch
-    // (including sisters from adjacent fathers like Vardanush & Siranush!).
-    for (let pass = 0; pass < 60; pass++) {
+    // Final joint separation keeping pills clear of BOTH neighbor pills AND branch names!
+    for (let pass = 0; pass < 75; pass++) {
       let moved = false;
+      for (const id of daughterIds) if (pushFromBranches(id)) moved = true;
       daughterIds.sort((a, b) => positions.get(a).x - positions.get(b).x);
       for (let i = 0; i < daughterIds.length; i++) {
         const idA = daughterIds[i], pA = positions.get(idA), mA = metrics.get(idA);
         for (let j = i + 1; j < daughterIds.length; j++) {
           const idB = daughterIds[j], pB = positions.get(idB), mB = metrics.get(idB);
-          const reqX = (mA.w + mB.w) * 0.5 + 10;
+          const reqX = (mA.w + mB.w) * 0.5 + 11;
           const dx = pB.x - pA.x;
-          if (dx >= reqX + 80) break;
+          if (dx >= reqX + 120) break;
           if (dx >= reqX) continue;
-          const reqY = (mA.h + mB.h) * 0.5 + 9;
+          const reqY = (mA.h + mB.h) * 0.5 + 10;
           const dy = pB.y - pA.y;
           if (Math.abs(dy) >= reqY) continue;
           const ox = reqX - Math.abs(dx), oy = reqY - Math.abs(dy);
-          if (Math.abs(pA.x) < 130 || ox / reqX >= oy / reqY) {
-            const s = dy === 0 ? (pA.y <= pB.y ? 1 : -1) : Math.sign(dy);
+          const s = dy === 0 ? (pA.y <= pB.y ? 1 : -1) : Math.sign(dy);
+          if (Math.abs(pA.x) < 160 || ox / reqX >= oy / reqY) {
             pA.y -= s * oy * 0.52; pB.y += s * oy * 0.52;
           } else {
-            const s = dx === 0 ? (i < j ? 1 : -1) : Math.sign(dx);
-            pA.x -= s * ox * 0.52; pB.x += s * ox * 0.52;
+            const sx = dx === 0 ? (i < j ? 1 : -1) : Math.sign(dx);
+            pA.x -= sx * ox * 0.52; pB.x += sx * ox * 0.52;
           }
           moved = true;
         }
@@ -934,43 +1053,44 @@
       if (!moved) break;
     }
 
-    // Re-snap every daughter twig root strictly onto the nearest point on her father's branch curve!
     for (const [id, dm] of daughterMeta) {
+      if (dm.isTrunk) continue;
       const fc = curves.get(dm.fatherId);
       if (!fc) continue;
       const p = positions.get(id);
       let bestD = Infinity, bestPt = null;
-      for (const sp of fc.center.sampled.pts) {
+      const pts = fc.center.sampled.pts;
+      for (let i = 2; i < pts.length - 2; i++) {
+        const sp = pts[i];
         const d = (sp.x - p.x) ** 2 + (sp.y - p.y) ** 2;
         if (d < bestD) { bestD = d; bestPt = sp; }
       }
       if (bestPt) { dm.ax = bestPt.x; dm.ay = bestPt.y; dm.side = Math.sign(p.x - bestPt.x) || dm.side; }
     }
 
-    // Dynamic canopy bounding box strictly from placed branch tips & daughter pills (NO fixed oval!).
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (const [id, p] of positions) {
       if (id === model.layoutRootId || id === hubId) continue;
       const dm = daughterMeta.get(id);
-      if (dm && (dm.fatherId === model.layoutRootId || dm.fatherId === hubId)) continue;
+      if (dm?.isTrunk) continue;
       const m = metrics.get(id);
-      minX = Math.min(minX, p.x - (m.isDaughter ? m.w * 0.5 : 44));
-      maxX = Math.max(maxX, p.x + (m.isDaughter ? m.w * 0.5 : 44));
-      minY = Math.min(minY, p.y - (m.isDaughter ? m.h * 0.5 : 48));
-      maxY = Math.max(maxY, p.y + (m.isDaughter ? m.h * 0.5 : 32));
+      minX = Math.min(minX, p.x - (m.isDaughter ? m.w * 0.5 : 54));
+      maxX = Math.max(maxX, p.x + (m.isDaughter ? m.w * 0.5 : 54));
+      minY = Math.min(minY, p.y - (m.isDaughter ? m.h * 0.5 : 58));
+      maxY = Math.max(maxY, p.y + (m.isDaughter ? m.h * 0.5 : 42));
     }
-    const padX = Math.max(88, Math.round(rScale * 58));
-    const padTop = Math.max(84, Math.round(rScale * 52));
-    const padBot = 46;
+    const padX = Math.max(114, Math.round(rScale * 68));
+    const padTop = Math.max(106, Math.round(rScale * 62));
+    const padBot = 58;
     const canopy = Number.isFinite(minX)
       ? {
           cx: (minX + maxX) * 0.5,
           cy: (minY - padTop + maxY + padBot) * 0.5,
-          rx: Math.max(280, (maxX - minX) * 0.5 + padX),
-          ry: Math.max(210, (maxY + padBot - (minY - padTop)) * 0.5),
+          rx: Math.max(310, (maxX - minX) * 0.5 + padX),
+          ry: Math.max(240, (maxY + padBot - (minY - padTop)) * 0.5),
           minX: minX - padX, maxX: maxX + padX, minY: minY - padTop, maxY: maxY + padBot,
         }
-      : { cx: 0, cy: -260, rx: 310, ry: 220, minX: -310, maxX: 310, minY: -480, maxY: -40 };
+      : { cx: 0, cy: -270, rx: 330, ry: 240, minX: -330, maxX: 330, minY: -510, maxY: -30 };
 
     const meta = {
       hubId, hubY, trunkForkY, trunkBotHalfW, trunkTopHalfW,
@@ -981,7 +1101,6 @@
     return { visible, positions, meta };
   }
 
-  // Clickable + N / − N counter pill embedded cleanly along branch tangent right after the name.
   function renderFoldPill(parent, x, y, angleDeg, m, id, name, toggle, printing, isTrunk) {
     if (!m.canFold || printing) return;
     const cw = m.counterW, ch = m.counterH;
@@ -1031,7 +1150,7 @@
       vp.append(svg("circle", { cx: 11, cy: 11, r: 9, class: "wood-dot" }), image);
       g.append(vp);
     } else {
-      g.append(svg("circle", { cx: r1(left + 11), cy: 0, r: 4.0, class: "wood-dot" }));
+      g.append(svg("circle", { cx: r1(left + 10.5), cy: 0, r: 3.8, class: "wood-dot" }));
     }
     g.append(svg("text", {
       class: "wood-name",
@@ -1052,15 +1171,15 @@
     return g;
   }
 
-  // Place 3-layer detailed oak-leaf twig <use> sprays organically around ALL branches & outer crown!
-  function buildLayeredFoliage(uid, curves, canopy, totalNodes, rnd, airLayer, deepLayer, midLayer) {
+  // 4-layer lush illustrated oak-leaf canopy (zero ellipses/circles, zero oval haze halo!).
+  function buildLayeredFoliage(uid, curves, canopy, totalNodes, rnd, airLayer, deepLayer, midLayer, frontLayer) {
     const placeUse = (layer, variant, x, y, rotDeg, scale, cls, opacity) => {
       const attrs = {
         href: `#${uid}-oak-${variant}`,
-        x: -56,
-        y: -64,
-        width: 112,
-        height: 104,
+        x: -60,
+        y: -68,
+        width: 120,
+        height: 112,
         class: cls,
         transform: `translate(${pt(x, y)}) rotate(${Math.round(rotDeg)}) scale(${Math.round(scale * 100) / 100})`,
       };
@@ -1068,59 +1187,68 @@
       layer.append(svg("use", attrs));
     };
 
-    const sprayScale = totalNodes > 250 ? 2.15 : totalNodes > 80 ? 1.72 : 1.12;
-    const stride = totalNodes > 350 ? 2 : 1;
-
-    // 1. Place oak sprays hugging every branch segment & terminal tip dynamically!
-    let idx = 0;
-    for (const [id, info] of curves) {
-      idx++;
-      const { curve, theta, hasMore } = info;
-      const isOuter = !hasMore;
-      const outDeg = (theta * 180) / Math.PI + 90;
-
-      if (idx % stride === 0) {
-        const mPt = cubicPoint(curve.p0, curve.c1, curve.c2, curve.p3, 0.52);
-        placeUse(deepLayer, (idx + 1) % 5, mPt[0] + (rnd() - 0.5) * 28, mPt[1] + (rnd() - 0.5) * 24, outDeg + (rnd() - 0.5) * 65, sprayScale * (1.36 + rnd() * 0.36), idx % 2 === 0 ? "oak-l-deep" : "oak-l-deep2");
-        placeUse(midLayer, (idx + 2) % 5, mPt[0] + (rnd() - 0.5) * 40, mPt[1] + (rnd() - 0.5) * 32, outDeg + (rnd() - 0.5) * 80, sprayScale * (1.06 + rnd() * 0.32), idx % 2 === 0 ? "oak-l-mid" : "oak-l-mid2");
-      }
-
-      if (isOuter) {
-        const [ex, ey] = curve.p3;
-        for (let k = -1; k <= 1; k++) {
-          const ang = outDeg + k * (26 + rnd() * 14);
-          const rad = ((ang - 90) * Math.PI) / 180;
-          const dist = (32 + rnd() * 34) * (totalNodes > 200 ? 1.45 : 1.05);
-          placeUse(airLayer, Math.floor(rnd() * 5), ex + Math.cos(rad) * dist, ey + Math.sin(rad) * dist, ang, sprayScale * (1.0 + rnd() * 0.32), "oak-l-air", 0.48 + rnd() * 0.22);
-          placeUse(midLayer, Math.floor(rnd() * 5), ex + Math.cos(rad) * (dist * 0.46), ey + Math.sin(rad) * (dist * 0.46), ang + (rnd() - 0.5) * 25, sprayScale * (1.02 + rnd() * 0.28), k === 0 ? "oak-l-mid" : "oak-l-mid2");
-        }
-        placeUse(deepLayer, Math.floor(rnd() * 5), ex, ey, outDeg + (rnd() - 0.5) * 30, sprayScale * 1.28, "oak-l-deep");
-      }
-    }
-
-    // 2. Fill interior volume organically around the dynamic canopy so NO empty sky holes remain.
-    const fillCount = totalNodes > 250 ? 340 : totalNodes > 80 ? 270 : 230;
     const { cx, cy, rx, ry } = canopy;
+    const isSunlit = (x, y) => (x - cx) / Math.max(1, rx) * 0.65 - (y - cy) / Math.max(1, ry) * 0.45 > 0.04;
+    const sprayScale = totalNodes > 250 ? 2.55 : totalNodes > 80 ? 1.98 : 1.24;
+    const stride = totalNodes > 380 ? 2 : 1;
+
+    const fillCount = totalNodes > 250 ? 400 : totalNodes > 80 ? 320 : 290;
     const golden = 2.399963229728653;
-    const volScale = Math.max(sprayScale * 1.0, Math.min(totalNodes > 250 ? 6.0 : 3.2, Math.sqrt((rx * ry) / (fillCount * 1850))));
+    const volScale = Math.max(sprayScale * 1.16, Math.min(totalNodes > 250 ? 7.4 : 3.7, Math.sqrt((rx * ry) / (fillCount * 1400))));
 
     for (let i = 0; i < fillCount; i++) {
       const f = (i + 0.5) / fillCount;
-      const rNorm = Math.sqrt(f) * 0.94;
+      const rNorm = Math.sqrt(f) * 0.96;
       const th = i * golden + (rnd() - 0.5) * 0.14;
-      const x = cx + Math.cos(th) * rx * rNorm;
-      const y = cy + Math.sin(th) * ry * rNorm * (Math.sin(th) > 0.3 ? 0.88 : 1.0);
-      const outDeg = (Math.atan2(y - cy, x - cx) * 180) / Math.PI + 90 + (rnd() - 0.5) * 48;
-      const v = i % 5;
+      const wave = 1 + 0.06 * Math.sin(th * 5.0) + 0.04 * Math.cos(th * 9.0);
+      const x = cx + Math.cos(th) * rx * rNorm * wave;
+      const y = cy + Math.sin(th) * ry * rNorm * (Math.sin(th) > 0.25 ? 0.88 : 1.0);
+      const outDeg = (Math.atan2(y - cy, x - cx) * 180) / Math.PI + 90 + (rnd() - 0.5) * 44;
+      const sun = isSunlit(x, y);
 
-      if (rNorm > 0.78) {
-        placeUse(airLayer, v, x + (rnd() - 0.5) * 18, y + (rnd() - 0.5) * 18, outDeg, volScale * (1.0 + rnd() * 0.30), "oak-l-air", 0.45 + rnd() * 0.25);
-        if (i % 2 === 0) placeUse(midLayer, (v + 2) % 5, x, y, outDeg, volScale * (0.98 + rnd() * 0.24), i % 4 === 0 ? "oak-l-mid" : "oak-l-mid2");
-      } else {
-        placeUse(deepLayer, v, x, y, outDeg, volScale * (1.42 + rnd() * 0.32), i % 2 === 0 ? "oak-l-deep" : "oak-l-deep2");
-        if (i % 3 !== 0) {
-          placeUse(midLayer, (v + 1) % 5, x + (rnd() - 0.5) * 18, y + (rnd() - 0.5) * 18, outDeg + (rnd() - 0.5) * 35, volScale * (0.98 + rnd() * 0.28), (i + 1) % 2 === 0 ? "oak-l-mid" : "oak-l-mid2");
+      if (rNorm > 0.77) {
+        placeUse(airLayer, i % 6, x + (rnd() - 0.5) * 24, y + (rnd() - 0.5) * 20, outDeg, volScale * (1.04 + rnd() * 0.34), "oak-l-air", 0.50 + rnd() * 0.20);
+        if (i % 2 === 0) {
+          placeUse(midLayer, (i + 2) % 6, x, y, outDeg, volScale * (1.0 + rnd() * 0.26), sun ? "oak-l-sun" : (i % 4 === 0 ? "oak-l-mid" : "oak-l-mid2"));
         }
+      } else {
+        placeUse(deepLayer, (i % 2 === 0 ? 2 : 4), x, y, outDeg, volScale * (1.62 + rnd() * 0.34), i % 3 === 0 ? "oak-l-deep2" : "oak-l-deep");
+        if (i % 3 !== 0) {
+          placeUse(midLayer, i % 5, x + (rnd() - 0.5) * 20, y + (rnd() - 0.5) * 18, outDeg + (rnd() - 0.5) * 32, volScale * (1.06 + rnd() * 0.28), sun && rnd() > 0.42 ? "oak-l-sun" : (i % 2 === 0 ? "oak-l-mid" : "oak-l-mid2"));
+        }
+      }
+    }
+
+    let idx = 0;
+    for (const [, info] of curves) {
+      idx++;
+      const { curve, hasMore, outAng } = info;
+      const outDeg = (outAng * 180) / Math.PI + 90;
+      const sun = isSunlit(curve.p3[0], curve.p3[1]);
+
+      if (idx % stride === 0) {
+        const mPt = cubicPoint(curve.p0, curve.c1, curve.c2, curve.p3, 0.50);
+        placeUse(deepLayer, 2, mPt[0] + (rnd() - 0.5) * 30, mPt[1] + (rnd() - 0.5) * 26, outDeg + (rnd() - 0.5) * 60, sprayScale * (1.42 + rnd() * 0.34), "oak-l-deep");
+        placeUse(midLayer, idx % 5, mPt[0] + (rnd() - 0.5) * 42, mPt[1] + (rnd() - 0.5) * 34, outDeg + (rnd() - 0.5) * 76, sprayScale * (1.12 + rnd() * 0.30), sun ? "oak-l-mid" : "oak-l-mid2");
+      }
+
+      if (!hasMore) {
+        const [ex, ey] = curve.p3;
+        const ux = Math.cos(outAng), uy = Math.sin(outAng);
+        const nx = -uy, ny = ux;
+        for (let k = -1; k <= 1; k++) {
+          const ang = outDeg + k * (24 + rnd() * 14);
+          const rad = ((ang - 90) * Math.PI) / 180;
+          const dist = (82 + rnd() * 46) * (totalNodes > 200 ? 1.35 : 1.0);
+          placeUse(airLayer, (idx + k + 6) % 6, ex + Math.cos(rad) * dist, ey + Math.sin(rad) * dist, ang, sprayScale * (1.06 + rnd() * 0.32), "oak-l-air", 0.52 + rnd() * 0.22);
+        }
+        // Tuck foreground sunlit sprigs slightly OUT past the organic Y-twig forks so graceful
+        // brown branching twigs remain clearly visible weaving into lush green leaves!
+        const tipDist = totalNodes > 250 ? 44 : 84;
+        placeUse(frontLayer, 1, ex + ux * tipDist + nx * (rnd() - 0.5) * 16, ey + uy * tipDist + ny * (rnd() - 0.5) * 16, outDeg + (rnd() - 0.5) * 20, sprayScale * (1.06 + rnd() * 0.24), sun ? "oak-l-sun-hi" : "oak-l-sun");
+        placeUse(frontLayer, 0, ex + ux * (tipDist * 0.62) - nx * 44, ey + uy * (tipDist * 0.62) - ny * 44, outDeg - 40 + (rnd() - 0.5) * 16, sprayScale * (0.94 + rnd() * 0.20), "oak-l-mid");
+        placeUse(frontLayer, 5, ex + ux * (tipDist * 0.62) + nx * 44, ey + uy * (tipDist * 0.62) + ny * 44, outDeg + 40 + (rnd() - 0.5) * 16, sprayScale * (0.94 + rnd() * 0.20), sun ? "oak-l-sun-hi" : "oak-l-sun");
+        placeUse(deepLayer, 4, ex + ux * 24, ey + uy * 24, outDeg + (rnd() - 0.5) * 32, sprayScale * 1.28, "oak-l-deep2");
       }
     }
   }
@@ -1131,11 +1259,11 @@
 
   function render(group, model, state, options) {
     const { K, narrow = false, printing = false, highlight, selected } = options;
-    const { layoutRootId, chosenPatriarchId, branchOfPerson, graph } = model;
+    const { layoutRootId, branchOfPerson, graph } = model;
     const { positions, meta } = layout(model, state, narrow, printing, K);
     const {
       hubId, hubY, trunkForkY, trunkBotHalfW, trunkTopHalfW,
-      rootM, hubM, totalNodes, canopy, metrics, curves, daughterMeta, continuersOf,
+      rootM, hubM, totalNodes, canopy, metrics, curves, daughterMeta,
     } = meta;
 
     const canBloom = !printing && lastBloomRoot === layoutRootId && lastBloomIds.size > 0 && positions.size !== lastBloomIds.size;
@@ -1156,6 +1284,7 @@
     const foliageAir = svg("g", { class: "wood-foliage wood-foliage-air" });
     const foliageDeep = svg("g", { class: "wood-foliage wood-foliage-deep" });
     const foliageMid = svg("g", { class: "wood-foliage wood-foliage-mid" });
+    const foliageFront = svg("g", { class: "wood-foliage wood-foliage-front" });
     const woodSkeleton = svg("g", { class: "wood-skeleton" });
     const daughterTwigs = svg("g", { class: "wood-daughter-twigs" });
     const labelsLayer = svg("g", { class: "wood-tags" });
@@ -1163,90 +1292,104 @@
     const dim = (id) => highlight && id !== layoutRootId && id !== highlight && String(branchOfPerson.get(id)?.founderId) !== highlight;
     const bloomCls = (id) => (canBloom && !prevIds.has(id) ? " wood-bloom" : "");
 
-    // 1. Draw filled tapered cubic Bezier branches + bark grain + tapered extension twigs.
     const branchEls = [];
     const grainEls = [];
-    const tipTwigPaths = [];
+    const tipTwigEls = [];
+    const tipTwigHighlights = [];
+
     for (const [kidId, info] of curves) {
-      const { curve, w0, w1, hasMore, theta } = info;
+      const { curve, w0, w1, hasMore, theta, outAng } = info;
       const isDim = dim(kidId);
       const grad = Math.cos(theta) < 0 ? `${uid}-limb-l` : `${uid}-limb-r`;
       const pEl = svg("path", {
         class: "wood-branch" + (isDim ? " is-dimmed" : "") + bloomCls(kidId),
-        d: taperedCubicPath(curve.p0, curve.c1, curve.c2, curve.p3, w0, w1, 16, true),
+        d: taperedCubicPath(curve.p0, curve.c1, curve.c2, curve.p3, w0, w1, 22, 0.24, !hasMore),
         fill: `url(#${grad})`,
       });
       branchEls.push({ el: pEl, w: w0 });
 
-      // Subtle bark grain near outer edges (leaves smooth middle channel for golden text!).
       if (w0 >= 14) {
+        const dimCls = isDim ? " is-dimmed" : "";
+        const litSide = Math.cos(theta) < 0 ? 0.62 : -0.62;
         grainEls.push(
-          svg("path", { class: "wood-grain" + (isDim ? " is-dimmed" : ""), d: barkGrainPath(curve.p0, curve.c1, curve.c2, curve.p3, w0, w1, -0.58) }),
-          svg("path", { class: "wood-grain-lit" + (isDim ? " is-dimmed" : ""), d: barkGrainPath(curve.p0, curve.c1, curve.c2, curve.p3, w0, w1, 0.56) }),
+          svg("path", { class: "wood-bark-furrow" + dimCls, d: barkGrainPath(curve.p0, curve.c1, curve.c2, curve.p3, w0, w1, -litSide, 0.85, kidId + "f", !hasMore), "stroke-width": String(w0 >= 28 ? 2.1 : 1.4) }),
+          svg("path", { class: "wood-bark-ridge" + dimCls, d: barkGrainPath(curve.p0, curve.c1, curve.c2, curve.p3, w0, w1, litSide, 0.55, kidId + "r", !hasMore), "stroke-width": String(w0 >= 28 ? 1.5 : 1.0) }),
         );
       }
 
-      // Graceful multi-twig taper past outer terminal branches (no sharp pencil tip!).
+      // Graceful undulating multi-forked oak twig extensions visible weaving into the sunlit leaf canopy!
       if (!hasMore && totalNodes <= 280) {
-        const rndT = randomFor(kidId + ":tip");
-        const tvx = curve.p3[0] - curve.c2[0], tvy = curve.p3[1] - curve.c2[1];
-        const tvl = Math.hypot(tvx, tvy) || 1;
-        const ux = tvx / tvl, uy = tvy / tvl;
+        const rndT = randomFor(kidId + ":twig");
+        const ux = Math.cos(outAng), uy = Math.sin(outAng);
         const nx = -uy, ny = ux;
-        const baseA = Math.atan2(uy, ux);
-        // Smooth organic fork splitting directly out of the rounded branch shoulder (NO spear tip!).
-        const mainL = 54 + rndT() * 18;
-        const mMid = [curve.p3[0] + ux * mainL * 0.45 + nx * (rndT() - 0.5) * 10, curve.p3[1] + uy * mainL * 0.45 + ny * (rndT() - 0.5) * 10];
-        const mEnd = [curve.p3[0] + ux * mainL + nx * (rndT() - 0.5) * 14, curve.p3[1] + uy * mainL + ny * (rndT() - 0.5) * 14];
-        tipTwigPaths.push(taperedCubicPath(curve.p3, mMid, mEnd, mEnd, w1 * 0.56, 1.8, 10, false));
-        for (const [delta, sideOff, lMul, wMul] of [[-0.50, -0.32, 0.88, 0.44], [0.48, 0.32, 0.84, 0.42]]) {
-          const a = baseA + delta + (rndT() - 0.5) * 0.14;
-          const l2 = mainL * lMul;
-          const px = curve.p3[0] + nx * (w1 * sideOff) - ux * 2;
-          const py = curve.p3[1] + ny * (w1 * sideOff) - uy * 2;
-          const c2x = px + Math.cos(a) * l2 * 0.52, c2y = py + Math.sin(a) * l2 * 0.52;
-          const e2 = [px + Math.cos(a) * l2, py + Math.sin(a) * l2];
-          tipTwigPaths.push(taperedCubicPath([px, py], [c2x, c2y], e2, e2, Math.max(4.5, w1 * wMul), 1.4, 8, false));
+        const startX = curve.p3[0] - ux * 6, startY = curve.p3[1] - uy * 6;
+        const mainL = 94 + rndT() * 34;
+        const curveSign = rndT() > 0.5 ? 1 : -1;
+        const c1p = [startX + ux * mainL * 0.36 + nx * curveSign * 16, startY + uy * mainL * 0.36 + ny * curveSign * 16];
+        const c2p = [startX + ux * mainL * 0.72 - nx * curveSign * 12, startY + uy * mainL * 0.72 - ny * curveSign * 12];
+        const endP = [startX + ux * mainL + nx * curveSign * 8, startY + uy * mainL + ny * curveSign * 8];
+        const startTW = Math.max(6.2, w1 * 0.94);
+        tipTwigEls.push(svg("path", {
+          class: "wood-twigs" + (isDim ? " is-dimmed" : ""),
+          d: taperedCubicPath([startX, startY], c1p, c2p, endP, startTW, 1.5, 16, 0.14, false),
+          fill: `url(#${grad})`,
+        }));
+        tipTwigHighlights.push(barkGrainPath([startX, startY], c1p, c2p, endP, startTW, 1.5, 0.28));
+
+        for (const [tFork, angOff, lenMul, wMul] of [[0.18, -0.60, 0.70, 0.62], [0.42, 0.56, 0.64, 0.50], [0.68, -0.46, 0.44, 0.34]]) {
+          const bp = cubicPoint([startX, startY], c1p, c2p, endP, tFork);
+          const bt = cubicTangent([startX, startY], c1p, c2p, endP, tFork);
+          const ba = Math.atan2(bt[1], bt[0]) + angOff + (rndT() - 0.5) * 0.16;
+          const sl = mainL * lenMul;
+          const snx = -Math.sin(ba), sny = Math.cos(ba);
+          const bend = (angOff > 0 ? -1 : 1) * 12;
+          const sc1 = [bp[0] + Math.cos(ba) * sl * 0.42 + snx * bend, bp[1] + Math.sin(ba) * sl * 0.42 + sny * bend];
+          const sc2 = [bp[0] + Math.cos(ba) * sl * 0.76 - snx * bend * 0.5, bp[1] + Math.sin(ba) * sl * 0.76 - sny * bend * 0.5];
+          const se = [bp[0] + Math.cos(ba) * sl, bp[1] + Math.sin(ba) * sl];
+          tipTwigEls.push(svg("path", {
+            class: "wood-twigs" + (isDim ? " is-dimmed" : ""),
+            d: taperedCubicPath(bp, sc1, sc2, se, Math.max(3.4, startTW * wMul), 1.2, 10, 0.16, false),
+            fill: `url(#${grad})`,
+          }));
         }
       }
     }
 
-    drawTrunk(woodSkeleton, origin.x, origin.y, trunkForkY, trunkBotHalfW, trunkTopHalfW, `${uid}-trunk`);
+    drawTrunk(woodSkeleton, origin.x, origin.y, trunkForkY, trunkBotHalfW, trunkTopHalfW, uid);
     branchEls.sort((a, b) => b.w - a.w);
     const trunkGroup = woodSkeleton.firstChild;
+    for (const te of tipTwigEls) woodSkeleton.insertBefore(te, trunkGroup);
     for (const item of branchEls) woodSkeleton.insertBefore(item.el, trunkGroup);
-    if (tipTwigPaths.length) {
-      woodSkeleton.insertBefore(svg("path", { class: "wood-twigs", d: tipTwigPaths.join(""), fill: `url(#${uid}-trunk)` }), trunkGroup);
+    if (tipTwigHighlights.length) {
+      woodSkeleton.append(svg("path", { class: "wood-bark-ridge wood-twig-lit", d: tipTwigHighlights.join("") }));
     }
     for (const ge of grainEls) woodSkeleton.append(ge);
 
-    // 2. Curved thin brown twigs (#6f492e, stroke-width 1.8px) tying EVERY daughter to her father!
     for (const [id, dm] of daughterMeta) {
       const p = positions.get(id);
       const m = metrics.get(id);
       const side = Math.sign(p.x - dm.ax) || dm.side || 1;
-      const ex = p.x - side * (m.w * 0.46);
+      const ex = p.x - side * (m.w * 0.44);
       const ey = p.y;
-      const c1 = [dm.ax + (ex - dm.ax) * 0.45, dm.ay + (ey - dm.ay) * 0.15];
-      const c2 = [dm.ax + (ex - dm.ax) * 0.72, ey];
-      daughterTwigs.append(svg("path", {
-        class: "wood-daughter-twig" + (dim(id) ? " is-dimmed" : "") + bloomCls(id),
-        d: `M${pt(dm.ax, dm.ay)}C${pt(c1[0], c1[1])} ${pt(c2[0], c2[1])} ${pt(ex, ey)}`,
-      }));
+      const c1 = [dm.ax + (ex - dm.ax) * 0.42, dm.ay + (ey - dm.ay) * 0.12 - 3];
+      const c2 = [dm.ax + (ex - dm.ax) * 0.72, ey + 2];
+      const dCls = (dim(id) ? " is-dimmed" : "") + bloomCls(id);
+      daughterTwigs.append(
+        svg("path", { class: "wood-daughter-twig" + dCls, d: `M${pt(dm.ax, dm.ay)}C${pt(c1[0], c1[1])} ${pt(c2[0], c2[1])} ${pt(ex, ey)}` }),
+        svg("circle", { class: "wood-twig-collar" + dCls, cx: r1(dm.ax), cy: r1(dm.ay), r: dm.isTrunk ? 2.6 : 2.1 }),
+      );
     }
 
-    // 3. Three-layer detailed oak-leaf twig canopy.
-    buildLayeredFoliage(uid, curves, canopy, totalNodes, randomFor(layoutRootId + ":fol"), foliageAir, foliageDeep, foliageMid);
-    art.append(foliageAir, foliageDeep, foliageMid, woodSkeleton, daughterTwigs);
+    buildLayeredFoliage(uid, curves, canopy, totalNodes, randomFor(layoutRootId + ":fol"), foliageAir, foliageDeep, foliageMid, foliageFront);
+    art.append(foliageAir, foliageDeep, foliageMid, woodSkeleton, daughterTwigs, foliageFront);
 
-    // 4. Engraved cream uppercase continuer names along trunk & branches!
     const rootPerson = graph.byId.get(layoutRootId);
     const rootName = rootPerson ? K.getFullName(rootPerson) : rootM.first;
     const rootG = svg("g", {
       class: "wood-person wood-founder wood-inscribed" + (selected === layoutRootId ? " wood-selected" : ""),
       "data-person-id": layoutRootId,
       "data-depth": 0,
-      transform: `translate(${pt(origin.x, origin.y)})`,
+      transform: `translate(${pt(origin.x, origin.y + 4)})`,
       "aria-label": [rootName, tr("generationFmt", 1), tr("patriarch")].filter(Boolean).join(" \u00b7 "),
       role: "group",
     });
@@ -1336,7 +1479,6 @@
       labelsLayer.append(g);
     }
 
-    // 5. Delicate cream oval daughter pills (and partners) attached to father's branch!
     for (const [id, pPos] of positions) {
       if (!pPos.isDaughter) continue;
       if (pPos.partnerId) {

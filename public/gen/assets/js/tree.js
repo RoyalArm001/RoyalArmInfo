@@ -758,9 +758,12 @@
           else state?.onInfo?.(person, node);
         },
         toggle(id, keyboard) {
+          const anchor = window.FTApp?.pz?.getAnchor?.(id);
           const opening = botanical.toggle(id);
           window.FTApp.redraw();
-          window.FTApp.pz.showBranch(id, opening);
+          if (!window.FTApp?.pz?.restoreAnchor?.(id, anchor)) {
+            window.FTApp.pz.showBranch(id, opening);
+          }
           if (keyboard) group.querySelector('[data-person-id="' + CSS.escape(id) + '"] .wood-fold')?.focus({preventScroll:true});
         },
       });

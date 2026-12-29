@@ -237,11 +237,23 @@
       apply();
     }
 
+    function getAnchor(id) {
+      const pt = window.FT_NODE_POS?.get(String(id));
+      if (!pt) return null;
+      return { x: tx + pt.x * scale, y: ty + pt.y * scale };
+    }
+    function restoreAnchor(id, anchor) {
+      const pt = window.FT_NODE_POS?.get(String(id));
+      if (!pt || !anchor) return false;
+      mode = "manual";
+      tx = anchor.x - pt.x * scale;
+      ty = anchor.y - pt.y * scale;
+      apply();
+      return true;
+    }
     function showBranch(id, opening) {
       const pt = window.FT_NODE_POS?.get(String(id));
       if (!pt || !space || isFan()) return;
-      // Show both the lifted branch and the lower families while they
-      // still fit. Once the tree is very large, follow the selected limb.
       if (upright() && fit >= 0.46) return layout("fit");
       if (!opening && fit >= minReadable) return reset();
       mode = "manual";
@@ -356,6 +368,8 @@
       centerToContent: reset,
       autoFitBottom,
       layout,
+      getAnchor,
+      restoreAnchor,
       showBranch,
       focus,
       isOverview,
