@@ -112,7 +112,7 @@ export function verifyGenSessionToken(token: string | null | undefined): string 
   return actor?.kind === "owner" ? actor.ownerId : null;
 }
 
-function readCookie(header: string | null, name: string): string | null {
+export function readCookie(header: string | null, name: string): string | null {
   if (!header) return null;
   for (const part of header.split(";")) {
     const idx = part.indexOf("=");

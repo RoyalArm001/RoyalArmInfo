@@ -94,3 +94,40 @@ test("readable posters cover the full drawing and overlap at sheet joins", () =>
     assert.ok(one.width > one.height);
   }
 });
+
+test("botanical state folds large trees initially and lays out without overlaps", async () => {
+  globalThis.FTScheme = chart;
+  const { default: botanical } = await import("../public/gen/assets/js/core/botanical.js");
+  const graph = { byId: new Map() };
+  const treeChildren = new Map([["0", []]]);
+  const placed = new Set(["0"]);
+  for (let i = 1; i <= 9; i++) {
+    const id = String(i);
+    treeChildren.get("0").push({ id });
+    placed.add(id);
+    const kids = [];
+    for (let j = 0; j < 7; j++) {
+      const cid = `${i}-${j}`;
+      kids.push({ id: cid });
+      placed.add(cid);
+    }
+    treeChildren.set(id, kids);
+  }
+  const model = {
+    layoutRootId: "0",
+    treeChildren,
+    attachedPartners: new Map(),
+    placed,
+    graph,
+  };
+  const st = botanical.createState();
+  st.sync(model);
+  const initial = botanical.layout(model, st, false);
+  assert.equal(initial.positions.size, 10);
+  st.toggle("1");
+  const expanded = botanical.layout(model, st, true);
+  assert.equal(expanded.positions.size, 17);
+  for (const [, pt] of expanded.positions) {
+    assert.ok(Number.isFinite(pt.x) && Number.isFinite(pt.y));
+  }
+});

@@ -22,7 +22,7 @@
     const group = expand && window.FTLayout.expandedGroup
       ? window.FTLayout.expandedGroup() : document.getElementById("tree-group").cloneNode(true);
     group.removeAttribute("id");
-    group.querySelectorAll(".person-quick-actions,.collapse-badge,.link-flow-pulse,.gen-zones,.gen-rings,.r-hit,title,.fan-trunk").forEach(el => el.remove());
+    group.querySelectorAll(".wood-fold,.person-quick-actions,.collapse-badge,.link-flow-pulse,.gen-zones,.gen-rings,.r-hit,title,.fan-trunk").forEach(el => el.remove());
     group.querySelectorAll("[tabindex]").forEach(el => el.removeAttribute("tabindex"));
     group.querySelectorAll(".is-dimmed").forEach(el => el.classList.remove("is-dimmed"));
     // Keep masks local to each portrait. Sheet copies get unique ids below.
@@ -41,7 +41,7 @@
     try {
       const names = group.querySelectorAll("[data-person-id]").length;
       if (!names) return null;
-      const font = group.querySelector(".r-daughter-label") ? 10 : group.querySelector(".r-node") ? 11
+      const font = group.querySelector(".wood-person") ? 16 : group.querySelector(".r-daughter-label") ? 10 : group.querySelector(".r-node") ? 11
         : group.querySelector(".family-name") ? 14 : 17;
       const { x, y, width, height } = group.getBBox();
       const box = { x: x - 12, y: y - 12, width: width + 24, height: height + 24 };

@@ -172,6 +172,155 @@
     window.FTAppUI.panel.placeNearPerson(m.querySelector(".modal-card"), m.dataset.anchor);
   }
 
+  let currentBulkContext = null;
+
+  function setSingleModeUi(count) {
+    const isBulk = count > 1;
+    const single = $("#m-single-fields");
+    const bulkWrap = $("#m-bulk-children");
+    const saveBtn = $("#m-save");
+    if (single) single.hidden = isBulk;
+    if (bulkWrap) bulkWrap.hidden = !isBulk;
+    if (saveBtn) saveBtn.textContent = isBulk ? t("bulkSaveBtn", count) : t("save");
+    document.querySelectorAll("#m-count-wrap .bulk-pill").forEach((btn) => {
+      btn.classList.toggle("is-active", Number(btn.dataset.bulkCount) === count);
+    });
+    const inp = $("#m-child-count");
+    if (inp && Number(inp.value) !== count) inp.value = String(count);
+  }
+
+  function snapshotBulkRows() {
+    return [...document.querySelectorAll("#m-bulk-children .bulk-child-card")].map((card) => ({
+      firstName: card.querySelector(".bc-first")?.value || "",
+      lastName: card.querySelector(".bc-last")?.value || "",
+      sex: card.querySelector(".bc-sex")?.value || "",
+      birthYear: card.querySelector(".bc-birth")?.value || "",
+    }));
+  }
+
+  function renderBulkRows(nextCount, seedRows) {
+    const count = Math.max(1, Math.min(20, Math.round(Number(nextCount) || 1)));
+    const wrap = $("#m-bulk-children");
+    if (!wrap || !currentBulkContext) {
+      setSingleModeUi(1);
+      return;
+    }
+
+    const prevRows = Array.isArray(seedRows) ? seedRows : snapshotBulkRows();
+    if (count === 1) {
+      if (prevRows.length && $("#m-first-name") && !$("#m-first-name").value) {
+        $("#m-first-name").value = prevRows[0].firstName || "";
+        if (prevRows[0].lastName) $("#m-last-name").value = prevRows[0].lastName;
+        if (prevRows[0].sex) $("#m-sex").value = prevRows[0].sex;
+        if (prevRows[0].birthYear) $("#m-birth").value = prevRows[0].birthYear;
+      }
+      wrap.replaceChildren();
+      setSingleModeUi(1);
+      placeEditor();
+      return;
+    }
+
+    const firstSeed = !prevRows.length && $("#m-single-fields") && !$("#m-single-fields").hidden
+      ? [{
+          firstName: $("#m-first-name")?.value || "",
+          lastName: $("#m-last-name")?.value || currentBulkContext.defLastName || "",
+          sex: $("#m-sex")?.value || currentBulkContext.presetSex || "",
+          birthYear: $("#m-birth")?.value || "",
+        }]
+      : prevRows;
+
+    wrap.replaceChildren();
+    for (let i = 0; i < count; i += 1) {
+      const seed = firstSeed[i] || {};
+      const card = document.createElement("div");
+      card.className = "bulk-child-card";
+
+      const head = document.createElement("div");
+      head.className = "bulk-child-head";
+      const lbl = document.createElement("span");
+      lbl.textContent = t("bulkChildHeading", i + 1);
+      const rmBtn = document.createElement("button");
+      rmBtn.type = "button";
+      rmBtn.className = "bulk-child-del";
+      rmBtn.textContent = "×";
+      rmBtn.hidden = count <= 2;
+      rmBtn.addEventListener("click", () => {
+        const rows = snapshotBulkRows();
+        rows.splice(i, 1);
+        renderBulkRows(rows.length, rows);
+      });
+      head.append(lbl, rmBtn);
+
+      const grid = document.createElement("div");
+      grid.className = "bulk-child-grid";
+
+      const makeField = (titleText, inputEl) => {
+        const l = document.createElement("label");
+        const sp = document.createElement("span");
+        sp.textContent = titleText;
+        l.append(sp, inputEl);
+        return l;
+      };
+
+      const inpFn = document.createElement("input");
+      inpFn.type = "text";
+      inpFn.maxLength = 80;
+      inpFn.autocomplete = "off";
+      inpFn.className = "bc-first";
+      inpFn.placeholder = t("firstName");
+      inpFn.value = seed.firstName || "";
+
+      const inpLn = document.createElement("input");
+      inpLn.type = "text";
+      inpLn.maxLength = 80;
+      inpLn.autocomplete = "off";
+      inpLn.className = "bc-last";
+      inpLn.placeholder = t("lastName");
+      inpLn.value = seed.lastName !== undefined && seed.lastName !== "" ? seed.lastName : (currentBulkContext.defLastName || "");
+
+      const selSex = document.createElement("select");
+      selSex.className = "bc-sex";
+      for (const [val, txt] of [["", t("sexUnknown")], ["M", t("male")], ["F", t("female")]]) {
+        const o = document.createElement("option");
+        o.value = val;
+        o.textContent = txt;
+        selSex.appendChild(o);
+      }
+      selSex.value = seed.sex !== undefined ? seed.sex : (currentBulkContext.presetSex || "");
+
+      const inpBy = document.createElement("input");
+      inpBy.type = "number";
+      inpBy.min = "0";
+      inpBy.max = "2200";
+      inpBy.className = "bc-birth";
+      inpBy.placeholder = "1995";
+      inpBy.value = seed.birthYear || "";
+
+      grid.append(
+        makeField(t("firstName") + " *", inpFn),
+        makeField(t("lastName"), inpLn),
+        makeField(t("sex"), selSex),
+        makeField(t("birthYear"), inpBy),
+      );
+      card.append(head, grid);
+      wrap.appendChild(card);
+    }
+
+    if (count < 20) {
+      const addMore = document.createElement("button");
+      addMore.type = "button";
+      addMore.className = "mini-link-btn";
+      addMore.textContent = "+ " + t("childCountLabel");
+      addMore.addEventListener("click", () => renderBulkRows(count + 1));
+      wrap.appendChild(addMore);
+    }
+
+    setSingleModeUi(count);
+    placeEditor();
+    const firstEmpty = wrap.querySelector(".bc-first:not([value]), .bc-first");
+    if (firstEmpty && !firstEmpty.value) firstEmpty.focus({ preventScroll: true });
+  }
+
   function openModal(on, anchorPerson, contextText) {
     editSessionId += 1;
     photoBusyCount = 0;
@@ -187,6 +336,11 @@
       m.dataset.anchor = anchorPerson?.id || "";
       $("#m-context").textContent = contextText || "";
     } else {
+      currentBulkContext = null;
+      const cw = $("#m-count-wrap");
+      if (cw) cw.hidden = true;
+      $("#m-bulk-children")?.replaceChildren();
+      setSingleModeUi(1);
       const pf = $("#m-photo-file");
       if (pf) pf.value = "";
     }
@@ -194,7 +348,11 @@
     if (on) {
       m.querySelector(".grid").scrollTop = 0;
       placeEditor();
-      $("#m-first-name").focus({ preventScroll: true });
+      if ($("#m-single-fields") && !$("#m-single-fields").hidden) {
+        $("#m-first-name").focus({ preventScroll: true });
+      } else {
+        $("#m-bulk-children .bc-first")?.focus?.({ preventScroll: true });
+      }
     }
   }
 
@@ -447,8 +605,8 @@
     return true;
   }
 
-  // + Որդի (presetSex="M") / + Դուստր (presetSex="F")
-  function openAddChild(parent, presetSex = "") {
+  // + Որդի (presetSex="M") / + Դուստր (presetSex="F") / + Մի քանի երեխա (initialCount > 1)
+  function openAddChild(parent, presetSex = "", initialCount = 1) {
     if (!getSession()) return toast("Մուտք գործեք խմբագրելու համար");
     if (!parent || !canEdit(parent)) return toast("Թույլտվություն չկա");
 
@@ -458,20 +616,128 @@
     const isDirectChildOfPatriarch = patriarch && String(parent.id) === String(patriarch.id);
     const parentSex = K().normSex(parent);
     const pParts = K().splitLegacyName(parent);
+    const parentBranch = parent.clan ? getBranches().find((b) => b && b.clan === parent.clan) : null;
+    const defLastName = pParts.lastName || parentBranch?.surname || "";
+    const automatic = parentSex === "M" ? K().patronymicFromFather(parent) : "";
 
-    const titleKey = presetSex === "M" ? "modalAddSon" : (presetSex === "F" ? "modalAddDaughter" : "quickAdd");
-    $("#m-title").textContent = t(titleKey);
+    const safeCount = Math.max(1, Math.min(20, Math.round(Number(initialCount) || 1)));
+    const titleKey = safeCount > 1
+      ? "addMultipleChildren"
+      : (presetSex === "M" ? "modalAddSon" : (presetSex === "F" ? "modalAddDaughter" : "quickAdd"));
+    $("#m-title").textContent = t(titleKey).replace(/^\+\s*/, "");
     $("#m-branch-wrap").style.display = isDirectChildOfPatriarch ? "" : "none";
 
-    const defLastName = pParts.lastName;
-    const automatic = parentSex === "M" ? K().patronymicFromFather(parent) : "";
     fillForm(null, { sex: presetSex, lastName: defLastName, patronymic: automatic });
+    currentBulkContext = {
+      parent,
+      parentSex,
+      presetSex,
+      defLastName,
+      automatic,
+      isDirectChildOfPatriarch,
+    };
+    const countWrap = $("#m-count-wrap");
+    if (countWrap) countWrap.hidden = false;
 
     const ctxLabel = parentSex === "M" ? t("father") : (parentSex === "F" ? t("mother") : t("parentUnspecified"));
     openModal(true, parent, `${ctxLabel}՝ ${K().getFullName(parent)}`);
+    renderBulkRows(safeCount, safeCount > 1 ? [] : undefined);
 
     $("#m-save").onclick = async () => {
       if (photoBusyCount > 0 || isSaving) return;
+      const bulkCards = [...document.querySelectorAll("#m-bulk-children .bulk-child-card")];
+      if (bulkCards.length > 1) {
+        const arr = getPeople().slice();
+        const prevBranches = getBranches().slice();
+        const byId = new Map(arr.map((p) => [String(p.id), p]));
+        const parentId = String(parent.id);
+        const fatherId = parentSex === "M" ? parentId : null;
+        const motherId = parentSex === "F" ? parentId : null;
+        let baseOrder = arr.filter((p) => p && ((fatherId && p.fatherId === fatherId) || (motherId && p.motherId === motherId) || p.parentId === parentId)).length;
+
+        const additions = [];
+        for (let i = 0; i < bulkCards.length; i += 1) {
+          const card = bulkCards[i];
+          const fn = card.querySelector(".bc-first")?.value.trim() || "";
+          const ln = card.querySelector(".bc-last")?.value.trim() || "";
+          const sxRaw = card.querySelector(".bc-sex")?.value.trim() || "";
+          const byRaw = card.querySelector(".bc-birth")?.value.trim() || "";
+          if (!fn) {
+            card.querySelector(".bc-first")?.focus({ preventScroll: true });
+            return toast(t("bulkFillNameErr", i + 1));
+          }
+          if (byRaw !== "" && (!/^\d+$/.test(byRaw) || Number(byRaw) < 0 || Number(byRaw) > 2200)) {
+            card.querySelector(".bc-birth")?.focus({ preventScroll: true });
+            return toast(`Անվավեր ծննդյան տարեթիվ (${byRaw})`);
+          }
+          const birthYear = byRaw !== "" ? Number(byRaw) : null;
+          const childDraft = { birthYear, birthDate: "", deathYear: null, deathDate: "" };
+          const dateChk = K().validatePersonDates(childDraft);
+          if (!dateChk.ok) return toast(dateChk.error);
+          if (fatherId) {
+            const chk = K().validateParentChildDates(byId.get(fatherId), childDraft, "father");
+            if (!chk.ok) return toast(chk.error);
+          }
+          if (motherId) {
+            const chk = K().validateParentChildDates(byId.get(motherId), childDraft, "mother");
+            if (!chk.ok) return toast(chk.error);
+          }
+          if (!fatherId && !motherId && parentId) {
+            const chk = K().validateParentChildDates(byId.get(parentId), childDraft, "parent");
+            if (!chk.ok) return toast(chk.error);
+          }
+
+          const sx = (sxRaw === "M" || sxRaw === "F") ? sxRaw : "";
+          const id = nextId([...arr, ...additions]);
+          const clan = isDirectChildOfPatriarch && sx === "M"
+            ? ensureBranchForChild(id, fn, "")
+            : (parent.clan || null);
+
+          additions.push({
+            id,
+            firstName: fn,
+            lastName: ln,
+            patronymic: automatic,
+            name: K().composeName(fn, ln),
+            birthYear,
+            birthDate: "",
+            birthPlace: "",
+            residence: "",
+            deathYear: null,
+            deathDate: "",
+            deceased: false,
+            status: "alive",
+            burialPlace: "",
+            occupation: "",
+            biography: "",
+            source: "",
+            note: "",
+            sex: sx,
+            gender: sx ? sx.toLowerCase() : "",
+            photoUrl: "",
+            socialUrl: "",
+            socialLinks: [],
+            documents: [],
+            parentId,
+            fatherId,
+            motherId,
+            clan,
+            unions: [],
+            spouse: "",
+            isSpouseCard: false,
+            isHead: false,
+            autoPatronymic: Boolean(automatic),
+            autoLastName: Boolean(!ln || (defLastName && ln === defLastName)),
+            orderIndex: baseOrder++,
+            createdAt: Date.now() + i,
+          });
+        }
+
+        arr.push(...additions);
+        await persistAndNotify(getPeople(), prevBranches, arr, parent.id, t("bulkAddedMsg", additions.length), { keepModalOpen: true });
+        return;
+      }
+
       const d = readForm();
       if (!d.firstName) return toast(t("nameRequired"));
 
@@ -1100,6 +1366,13 @@
     const card = $("#editModal .modal-card");
     if (card) new ResizeObserver(placeEditor).observe(card);
     $("#m-cancel")?.addEventListener("click", () => openModal(false));
+    $("#m-count-wrap")?.querySelectorAll("[data-bulk-count]").forEach((btn) => {
+      btn.addEventListener("click", () => renderBulkRows(Number(btn.dataset.bulkCount) || 1));
+    });
+    $("#m-child-count")?.addEventListener("input", (e) => {
+      const n = Math.max(1, Math.min(20, Math.round(Number(e.target.value) || 1)));
+      renderBulkRows(n);
+    });
     $("#editModal")?.addEventListener("click", (e) => { if (e.target.id === "editModal") openModal(false); });
     $("#linksModal")?.addEventListener("click", (e) => { if (e.target.id === "linksModal") $("#linksModal").classList.add("hidden"); });
     $("#m-add-social")?.addEventListener("click", () => appendSocialRow("", ""));

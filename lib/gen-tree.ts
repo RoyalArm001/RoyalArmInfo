@@ -433,6 +433,9 @@ export function validateAndNormalizeTree(
       documents,
       note,
       clan: hasExplicitStringId(p.clan) ? String(p.clan).trim().slice(0, 80) : null,
+      ...(p.orderIndex !== null && p.orderIndex !== "" && p.orderIndex !== undefined && Number.isFinite(Number(p.orderIndex))
+        ? { orderIndex: Math.trunc(Number(p.orderIndex)) }
+        : {}),
     };
     if (typeof p.autoLastName === "boolean") cleanPerson.autoLastName = p.autoLastName;
     if (typeof p.autoFromLineage === "boolean") cleanPerson.autoFromLineage = p.autoFromLineage;

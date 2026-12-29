@@ -99,7 +99,7 @@
           const next = window.FTLayout?.highlightBranch?.(b.founderId);
           if (next) {
             const target = stats.graph.byId.get(b.founderId);
-            if (window.FTLayout?.getMode?.() === "scheme") {
+            if (window.FTLayout?.getMode?.() !== "fan") {
               window.FTApp?.pz?.showBranch?.(b.founderId, true);
             }
             window.FTAppUI?.panel?.open?.(target, people);

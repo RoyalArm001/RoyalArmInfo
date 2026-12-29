@@ -1,0 +1,51 @@
+/* All geometry lives in the SVG. The same artwork works in the paper preview. */
+.wood-art, .wood-tags, .gen-ink {
+  --wood:#402821;
+  --bark:#69402c;
+  --ridge:#ab7044;
+  --paper:#fffaf0;
+  --text:#352518;
+  --accent:#286050;
+}
+:is(body:not(.gen-light) #tree-svg, body.bg-dark #mRadialSvg) :is(.wood-art,.wood-tags) {
+  --wood:#221921;
+  --bark:#644036;
+  --ridge:#b67b53;
+  --paper:#19343a;
+  --text:#fffaea;
+  --accent:#246756;
+}
+.wood-art { pointer-events:none; }
+.wood-branch,.wood-log { fill:var(--wood); stroke:none; }
+.wood-earth { fill:var(--wood); opacity:.18; }
+.wood-grain { fill:var(--bark); }
+.wood-ridge { fill:none; stroke:var(--ridge); stroke-width:1.5; stroke-linecap:round; }
+.wood-union { fill:none; stroke:var(--ridge); stroke-width:2; stroke-dasharray:4 4; }
+.wood-person { cursor:pointer; outline:none; }
+.wood-tag { fill:var(--paper); stroke:#997445; stroke-width:1.4; }
+.wood-dot { fill:var(--branch); stroke:color-mix(in srgb,var(--branch),#483627 35%); stroke-width:1; }
+.wood-photo { clip-path:circle(50%); overflow:hidden; }
+.wood-person .wood-name {
+  fill:var(--text); stroke:none; pointer-events:none;
+  font:650 16px system-ui,"Segoe UI",sans-serif;
+}
+.wood-founder .wood-name { fill:#fff5d5; font-weight:750; }
+.wood-founder .wood-tag { fill:#402821; stroke:#e6be71; stroke-width:2.5; }
+.wood-person:is(:hover,:focus-visible,.wood-selected) .wood-tag { stroke:var(--accent); stroke-width:3; }
+.wood-person .wood-fold { outline:none; }
+.wood-person .wood-fold rect { fill:var(--accent); }
+.wood-person .wood-fold:is(:hover,:focus-visible) rect { fill:#115949; stroke:#eec57b; stroke-width:2; }
+.wood-person .wood-fold path { fill:none; stroke:#fff9e3; stroke-width:2; stroke-linecap:round; pointer-events:none; }
+.wood-person .wood-fold text { fill:#fffdf7; font:650 13px system-ui,sans-serif; stroke:none; pointer-events:none; }
+.wood-person .wood-fold[aria-expanded=false] path { stroke:#ffda8f; }
+.wood-person .wood-fold[aria-expanded=true] rect { fill:#7c4b2f; }
+#mRadialSvg .wood-name { font-size:17px; }
+#mRadialSvg .wood-fold text { font-size:15px; }
+#tree-svg .wood-branch.is-dimmed { opacity:.19 !important; }
+#tree-svg .wood-person.is-dimmed { opacity:.42 !important; }
+.gen-ink .wood-branch, .gen-ink .wood-log { fill:#402821; }
+.gen-ink .wood-grain { fill:#69402c; }
+.gen-ink .wood-ridge { stroke:#ab7044; }
+.gen-ink .wood-union { stroke:#a86a46; }
+.gen-ink .wood-earth { fill:#50312a; }
+.gen-ink .wood-person { --text:#352518; --paper:#fffaf0; }

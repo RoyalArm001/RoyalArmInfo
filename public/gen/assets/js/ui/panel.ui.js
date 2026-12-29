@@ -24,7 +24,7 @@
     if (!card) return;
     const node = id
       ? (document.querySelector(`#tree-group .node[data-person-id="${CSS.escape(String(id))}"] > .person-surface`)
-         || document.querySelector(`#tree-group .r-node[data-person-id="${CSS.escape(String(id))}"]`)
+         || document.querySelector(`#tree-group :is(.r-node,.wood-person)[data-person-id="${CSS.escape(String(id))}"]`)
          || document.querySelector(`#tree-group .r-daughter-chip[data-person-id="${CSS.escape(String(id))}"]`))
       : null;
     const r = node?.getBoundingClientRect();
@@ -320,6 +320,23 @@
     if (actions) actions.style.display = can ? "" : "none";
     if (more) more.style.display = can ? "" : "none";
 
+    const bulkBar = $("#panel-bulk-bar");
+    if (bulkBar) bulkBar.hidden = !(can && !current.isSpouseCard);
+
+    const moveState = K.getSiblingMoveState ? K.getSiblingMoveState(people, current.id) : { canLeft: false, canRight: false };
+    const orderRow = $("#panel-order-row");
+    const btnLeft = $("#btn-move-left");
+    const btnRight = $("#btn-move-right");
+    if (btnLeft) {
+      btnLeft.textContent = t("moveBranchLeft");
+      btnLeft.disabled = !moveState.canLeft;
+    }
+    if (btnRight) {
+      btnRight.textContent = t("moveBranchRight");
+      btnRight.disabled = !moveState.canRight;
+    }
+    if (orderRow) orderRow.hidden = !(can && (moveState.canLeft || moveState.canRight));
+
     const pnl = panelEl();
     pnl.classList.remove("hidden");
     pnl.__justOpened = true;
@@ -471,15 +488,24 @@
     addCtxItem(menu, t("openCard"), () => open(current, people));
 
     if (can) {
+      const moveState = K.getSiblingMoveState ? K.getSiblingMoveState(people, current.id) : { canLeft: false, canRight: false };
       addCtxItem(menu, t("edit"), () => window.FTAppModal?.person?.openEdit?.(current));
       addCtxSep(menu);
       addCtxItem(menu, t("addSon"), () => window.FTAppModal?.person?.openAddChild?.(current, "M"));
       addCtxItem(menu, t("addDaughter"), () => window.FTAppModal?.person?.openAddChild?.(current, "F"));
+      if (!current.isSpouseCard) {
+        addCtxItem(menu, t("addMultipleChildren"), () => window.FTAppModal?.person?.openAddChild?.(current, "", 2));
+      }
       addCtxItem(
         menu,
         sex === "M" ? t("addWife") : (sex === "F" ? t("addHusband") : t("addSpouse")),
         () => window.FTAppModal?.person?.openAddSpouse?.(current),
       );
+      if (moveState.canLeft || moveState.canRight) {
+        addCtxSep(menu);
+        addCtxItem(menu, t("moveBranchLeft"), () => movePersonBranch(current.id, -1), { disabled: !moveState.canLeft });
+        addCtxItem(menu, t("moveBranchRight"), () => movePersonBranch(current.id, 1), { disabled: !moveState.canRight });
+      }
       if (!parents.fatherId) {
         addCtxItem(menu, t("addFather"), () => window.FTAppModal?.person?.openAddParentByRole?.(current, "father"));
       }
@@ -523,6 +549,29 @@
     const y = Math.max(pad, Math.min(clientY, bottomLimit - mh));
     menu.style.left = `${Math.round(x)}px`;
     menu.style.top = `${Math.round(y)}px`;
+  }
+
+  async function movePersonBranch(personId, dir) {
+    const K = window.FTKinship;
+    const people = window.FTAppState?.getPeople?.() || [];
+    if (!K?.moveSiblingOrder || !people.length) return;
+    const target = people.find((p) => p && String(p.id) === String(personId));
+    if (!target || !window.FTAppPerm?.canEdit?.(window.FTAppState?.getSession?.() || null, target)) return;
+
+    const res = K.moveSiblingOrder(people, personId, dir);
+    if (!res?.ok) return;
+    window.FTAppState?.setPeople?.(res.people);
+    const saveRes = window.FTGenSync?.pushNow ? await window.FTGenSync.pushNow() : { ok: true };
+    if (!saveRes?.ok) {
+      window.FTApp?.redraw?.();
+      window.FTAppUI?.toast?.show?.(saveRes?.error || t("saveFailed"));
+      return;
+    }
+    window.dispatchEvent(new Event("ft:people"));
+    window.FTApp?.redraw?.();
+    const fresh = res.people.find((p) => p && String(p.id) === String(personId)) || target;
+    open(fresh, res.people);
+    window.FTAppUI?.toast?.show?.(t(dir < 0 ? "branchMovedLeft" : "branchMovedRight"));
   }
 
   function wire() {
@@ -579,6 +628,24 @@
     $("#btn-add-daughter")?.addEventListener("click", () => cur() && window.FTAppModal?.person?.openAddChild?.(cur(), "F"));
     $("#btn-add-spouse")?.addEventListener("click", () => cur() && window.FTAppModal?.person?.openAddSpouse?.(cur()));
     $("#btn-edit")?.addEventListener("click", () => cur() && window.FTAppModal?.person?.openEdit?.(cur()));
+    $("#panel-bulk-bar")?.querySelectorAll("[data-bulk-n]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const p = cur();
+        if (!p) return;
+        const n = Math.max(2, Math.min(20, Number(btn.dataset.bulkN) || 2));
+        const inp = $("#panel-bulk-count");
+        if (inp) inp.value = String(n);
+        window.FTAppModal?.person?.openAddChild?.(p, "", n);
+      });
+    });
+    $("#btn-add-bulk")?.addEventListener("click", () => {
+      const p = cur();
+      if (!p) return;
+      const n = Math.max(2, Math.min(20, Number($("#panel-bulk-count")?.value) || 2));
+      window.FTAppModal?.person?.openAddChild?.(p, "", n);
+    });
+    $("#btn-move-left")?.addEventListener("click", () => cur() && movePersonBranch(cur().id, -1));
+    $("#btn-move-right")?.addEventListener("click", () => cur() && movePersonBranch(cur().id, 1));
 
     $("#btn-add-ancestor")?.addEventListener("click", () => cur() && window.FTAppModal?.person?.openAddAncestor?.(cur()));
     $("#btn-add-father")?.addEventListener("click", () => cur() && window.FTAppModal?.person?.openAddParentByRole?.(cur(), "father"));

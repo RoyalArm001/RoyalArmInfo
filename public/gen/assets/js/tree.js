@@ -1,6 +1,6 @@
 /* assets/js/tree.js
-   The desktop view delegates radial and fan to FTRadial. Scheme and roots
-   share portrait nodes, expansion state, search and the navigation map.
+   "radial" is the saved value of the Tree tab. Fan uses FTRadial,
+   Tree uses FTBotanical, and Scheme and Roots share portrait cards.
 */
 (function () {
   "use strict";
@@ -15,6 +15,7 @@
   const SHIFT = { x: 340, y: 520 };
   window.FT_TREE_SHIFT = { ...SHIFT, rowHeight: GAP_Y };
 
+  const botanical = window.FTBotanical.createState();
   const collapsedSet = new Set();
   let autoCollapsedForRoot = null;
   let foldableIds = [];
@@ -92,7 +93,7 @@
     try { localStorage.setItem(LAYOUT_KEY, mode); } catch {}
     syncLayoutUi();
     window.FTApp?.redraw?.();
-    if (mode === "radial" || mode === "fan") window.FTApp?.pz?.autoFitBottom?.();
+    if (mode === "fan") window.FTApp?.pz?.autoFitBottom?.();
     else window.FTApp?.pz?.reset?.();
   }
 
@@ -107,10 +108,10 @@
     });
     const expBtn = document.getElementById("btn-expand-toggle");
     if (expBtn) {
-      const showExp = (mode === "scheme" || mode === "roots") && foldableIds.length > 0;
+      const showExp = mode === "radial" ? botanical.hasBranches : (mode === "scheme" || mode === "roots") && foldableIds.length > 0;
       expBtn.hidden = !showExp;
       if (showExp) {
-        const isAllOpen = collapsedSet.size === 0;
+        const isAllOpen = mode === "radial" ? botanical.allOpen : collapsedSet.size === 0;
         expBtn.textContent = tr(isAllOpen ? "collapseAll" : "expandAll");
       }
     }
@@ -745,9 +746,34 @@
     const svg = document.getElementById("tree-svg");
     if (svg) svg.setAttribute("data-layout-mode", mode);
 
-    if (mode === "radial" || mode === "fan") {
-      const nextLiving = document.getElementById("btn-living");
-      if (nextLiving) nextLiving.hidden = true;
+    const nextLiving = document.getElementById("btn-living");
+    if (nextLiving && mode !== "scheme") nextLiving.hidden = true;
+    if (mode === "radial") {
+      botanical.sync(model);
+      const positions = window.FTBotanical.render(group, model, botanical, {
+        K, highlight:activeBranchFilter,
+        select(person, node) {
+          if (window.FTApp?.pz?.isOverview?.()) return window.FTApp.focusPerson(person.id);
+          if (state?.canQuickEdit?.(person)) state.onSelect?.(person);
+          else state?.onInfo?.(person, node);
+        },
+        toggle(id, keyboard) {
+          const opening = botanical.toggle(id);
+          window.FTApp.redraw();
+          window.FTApp.pz.showBranch(id, opening);
+          if (keyboard) group.querySelector('[data-person-id="' + CSS.escape(id) + '"] .wood-fold')?.focus({preventScroll:true});
+        },
+      });
+      window.FTLayout.expandedGroup = () => {
+        const copy = el("g");
+        window.FTBotanical.render(copy, model, botanical, { K, printing:true });
+        return copy;
+      };
+      window.FT_TREE_SHIFT = { x:0, y:0, mode, rootId:layoutRootId, rowHeight:GAP_Y };
+      window.FT_NODE_POS = positions;
+      window.FT_LAST_COUNT = placed.size;
+      syncLayoutUi(placed.size);
+    } else if (mode === "fan") {
       window.FTRadial.renderRadialOrFan({
         mode, group, defs, layoutRootId, chosenPatriarchId, graph, K, gens,
         branchOfPerson, treeChildren, attachedPartners, extraParentLinks, state,
@@ -768,6 +794,7 @@
   }
 
   function expandBranchPath(personId) {
+    if (getLayoutMode(window.FT_LAST_COUNT) === "radial") return botanical.reveal(personId);
     const people = window.FTAppState?.getPeople?.() || [];
     const K = window.FTKinship;
     if (!K || !people.length) return;
@@ -790,7 +817,10 @@
     getActiveBranch: () => activeBranchFilter,
     highlightBranch: (founderId) => {
       activeBranchFilter = activeBranchFilter === founderId ? null : founderId || null;
-      if (activeBranchFilter) collapsedSet.delete(String(activeBranchFilter));
+      if (activeBranchFilter) {
+        if (getLayoutMode(window.FT_LAST_COUNT) === "radial") botanical.reveal(activeBranchFilter, true);
+        else collapsedSet.delete(String(activeBranchFilter));
+      }
       window.FTApp?.redraw?.();
       return activeBranchFilter;
     },
@@ -808,7 +838,7 @@
       autoCollapsedForRoot = null;
       window.FTApp?.redraw?.();
       const mode = getLayoutMode(window.FT_LAST_COUNT || 0);
-      if (mode === "radial" || mode === "fan") window.FTApp?.pz?.autoFitBottom?.();
+      if (mode === "fan") window.FTApp?.pz?.autoFitBottom?.();
       else window.FTApp?.pz?.reset?.();
     },
     clearViewOnlyBranch: () => {
@@ -820,14 +850,18 @@
       autoCollapsedForRoot = null;
       window.FTApp?.redraw?.();
       const mode = getLayoutMode(window.FT_LAST_COUNT || 0);
-      if (mode === "radial" || mode === "fan") window.FTApp?.pz?.autoFitBottom?.();
+      if (mode === "fan") window.FTApp?.pz?.autoFitBottom?.();
       else window.FTApp?.pz?.reset?.();
     },
     expandBranchPath,
     toggleExpandAll: () => {
-      const expand = collapsedSet.size > 0;
-      collapsedSet.clear();
-      if (!expand) for (const id of foldableIds) collapsedSet.add(id);
+      if (getLayoutMode(window.FT_LAST_COUNT) === "radial") {
+        botanical.toggleAll();
+      } else {
+        const expand = collapsedSet.size > 0;
+        collapsedSet.clear();
+        if (!expand) for (const id of foldableIds) collapsedSet.add(id);
+      }
       window.FTApp?.redraw?.();
       window.FTApp?.pz?.reset?.();
     },

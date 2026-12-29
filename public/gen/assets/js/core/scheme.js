@@ -93,7 +93,7 @@
 
   // Grow towards negative Y. Reserve space for short siblings below the
   // crown, so their widths never accumulate along a single open lineage.
-  function roots(rootId, children, partners) {
+  function roots(rootId, children, partners, crown) {
     const positions = new Map();
     function measure(id) {
       const family = partners.get(id) || [];
@@ -104,24 +104,30 @@
       const span = cols.reduce((total, c) => total + c.w + gap, -gap);
       const lower = [];
       let base = 0, extent = 0;
-      // Each band has two offset rows. The centre stays open for the stem.
-      for (let i = 0; i < tips.length; i += 9) {
-        const row = tips.slice(i, i + 9);
-        const split = limbs.length || i + row.length < tips.length;
-        const stagger = row.length > (split ? 4 : 5);
-        const pitch = stagger ? 122 : 194;
-        const half = Math.ceil(row.length / 2);
-        row.forEach((kid, n) => {
-          const rank = n < half ? half - n - 1 : n - half;
-          const x = split ? (n < half ? -1 : 1) * (132 + pitch * rank)
-            : (n - (row.length - 1) / 2) * pitch;
-          const high = stagger && (split ? rank : n) % 2 === 1;
-          const rise = base + 280 - Math.abs(x) * 0.085 + (high ? 194 : 0);
-          lower.push({ kid, x, rise, high, base });
-          extent = Math.max(extent, Math.abs(x) + width / 2);
-        });
-        base += stagger ? 472 : 282;
+      // A renderer can supply its own crown silhouette. Both views use
+      // the same packing for expanded subtrees and connected partners.
+      if (crown) {
+        base = crown(tips, lower, limbs.length, id === rootId);
+      } else {
+        // Each band has two offset rows. The centre stays open for the stem.
+        for (let i = 0; i < tips.length; i += 9) {
+          const row = tips.slice(i, i + 9);
+          const split = limbs.length || i + row.length < tips.length;
+          const stagger = row.length > (split ? 4 : 5);
+          const pitch = stagger ? 122 : 194;
+          const half = Math.ceil(row.length / 2);
+          row.forEach((kid, n) => {
+            const rank = n < half ? half - n - 1 : n - half;
+            const x = split ? (n < half ? -1 : 1) * (132 + pitch * rank)
+              : (n - (row.length - 1) / 2) * pitch;
+            const high = stagger && (split ? rank : n) % 2 === 1;
+            const rise = base + 280 - Math.abs(x) * 0.085 + (high ? 194 : 0);
+            lower.push({ kid, x, rise, high, base });
+          });
+          base += stagger ? 472 : 282;
+        }
       }
+      for (const tip of lower) extent = Math.max(extent, Math.abs(tip.x) + width / 2);
       const fork = base && limbs.length > 1 ? base + 24 : 0;
       const rise = base && limbs.length === 1 ? base + 156 : fork + 266;
       const w = Math.max(width + family.length * partnerStep, 2 * extent, span);

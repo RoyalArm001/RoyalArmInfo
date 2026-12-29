@@ -20,7 +20,8 @@
     #account-loading a{color:#87e8c2}
   </style>
   <link rel="stylesheet" href="/gen/assets/css/mcp.css?v=1">
-  <link rel="stylesheet" href="/gen/assets/css/mobile.tree.css?v=4">
+  <link rel="stylesheet" href="/gen/assets/css/mobile.tree.css?v=5">
+  <link rel="stylesheet" href="/gen/assets/css/botanical.css?v=1">
   <script defer src="/gen/assets/js/mcp.js?v=2"></script>
 </head>
 <body class="ft-mobile mobile-tree">
@@ -54,9 +55,9 @@
     <svg id="mFocusLines" class="m-lines" xmlns="http://www.w3.org/2000/svg"></svg>
     <div id="mFocusNodes" class="m-nodes" aria-live="polite"></div>
   </div>
-  <!-- Mobile Circular Radial Tree (zoomable horizontal-label overview) -->
-  <div id="mRadialTree" class="m-tree-radial hidden" aria-label="Կլոր տոհմածառ">
-    <svg id="mRadialSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Կլոր տոհմածառ">
+  <!-- Mobile folding tree -->
+  <div id="mRadialTree" class="m-tree-radial hidden" aria-label="Ծալվող տոհմածառ">
+    <svg id="mRadialSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Ծալվող տոհմածառ">
       <g id="mRadialViewport"></g>
     </svg>
     <div id="mRadialZoomBar" class="m-zoom-bar" aria-label="Մասշտաբ">
@@ -186,16 +187,17 @@
 </div>
 </aside>
 
-<script src="/gen/assets/js/register-sw.js?v=1"></script>
-
-<!-- JS -->
-<script src="/gen/assets/js/core/i18n.js?v=v19"></script>
+<script src="/gen/assets/js/core/i18n.js?v=v22"></script>
 <script src="/gen/assets/js/modules/users.js?v=v10"></script>
 <script src="/gen/assets/js/modules/users-ui.js?v=v9"></script>
-<script src="/gen/assets/js/core/kinship.js?v=v11"></script>
+<script src="/gen/assets/js/core/kinship.js?v=v12"></script>
 <script src="/gen/assets/js/core/daylight.js?v=1"></script>
 <script src="/gen/assets/js/core/radial.js?v=v1"></script>
-<script src="/gen/assets/js/mobile.app.js?v=9"></script>
+<script src="/gen/assets/js/core/scheme.js?v=4"></script>
+<script src="/gen/assets/js/core/botanical.js?v=1"></script>
+<script src="/gen/assets/js/core/update-watch.js?v=1"></script>
+<script src="/gen/assets/js/mobile.app.js?v=11"></script>
+<script src="/gen/assets/js/register-sw.js?v=2"></script>
 
   <!-- Add / Edit Person Modal -->
   <div id="mAddModal" class="m-modal" aria-hidden="true">
@@ -203,7 +205,22 @@
     <div class="m-modal-sheet" role="dialog" aria-modal="true" aria-labelledby="mAddTitle">
       <h3 id="mAddTitle">Ավելացնել երեխա</h3>
       <div id="mAddContext"></div>
+      <div id="mBulkBar" class="m-bulk-bar" hidden>
+        <div class="m-bulk-head">
+          <span data-gen-i18n="childCountLabel">Քանակ</span>
+          <input id="mChildCount" type="number" min="1" max="20" value="1" aria-label="Երեխաների քանակ" />
+        </div>
+        <div class="m-bulk-pills">
+          <button type="button" class="m-bulk-pill is-active" data-mbulk="1">1</button>
+          <button type="button" class="m-bulk-pill" data-mbulk="2">2</button>
+          <button type="button" class="m-bulk-pill" data-mbulk="3">3</button>
+          <button type="button" class="m-bulk-pill" data-mbulk="4">4</button>
+          <button type="button" class="m-bulk-pill" data-mbulk="5">5</button>
+        </div>
+      </div>
       <div class="m-form">
+        <div id="mBulkChildren" class="m-bulk-list" hidden></div>
+        <div id="mAddSingle">
         <div>
           <label for="mAddName">Անուն</label>
           <input id="mAddName" maxlength="160" type="text" placeholder="օր․ Ստեփան Մարտիրոսյան" />
@@ -251,6 +268,7 @@
         <div>
           <label for="mAddNote">Նշում</label>
           <textarea id="mAddNote" maxlength="2000" rows="2" placeholder="զբաղմունք, քաղաք, կարևոր տվյալներ"></textarea>
+        </div>
         </div>
       </div>
       <div class="actions">
@@ -330,6 +348,9 @@
           <button type="button" class="m-btn primary" id="mPsFocus">Բացել քարտում</button>
           <button type="button" class="m-btn" id="mPsEdit">Խմբագրել</button>
           <button type="button" class="m-btn" id="mPsAddChild">+ Երեխա</button>
+          <button type="button" class="m-btn" id="mPsAddMulti" data-gen-i18n="addMultipleChildren">+ Մի քանի երեխա</button>
+          <button type="button" class="m-btn" id="mPsMoveLeft" data-gen-i18n="moveBranchLeft">◀ Տանել ձախ</button>
+          <button type="button" class="m-btn" id="mPsMoveRight" data-gen-i18n="moveBranchRight">Տանել աջ ▶</button>
           <button type="button" class="m-btn danger" id="mPsDelete">Ջնջել</button>
         </div>
       </div>

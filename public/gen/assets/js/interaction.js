@@ -8,11 +8,9 @@
     let mode = "fit", dragging = false, last = { x: 0, y: 0 };
     let lastLayout;
     const currentLayout = () => window.FT_TREE_SHIFT?.mode || window.FTLayout?.getMode?.() || "radial";
-    const isRadialLike = () => {
-      const lm = currentLayout();
-      return lm === "radial" || lm === "fan";
-    };
-    const isOverview = () => !isRadialLike() && scale < 0.42;
+    const isFan = () => currentLayout() === "fan";
+    const upright = () => ["roots", "radial"].includes(currentLayout());
+    const isOverview = () => !isFan() && scale < 0.42;
     // At 0.77 the 17px given names still render at 13px on smaller laptops.
     const minReadable = 0.77;
     const map = document.getElementById("scheme-map");
@@ -22,7 +20,7 @@
     // Cache one miniature per layout. Panning only moves the viewport rectangle.
     function buildMap(bb) {
       mapView = null;
-      if (!map || isRadialLike()) return;
+      if (!map || isFan()) return;
       const hint = window.FTI18N.t("schemeMap");
       map.title = hint;
       map.setAttribute("aria-label", hint);
@@ -33,7 +31,7 @@
       atlas.height = map.height;
       const ctx = atlas.getContext("2d");
       const { width, height } = window.FTScheme;
-      for (const node of viewport.querySelectorAll(".node")) {
+      for (const node of viewport.querySelectorAll(".node,.wood-person")) {
         const pt = window.FT_NODE_POS.get(node.dataset.personId);
         if (!pt) continue;
         ctx.fillStyle = node.style.getPropertyValue("--branch");
@@ -110,7 +108,7 @@
     container.append(reader);
     const hideReader = () => { reader.hidden = true; };
     function preview(event) {
-      if (dragging || !isRadialLike() || event.pointerType === "touch") return;
+      if (dragging || (!isFan() && currentLayout() !== "radial") || event.pointerType === "touch") return;
       const node = event.target.closest("[data-person-id]");
       if (!node || node.contains(event.relatedTarget)) return;
       const [name, ...details] = (node.getAttribute("aria-label") || "").split(" · ");
@@ -143,10 +141,10 @@
       hideReader();
       viewport.setAttribute("transform", `translate(${tx.toFixed(1)},${ty.toFixed(1)}) scale(${scale.toFixed(4)})`);
       viewport.classList.toggle("tree-overview", isOverview());
-      viewport.classList.toggle("radial-far", isRadialLike() && scale < 0.30);
+      viewport.classList.toggle("radial-far", isFan() && scale < 0.30);
       drawMap();
       if (toggle) {
-        toggle.hidden = mode !== "manual" && fit >= (isRadialLike() ? 0.92 : minReadable);
+        toggle.hidden = mode !== "manual" && fit >= (isFan() ? 0.92 : minReadable);
         const action = mode === "fit" ? "treeReadable" : "backToFullTree";
         const span = toggle.querySelector("span");
         const out = toggle.querySelector("output");
@@ -160,7 +158,7 @@
     function focus(pt, minScale) {
       if (!pt) return;
       mode = "manual";
-      const targetScale = minScale ?? (isRadialLike() ? 1.12 : 1.0);
+      const targetScale = minScale ?? (isFan() ? 1.12 : 1.0);
       scale = Math.max(targetScale, scale);
       const panelOpen = !document.getElementById("panel")?.classList.contains("hidden");
       const cx = container.clientWidth * (panelOpen ? 0.38 : 0.5);
@@ -173,7 +171,7 @@
     function layout(nextMode) {
       const lm = currentLayout();
       // A data redraw must not undo a pan, zoom or search focus.
-      const chart = !isRadialLike();
+      const chart = !isFan();
       const home = chart ? "home" : "fit";
       const changedLayout = lastLayout !== lm && (lastLayout !== undefined || mode !== "manual");
       const resolved = nextMode ?? (changedLayout ? home : mode);
@@ -225,7 +223,7 @@
         ty = centerY - (bb.y + bb.height / 2) * scale;
       } else if (mode === "read") {
         // "read" mode: zoom nicely near the founder/center so names are immediately readable
-        if (lm === "radial" || lm === "fan") {
+        if (lm === "fan") {
           scale = Math.max(fit, 1.08);
           tx = space.cx;
           ty = lm === "fan" ? h * 0.77 : space.cy;
@@ -233,7 +231,7 @@
           scale = 1;
           const root = window.FT_TREE_SHIFT;
           tx = space.cx - root.x * scale;
-          ty = (lm === "roots" ? top + sideH - 124 : top + 98) - root.y * scale;
+          ty = (upright() ? top + sideH - 148 : top + 98) - root.y * scale;
         }
       }
       apply();
@@ -241,19 +239,19 @@
 
     function showBranch(id, opening) {
       const pt = window.FT_NODE_POS?.get(String(id));
-      if (!pt || !space || isRadialLike()) return;
+      if (!pt || !space || isFan()) return;
       // Show both the lifted branch and the lower families while they
       // still fit. Once the tree is very large, follow the selected limb.
-      if (currentLayout() === "roots" && fit >= 0.46) return layout("fit");
+      if (upright() && fit >= 0.46) return layout("fit");
       if (!opening && fit >= minReadable) return reset();
       mode = "manual";
       scale = Math.max(0.94, Math.min(scale, 1.15));
       tx = space.cx - pt.x * scale;
-      const anchor = currentLayout() === "roots" ? space.top + space.h - 92 : space.top + 94;
+      const anchor = upright() ? space.top + space.h - 92 : space.top + 94;
       ty = (opening ? anchor : space.cy) - pt.y * scale;
       apply();
     }
-    function reset() { layout(isRadialLike() ? "fit" : "home"); }
+    function reset() { layout(isFan() ? "fit" : "home"); }
     function autoFitBottom() { layout("fit"); }
     toggle?.addEventListener("click", () => layout(mode === "fit" ? "read" : "fit"));
     window.addEventListener("resize", () => layout(mode === "manual" ? undefined : mode));

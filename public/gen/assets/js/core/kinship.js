@@ -1162,6 +1162,72 @@
     person.spouse = names.join(", ").slice(0, 160);
   }
 
+  function findSiblingMoveTargets(people, personId) {
+    const targetId = idStr(personId);
+    if (!targetId) return { siblings: [], idx: -1, leftTargetId: null, rightTargetId: null };
+    const graph = buildGraph(people);
+    const current = graph.byId.get(targetId);
+    if (!current || current.isSpouseCard || current.isHead) {
+      return { siblings: [], idx: -1, leftTargetId: null, rightTargetId: null };
+    }
+    const pInfo = graph.parentsOf.get(targetId) || {};
+    const parentId = pInfo.fatherId || pInfo.legacyParentId || pInfo.motherId || null;
+    if (!parentId) return { siblings: [], idx: -1, leftTargetId: null, rightTargetId: null };
+
+    const rawSiblings = (graph.childrenOf.get(parentId) || []).filter((s) => s && !s.isSpouseCard);
+    if (rawSiblings.length < 2) return { siblings: rawSiblings, idx: -1, leftTargetId: null, rightTargetId: null };
+
+    const siblings = rawSiblings;
+    const idx = siblings.findIndex((s) => idStr(s.id) === targetId);
+    if (idx < 0) return { siblings: rawSiblings, idx: -1, leftTargetId: null, rightTargetId: null };
+
+    return {
+      parentId,
+      siblings,
+      idx,
+      allSiblings: rawSiblings,
+      leftTargetId: idx > 0 ? idStr(siblings[idx - 1].id) : null,
+      rightTargetId: idx < siblings.length - 1 ? idStr(siblings[idx + 1].id) : null,
+    };
+  }
+
+  function getSiblingMoveState(people, personId) {
+    const info = findSiblingMoveTargets(people, personId);
+    return {
+      canLeft: Boolean(info.leftTargetId),
+      canRight: Boolean(info.rightTargetId),
+      index: info.idx,
+      total: info.siblings.length,
+    };
+  }
+
+  function moveSiblingOrder(people, personId, direction) {
+    const dir = Number(direction) < 0 ? -1 : 1;
+    const info = findSiblingMoveTargets(people, personId);
+    const swapId = dir < 0 ? info.leftTargetId : info.rightTargetId;
+    if (!swapId) return { ok: false, people };
+
+    const allIds = info.allSiblings.map((s) => idStr(s.id));
+    const idxA = allIds.indexOf(idStr(personId));
+    const idxB = allIds.indexOf(swapId);
+    if (idxA < 0 || idxB < 0) return { ok: false, people };
+
+    const reorderedIds = allIds.slice();
+    const movedId = reorderedIds[idxA];
+    reorderedIds[idxA] = reorderedIds[idxB];
+    reorderedIds[idxB] = movedId;
+
+    const orderMap = new Map(reorderedIds.map((sid, i) => [sid, i]));
+    const nextPeople = people.map((p) => {
+      if (!p) return p;
+      const pid = idStr(p.id);
+      if (!orderMap.has(pid)) return p;
+      return { ...p, orderIndex: orderMap.get(pid) };
+    });
+    const after = getSiblingMoveState(nextPeople, personId);
+    return { ok: true, people: nextPeople, ...after };
+  }
+
   const API = {
     BRANCH_PALETTE,
     UNION_STATUSES,
@@ -1198,6 +1264,8 @@
     addUnionSymmetrical,
     removeUnionSymmetrical,
     syncSpouseLegacyString,
+    getSiblingMoveState,
+    moveSiblingOrder,
   };
 
   if (typeof module !== "undefined" && module.exports) {

@@ -725,16 +725,23 @@ document.addEventListener('click', (e)=>{
     if(focus && person.spouse) label(el,'m-spouse','Կողակից՝ '+person.spouse);
     if(focus && canMobileEdit(person)){
       const controls = label(el,'m-controls','');
-      function action(cls,text,hint,fn){
+      const mvState = K.getSiblingMoveState ? K.getSiblingMoveState(getPeople(), id) : { canLeft:false, canRight:false };
+      function action(cls,text,hint,fn,disabled=false){
         const btn = document.createElement('button');
         btn.className = 'm-mini '+cls;
         btn.type = 'button';
         btn.textContent = text;
+        btn.disabled = !!disabled;
         btn.setAttribute('aria-label',hint);
         btn.addEventListener('click',()=>fn(id));
         controls.appendChild(btn);
       }
-      action('add','+ Երեխա','Ավելացնել երեխա',openAddModal);
+      action('add','+ Երեխա','Ավելացնել երեխա', (pid) => openAddModal(pid, 1));
+      if(!person.isSpouseCard) action('multi','+2..','Մի քանի երեխա', (pid) => openAddModal(pid, 2));
+      if(mvState.canLeft || mvState.canRight){
+        action('move','◀',tr('moveBranchLeft'), (pid) => moveMobileBranch(pid, -1), !mvState.canLeft);
+        action('move','▶',tr('moveBranchRight'), (pid) => moveMobileBranch(pid, 1), !mvState.canRight);
+      }
       action('edit','✎','Խմբագրել',openEditModal);
       if(canDelete) action('danger','−','Ջնջել',openDeleteConfirm);
     }
@@ -790,7 +797,113 @@ document.addEventListener('click', (e)=>{
     if(clr){ clr.style.display = safe ? 'inline-flex' : 'none'; }
   }
 
-  function openAddModal(parentId){
+  let _mBulkContext = null;
+
+  function setMobileAddCountUi(count){
+    const isBulk = count > 1;
+    const single = $('#mAddSingle');
+    const list = $('#mBulkChildren');
+    const saveBtn = $('#mAddSave');
+    if(single) single.hidden = isBulk;
+    if(list) list.hidden = !isBulk;
+    if(saveBtn) saveBtn.textContent = isBulk ? tr('bulkSaveBtn', count) : tr('save');
+    $$('#mBulkBar .m-bulk-pill').forEach(b => b.classList.toggle('is-active', Number(b.dataset.mbulk) === count));
+    const cnt = $('#mChildCount');
+    if(cnt && Number(cnt.value) !== count) cnt.value = String(count);
+  }
+
+  function snapMobileBulkRows(){
+    return $$('#mBulkChildren .m-bulk-card').map(card => ({
+      name: card.querySelector('.mb-name')?.value || '',
+      surname: card.querySelector('.mb-sur')?.value || '',
+      gender: card.querySelector('.mb-sex')?.value || '',
+      birthYear: card.querySelector('.mb-birth')?.value || '',
+    }));
+  }
+
+  function renderMobileBulkRows(nextCount, seedRows){
+    const count = Math.max(1, Math.min(20, Math.round(Number(nextCount) || 1)));
+    const list = $('#mBulkChildren');
+    if(!list || !_mBulkContext){ setMobileAddCountUi(1); return; }
+    const prev = Array.isArray(seedRows) ? seedRows : snapMobileBulkRows();
+    if(count === 1){
+      if(prev.length && $('#mAddName') && !$('#mAddName').value){
+        const full = [prev[0].name, prev[0].surname].filter(Boolean).join(' ').trim();
+        $('#mAddName').value = full;
+        if(prev[0].gender) $('#mAddGender').value = prev[0].gender;
+        if(prev[0].birthYear) $('#mAddBirth').value = prev[0].birthYear;
+      }
+      list.replaceChildren();
+      setMobileAddCountUi(1);
+      return;
+    }
+    const seeded = !prev.length && $('#mAddSingle') && !$('#mAddSingle').hidden
+      ? [{ name: $('#mAddName')?.value || '', surname: _mBulkContext.defLastName || '', gender: $('#mAddGender')?.value || '', birthYear: $('#mAddBirth')?.value || '' }]
+      : prev;
+    list.replaceChildren();
+    for(let i = 0; i < count; i += 1){
+      const s = seeded[i] || {};
+      const card = document.createElement('div');
+      card.className = 'm-bulk-card';
+      const head = document.createElement('div');
+      head.className = 'm-bulk-card-head';
+      const ttl = document.createElement('span');
+      ttl.textContent = tr('bulkChildHeading', i + 1);
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'm-bulk-del';
+      del.textContent = '×';
+      del.hidden = count <= 2;
+      del.addEventListener('click', () => {
+        const rows = snapMobileBulkRows();
+        rows.splice(i, 1);
+        renderMobileBulkRows(rows.length, rows);
+      });
+      head.append(ttl, del);
+
+      const r1 = document.createElement('div');
+      r1.className = 'row';
+      const w1 = document.createElement('div');
+      const l1 = document.createElement('label'); l1.textContent = tr('firstName') + ' *';
+      const i1 = document.createElement('input'); i1.type='text'; i1.maxLength=80; i1.className='mb-name'; i1.value = s.name || ''; i1.placeholder = tr('firstName');
+      w1.append(l1, i1);
+      const w2 = document.createElement('div');
+      const l2 = document.createElement('label'); l2.textContent = tr('lastName');
+      const i2 = document.createElement('input'); i2.type='text'; i2.maxLength=80; i2.className='mb-sur'; i2.value = s.surname !== undefined && s.surname !== '' ? s.surname : (_mBulkContext.defLastName || ''); i2.placeholder = tr('lastName');
+      w2.append(l2, i2);
+      r1.append(w1, w2);
+
+      const r2 = document.createElement('div');
+      r2.className = 'row';
+      const w3 = document.createElement('div');
+      const l3 = document.createElement('label'); l3.textContent = tr('sex');
+      const sel = document.createElement('select'); sel.className='mb-sex';
+      for(const [val, txt] of [['', tr('sexUnknown')], ['m', tr('male')], ['f', tr('female')]]){
+        const o = document.createElement('option'); o.value = val; o.textContent = txt; sel.appendChild(o);
+      }
+      sel.value = s.gender || '';
+      w3.append(l3, sel);
+      const w4 = document.createElement('div');
+      const l4 = document.createElement('label'); l4.textContent = tr('birthYear');
+      const i4 = document.createElement('input'); i4.type='text'; i4.inputMode='numeric'; i4.maxLength=4; i4.className='mb-birth'; i4.value = s.birthYear || ''; i4.placeholder = '1995';
+      w4.append(l4, i4);
+      r2.append(w3, w4);
+
+      card.append(head, r1, r2);
+      list.appendChild(card);
+    }
+    if(count < 20){
+      const moreBtn = document.createElement('button');
+      moreBtn.type = 'button';
+      moreBtn.className = 'm-mini-btn';
+      moreBtn.textContent = '+ ' + tr('childCountLabel');
+      moreBtn.addEventListener('click', () => renderMobileBulkRows(count + 1));
+      list.appendChild(moreBtn);
+    }
+    setMobileAddCountUi(count);
+  }
+
+  function openAddModal(parentId, initialCount = 1){
     _modalMode = 'add';
     _addParentId = String(parentId||'');
     _editPersonId = null;
@@ -799,12 +912,17 @@ document.addEventListener('click', (e)=>{
     const parent = byId(getPeople(), _addParentId);
     if(!parent) return;
     if(!canMobileEdit(parent)) { toast('Այս գործողությունը թույլատրված չէ։'); return; }
-    const relation = { M:'Հայր', F:'Մայր', U:'Ծնող' }[K.normSex(parent)];
+    const pSex = K.normSex(parent);
+    const pParts = K.splitLegacyName(parent);
+    const br = parent.clan ? getBranches().find(b => b && b.clan === parent.clan) : null;
+    const defLastName = pParts.lastName || br?.surname || '';
+    const relation = { M:'Հայր', F:'Մայր', U:'Ծնող' }[pSex];
     $('#mAddContext').textContent = relation + '՝ ' + K.getFullName(parent);
     $('#mAddSpouse').readOnly = false;
     $('#mAddGender').disabled = false;
+    const safeCount = Math.max(1, Math.min(20, Math.round(Number(initialCount) || 1)));
     const title = $('#mAddTitle');
-    if(title) title.textContent = 'Ավելացնել երեխա';
+    if(title) title.textContent = safeCount > 1 ? tr('addMultipleChildren').replace(/^\+\s*/, '') : 'Ավելացնել երեխա';
     $('#mAddName').value = '';
     $('#mAddBirth').value = '';
     $('#mAddDeath').value = '';
@@ -815,11 +933,15 @@ document.addEventListener('click', (e)=>{
     if($('#mAddPhotoFile')) $('#mAddPhotoFile').value = '';
     if($('#mAddNote')) $('#mAddNote').value = '';
     setMobilePhotoPreview('');
+    _mBulkContext = { parent, pSex, defLastName, patronymic: pSex === 'M' ? K.patronymicFromFather(parent) : '' };
+    if($('#mBulkBar')) $('#mBulkBar').hidden = false;
+    renderMobileBulkRows(safeCount, safeCount > 1 ? [] : undefined);
     m.classList.add('is-open');
     m.setAttribute('aria-hidden', 'false');
     document.body.classList.add('m-modal-open');
     m.querySelector('.m-form').scrollTop = 0;
-    $('#mAddName').focus({preventScroll:true});
+    if(safeCount === 1) $('#mAddName').focus({preventScroll:true});
+    else $('#mBulkChildren .mb-name')?.focus?.({preventScroll:true});
   }
 
   function openEditModal(personId){
@@ -831,6 +953,10 @@ document.addEventListener('click', (e)=>{
     _addParentId = p.parentId || p.fatherId || null;
     const m = $('#mAddModal');
     if(!m) return;
+    _mBulkContext = null;
+    if($('#mBulkBar')) $('#mBulkBar').hidden = true;
+    $('#mBulkChildren')?.replaceChildren();
+    setMobileAddCountUi(1);
     const title = $('#mAddTitle');
     if(title) title.textContent = 'Խմբագրել անձին';
     $('#mAddContext').textContent = '';
@@ -865,9 +991,94 @@ document.addEventListener('click', (e)=>{
     _addParentId = null;
     _editPersonId = null;
     _modalMode = 'add';
+    _mBulkContext = null;
+    if($('#mBulkBar')) $('#mBulkBar').hidden = true;
+    $('#mBulkChildren')?.replaceChildren();
+    setMobileAddCountUi(1);
   }
 
   function saveAddModal(){
+    const bulkCards = $$('#mBulkChildren .m-bulk-card');
+    if(_modalMode === 'add' && bulkCards.length > 1){
+      if(!_addParentId) return;
+      const people = getPeople();
+      const parentObj = byId(people, _addParentId);
+      if(!parentObj) return toast('Չհաջողվեց գտնել ընտրված անձին։');
+      const role = K.normSex(parentObj);
+      const graph = K.buildGraph(people);
+      const baseOrder = (graph.childrenOf.get(_addParentId) || []).length;
+      const rootId = getRootId(people, graph);
+      const branches = jparse(sessionStorage.getItem('ft_branches_v1'), []) || [];
+      const curYear = new Date().getFullYear();
+      const parentParts = K.splitLegacyName(parentObj);
+      const pat = role === 'M' ? K.patronymicFromFather(parentObj) : '';
+      const defLast = parentParts.lastName || (_mBulkContext?.defLastName || '');
+      const addedIds = [];
+
+      for(let i = 0; i < bulkCards.length; i += 1){
+        const card = bulkCards[i];
+        const fn = card.querySelector('.mb-name')?.value.trim() || '';
+        const ln = card.querySelector('.mb-sur')?.value.trim() || '';
+        const g = card.querySelector('.mb-sex')?.value || '';
+        const by = card.querySelector('.mb-birth')?.value.trim() || '';
+        if(!fn){
+          card.querySelector('.mb-name')?.focus({preventScroll:true});
+          return toast(tr('bulkFillNameErr', i + 1));
+        }
+        if(by && (!/^\d{1,4}$/.test(by) || Number(by) > curYear)){
+          card.querySelector('.mb-birth')?.focus({preventScroll:true});
+          return toast('Մուտքագրեք ճիշտ տարեթիվ։');
+        }
+        const byN = by !== '' ? Math.round(Number(by)) : null;
+        const id = genMobileId() + '_' + i;
+        let clan = parentObj.clan || null;
+        if(_addParentId === rootId && g === 'm'){
+          clan = 'branch-' + id;
+          branches.push({
+            clan,
+            name: fn,
+            color: K.BRANCH_PALETTE[branches.length % K.BRANCH_PALETTE.length],
+            founderId: id,
+            autoCreated: true,
+            customName: false,
+            customColor: false,
+            surname: '',
+            autoSurname: false,
+          });
+        }
+        const child = {
+          id,
+          name: K.composeName(fn, ln),
+          firstName: fn,
+          lastName: ln,
+          patronymic: pat,
+          parentId: _addParentId,
+          fatherId: role === 'M' ? _addParentId : null,
+          motherId: role === 'F' ? _addParentId : null,
+          clan,
+          orderIndex: baseOrder + i,
+          gender: g,
+          sex: g.toUpperCase(),
+          birthYear: byN,
+          deathYear: null,
+          deceased: false,
+          status: 'alive',
+          spouse: '',
+          photoUrl: '',
+          note: '',
+          autoPatronymic: Boolean(pat),
+          autoLastName: Boolean(!ln || (defLast && ln === defLast)),
+        };
+        people.push(child);
+        addedIds.push(id);
+      }
+      if(!setPeople(people, branches)) return;
+      closeAddModal();
+      notifySave(tr('bulkAddedMsg', addedIds.length));
+      renderActiveTree({ animateIn:false, highlightId: addedIds[0], keepTransform:true });
+      return;
+    }
+
     const name = ($('#mAddName').value||'').trim();
     if(!name){ toast('Գրեք անունը'); return; }
     const by = ($('#mAddBirth').value||'').trim();
@@ -1084,7 +1295,8 @@ document.addEventListener('click', (e)=>{
       }
     }catch{}
   }
-  // ----- Mobile Circular Radial View, Person Action Sheet & Collaborators -----
+  // Keep the saved "radial" view preference for the new tree.
+  const mobileBranches = window.FTBotanical.createState();
   const RVIEW = { x: 0, y: 0, scale: 0.2, manual: false, box: null };
 
   function getMobileView(){
@@ -1195,7 +1407,7 @@ document.addEventListener('click', (e)=>{
       if(!pointers.size){ start = ptOf(e); drag = false; }
       else drag = true;
       pointers.set(e.pointerId, ptOf(e));
-      if(!e.target.closest('.r-node, .r-daughter-chip')){
+      if(!e.target.closest('.wood-person')){
         try{ wrap.setPointerCapture(e.pointerId); }catch{}
       }
     });
@@ -1259,39 +1471,25 @@ document.addEventListener('click', (e)=>{
     vp.replaceChildren();
     if(!model) return;
 
-    const focusId = opts.highlightId || localStorage.getItem(LS.FOCUS) || model.chosenPatriarchId;
-    window.FTRadial.renderRadialOrFan({
-      mode: 'radial',
-      group: vp,
-      defs,
-      layoutRootId: model.layoutRootId,
-      chosenPatriarchId: model.chosenPatriarchId,
-      graph: model.graph,
-      K,
-      gens: model.gens,
-      branchOfPerson: model.branchOfPerson,
-      treeChildren: model.treeChildren,
-      attachedPartners: model.attachedPartners,
-      extraParentLinks: model.extraParentLinks,
-      activeBranchFilter: null,
-      state: {
-        highlightId: focusId,
-        canQuickEdit: () => false,
-        onSelect: p => openMobilePersonSheet(p),
-        onInfo: p => openMobilePersonSheet(p),
-        onContextMenu: (p, e) => { e?.preventDefault?.(); openMobilePersonSheet(p); },
-      },
+    mobileBranches.sync(model);
+    if(opts.highlightId) mobileBranches.reveal(opts.highlightId);
+    window.FT_NODE_POS = window.FTBotanical.render(vp, model, mobileBranches, {
+      K, narrow:wrap.clientWidth < 720,
+      selected:opts.highlightId || localStorage.getItem(LS.FOCUS),
+      select: person => openMobilePersonSheet(person),
+      toggle(id, keyboard) {
+        const opening = mobileBranches.toggle(id);
+        renderRadialTree({resetRadial:true});
+        if(RVIEW.scale < 0.5) {
+          focusRadialPerson(id);
+          if(opening) {
+            RVIEW.y += wrap.clientHeight * 0.28;
+            applyRadialView();
+          }
+        }
+        if(keyboard) vp.querySelector('[data-person-id="' + CSS.escape(id) + '"] .wood-fold')?.focus({preventScroll:true});
+      }
     });
-
-    const fPos = focusId && window.FT_NODE_POS?.get?.(String(focusId));
-    if(fPos){
-      const halo = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-      halo.setAttribute('class', 'm-radial-focus-halo');
-      halo.setAttribute('cx', String(fPos.x.toFixed(1)));
-      halo.setAttribute('cy', String(fPos.y.toFixed(1)));
-      halo.setAttribute('r', '20');
-      vp.appendChild(halo);
-    }
 
     if(opts.resetRadial || !opts.keepTransform || !RVIEW.manual){
       fitRadialView();
@@ -1346,14 +1544,39 @@ document.addEventListener('click', (e)=>{
 
     const editable = canMobileEdit(live);
     const canDel = editable && !kids.length && !(graph.unionsOf.get(id)?.length) && id !== getRootId(people, graph) && people.length > 1;
+    const mvState = K.getSiblingMoveState ? K.getSiblingMoveState(fullPeople, id) : { canLeft:false, canRight:false };
     $('#mPsEdit').hidden = !editable;
     $('#mPsAddChild').hidden = !editable;
+    if($('#mPsAddMulti')) $('#mPsAddMulti').hidden = !(editable && !live.isSpouseCard);
+    if($('#mPsMoveLeft')){
+      $('#mPsMoveLeft').textContent = tr('moveBranchLeft');
+      $('#mPsMoveLeft').hidden = !(editable && (mvState.canLeft || mvState.canRight));
+      $('#mPsMoveLeft').disabled = !mvState.canLeft;
+    }
+    if($('#mPsMoveRight')){
+      $('#mPsMoveRight').textContent = tr('moveBranchRight');
+      $('#mPsMoveRight').hidden = !(editable && (mvState.canLeft || mvState.canRight));
+      $('#mPsMoveRight').disabled = !mvState.canRight;
+    }
     $('#mPsDelete').hidden = !canDel;
 
     const sh = $('#mPersonSheet');
     sh.classList.add('is-open');
     sh.setAttribute('aria-hidden', 'false');
     document.body.classList.add('m-modal-open');
+  }
+
+  async function moveMobileBranch(personId, dir){
+    if(!K.moveSiblingOrder) return;
+    const fullPeople = getPeople();
+    const target = byId(fullPeople, personId);
+    if(!target || !canMobileEdit(target)) return toast('Այս գործողությունը թույլատրված չէ։');
+    const res = K.moveSiblingOrder(fullPeople, personId, dir);
+    if(!res?.ok) return;
+    if(!setPeople(res.people, getBranches())) return;
+    notifySave(tr(dir < 0 ? 'branchMovedLeft' : 'branchMovedRight'));
+    renderActiveTree({ highlightId: String(personId), keepTransform: true });
+    if($('#mPersonSheet')?.classList.contains('is-open')) openMobilePersonSheet(target);
   }
 
   let mCollabItems = [];
@@ -1788,7 +2011,21 @@ document.addEventListener('click', (e)=>{
     $('#mPsAddChild')?.addEventListener('click', ()=>{
       const id = _sheetPersonId;
       closePersonSheet();
-      if(id) openAddModal(id);
+      if(id) openAddModal(id, 1);
+    });
+    $('#mPsAddMulti')?.addEventListener('click', ()=>{
+      const id = _sheetPersonId;
+      closePersonSheet();
+      if(id) openAddModal(id, 2);
+    });
+    $('#mPsMoveLeft')?.addEventListener('click', ()=> _sheetPersonId && moveMobileBranch(_sheetPersonId, -1));
+    $('#mPsMoveRight')?.addEventListener('click', ()=> _sheetPersonId && moveMobileBranch(_sheetPersonId, 1));
+    $('#mBulkBar')?.querySelectorAll('[data-mbulk]').forEach(btn=>{
+      btn.addEventListener('click', ()=> renderMobileBulkRows(Number(btn.dataset.mbulk) || 1));
+    });
+    $('#mChildCount')?.addEventListener('input', (e)=>{
+      const n = Math.max(1, Math.min(20, Math.round(Number(e.target.value) || 1)));
+      renderMobileBulkRows(n);
     });
     $('#mPsDelete')?.addEventListener('click', ()=>{
       const id = _sheetPersonId;

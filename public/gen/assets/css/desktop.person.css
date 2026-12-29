@@ -803,3 +803,252 @@ body.gen-light .unlinked-item {border-color:rgba(15,23,42,0.14);background:rgba(
   font:inherit;
   cursor:pointer;
 }
+
+/* Quick multi-child bar & Left/Right branch ordering inside Desktop Person Card */
+.panel-bulk-bar,
+.panel-order-row {
+  margin-top:8px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  flex-wrap:wrap;
+  padding:7px 9px;
+  border-radius:11px;
+  border:1px solid var(--line);
+  background:color-mix(in srgb, var(--accent) 6%, var(--surface));
+}
+.panel-bulk-bar[hidden],
+.panel-order-row[hidden] {display:none!important}
+.panel-mini-lbl {
+  font-size:12px;
+  font-weight:700;
+  color:var(--subtle);
+  white-space:nowrap;
+}
+.panel-bulk-pills {
+  display:flex;
+  align-items:center;
+  gap:4px;
+  flex:1 1 auto;
+  justify-content:flex-end;
+}
+.panel-pill,
+.panel-order-row button,
+#panel-bulk-bar #btn-add-bulk {
+  min-height:30px;
+  height:30px;
+  padding:0 10px;
+  border-radius:8px;
+  border:1px solid var(--line);
+  background:var(--hover);
+  color:var(--ink);
+  font:700 12px/1 "Segoe UI","Noto Sans Armenian",Arial,sans-serif;
+  cursor:pointer;
+  box-shadow:none;
+}
+.panel-pill:hover,
+.panel-order-row button:hover:not(:disabled),
+#panel-bulk-bar #btn-add-bulk:hover {
+  border-color:var(--accent);
+}
+.panel-order-row button {
+  flex:1 1 0;
+}
+.panel-order-row button:disabled {
+  opacity:.4;
+  cursor:not-allowed;
+  transform:none;
+}
+#panel-bulk-count {
+  width:50px;
+  min-height:30px;
+  height:30px;
+  margin:0;
+  padding:0 6px;
+  border-radius:8px;
+  border:1px solid var(--line);
+  background:var(--surface);
+  color:var(--ink);
+  font:700 12.5px/1 "Segoe UI",sans-serif;
+  text-align:center;
+}
+#panel-bulk-bar #btn-add-bulk {
+  background:var(--accent);
+  color:#07231e;
+  border-color:transparent;
+  font-size:15px;
+  padding:0 11px;
+}
+
+/* Bulk child count selector & numbered rows inside #editModal */
+.bulk-count-bar {
+  margin-top:8px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  flex-wrap:wrap;
+  padding:9px 12px;
+  border-radius:12px;
+  border:1px solid var(--line);
+  background:color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+.bulk-count-bar[hidden],
+.bulk-children-wrap[hidden],
+#m-single-fields[hidden] {display:none!important}
+.bulk-count-head {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font-weight:700;
+  font-size:13px;
+  color:var(--ink);
+}
+#m-child-count {
+  width:64px;
+  min-height:32px;
+  height:32px;
+  margin:0;
+  padding:4px 8px;
+  text-align:center;
+  font-weight:700;
+}
+.bulk-count-pills {
+  display:flex;
+  align-items:center;
+  gap:6px;
+}
+.bulk-pill {
+  min-width:34px;
+  min-height:32px;
+  height:32px;
+  padding:0 10px;
+  border-radius:9px;
+  border:1px solid var(--line);
+  background:var(--hover);
+  color:var(--ink);
+  font-weight:700;
+  cursor:pointer;
+  box-shadow:none;
+}
+.bulk-pill.is-active {
+  background:var(--accent);
+  color:#07231e;
+  border-color:transparent;
+}
+.bulk-children-wrap {
+  display:grid;
+  gap:9px;
+  max-height:52vh;
+  overflow-y:auto;
+  padding-right:2px;
+}
+.bulk-child-card {
+  padding:10px 12px;
+  border-radius:12px;
+  border:1px solid var(--line);
+  background:color-mix(in srgb, var(--ink) 4%, var(--surface));
+  display:grid;
+  gap:8px;
+}
+.bulk-child-head {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  font:700 12.5px/1.2 "Segoe UI","Noto Sans Armenian",Arial,sans-serif;
+  color:var(--accent);
+}
+.bulk-child-del {
+  min-height:24px;
+  height:24px;
+  width:24px;
+  padding:0;
+  border-radius:6px;
+  border:1px solid var(--line);
+  background:transparent;
+  color:var(--subtle);
+  cursor:pointer;
+  box-shadow:none;
+}
+.bulk-child-grid {
+  display:grid;
+  grid-template-columns:1.15fr 1.1fr 1.05fr .75fr;
+  gap:8px;
+}
+.bulk-child-grid input,
+.bulk-child-grid select {
+  margin-top:3px;
+  min-height:36px;
+  padding:7px 9px;
+  font-size:13px;
+}
+@media (max-width:640px) {
+  .bulk-child-grid {grid-template-columns:1fr 1fr}
+}
+
+/* Pre-update & New-version live notification banner */
+#ft-update-banner {
+  position:fixed;
+  top:14px;
+  left:50%;
+  transform:translateX(-50%);
+  z-index:9950;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  max-width:min(580px, calc(100vw - 24px));
+  padding:10px 14px;
+  border-radius:999px;
+  background:rgba(21, 34, 48, 0.96);
+  color:#fef3c7;
+  border:1px solid rgba(251, 191, 36, 0.72);
+  box-shadow:0 16px 42px rgba(2, 6, 23, 0.55);
+  backdrop-filter:blur(10px);
+  font:700 13px/1.35 "Segoe UI","Noto Sans Armenian",Arial,sans-serif;
+}
+#ft-update-banner[hidden] {display:none!important}
+#ft-update-banner[data-phase="ready"] {
+  border-color:rgba(85, 201, 165, 0.8);
+  color:#dcfce7;
+}
+body.gen-light #ft-update-banner {
+  background:rgba(255, 251, 235, 0.98);
+  color:#78350f;
+  border-color:#d97706;
+}
+body.gen-light #ft-update-banner[data-phase="ready"] {
+  background:rgba(236, 253, 245, 0.98);
+  color:#064e3b;
+  border-color:#059669;
+}
+#ft-update-banner .ft-upd-dot {
+  width:10px;
+  height:10px;
+  border-radius:50%;
+  flex:none;
+  background:#f59e0b;
+  box-shadow:0 0 0 4px rgba(245, 158, 11, 0.24);
+  animation:ftUpdPulse 1.4s ease-in-out infinite;
+}
+#ft-update-banner[data-phase="ready"] .ft-upd-dot {
+  background:#10b981;
+  box-shadow:0 0 0 4px rgba(16, 185, 129, 0.24);
+}
+#ft-update-banner .ft-upd-btn {
+  flex:none;
+  min-height:30px;
+  padding:5px 12px;
+  border-radius:999px;
+  border:0;
+  background:#10b981;
+  color:#052e22;
+  font:800 12px/1 "Segoe UI","Noto Sans Armenian",Arial,sans-serif;
+  cursor:pointer;
+  box-shadow:none;
+}
+@keyframes ftUpdPulse {
+  0%, 100% {transform:scale(1);opacity:1}
+  50% {transform:scale(1.22);opacity:.72}
+}

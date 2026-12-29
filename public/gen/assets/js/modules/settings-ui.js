@@ -510,6 +510,7 @@
     const p = document.createElement("div");
     p.className = "set-panel hidden";
     p.dataset.panel = "backup";
+    const isAdminUser = String(getSession()?.role || "").toLowerCase() === "admin";
     p.innerHTML = `
       <div class="set-box">
         <h3>Պահուստային պատճեն</h3>
@@ -525,7 +526,40 @@
         </div>
         <div class="set-note" style="margin-top:8px;">Վերականգնումը կփոխարինի ձեր ընթացիկ տոհմածառը։</div>
       </div>
+      ${isAdminUser ? `
+      <div class="set-box" style="margin-top:14px;">
+        <h3>${escH(t("updateNotifyAdminTitle"))}</h3>
+        <div class="set-note">${escH(t("updateNotifyAdminDesc"))}</div>
+        <div style="margin-top:10px;display:grid;gap:8px;">
+          <input id="set-upd-msg" class="inp" type="text" maxlength="200" placeholder="${escH(t("updatePreparingBanner"))}"/>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button type="button" id="set-upd-send" class="btn primary">${escH(t("updateNotifyBtn"))}</button>
+            <button type="button" id="set-upd-clear" class="btn">${escH(t("updateNotifyClearBtn"))}</button>
+          </div>
+        </div>
+      </div>
+      ` : ""}
     `;
+
+    const updMsg = p.querySelector("#set-upd-msg");
+    p.querySelector("#set-upd-send")?.addEventListener("click", async () => {
+      if (!window.FTUpdateWatch?.announce) return;
+      try {
+        await window.FTUpdateWatch.announce(updMsg?.value?.trim() || undefined, 5);
+        toast(t("updateNotifySent"));
+      } catch (e) {
+        toast(e?.message || "Չհաջողվեց ուղարկել ծանուցումը։");
+      }
+    });
+    p.querySelector("#set-upd-clear")?.addEventListener("click", async () => {
+      if (!window.FTUpdateWatch?.clear) return;
+      try {
+        await window.FTUpdateWatch.clear();
+        toast(t("updateNotifyCleared"));
+      } catch (e) {
+        toast(e?.message || "Չհաջողվեց հանել ծանուցումը։");
+      }
+    });
 
     const btnExport = p.querySelector("#set-export");
     const fileInp = p.querySelector("#set-import-file");
