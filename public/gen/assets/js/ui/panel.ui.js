@@ -448,6 +448,7 @@
   }
 
   function openContextMenu(personId, clientX, clientY) {
+    if (window.FTLayout?.getMode() === "radial") return closeContextMenu();
     const K = window.FTKinship;
     const people = window.FTAppState?.getPeople?.() || [];
     const graph = K.buildGraph(people);
@@ -623,7 +624,7 @@
       close();
     });
 
-    const cur = () => window.FTAppSelectedPerson;
+    const cur = () => window.FTLayout?.getMode() === "radial" ? null : window.FTAppSelectedPerson;
     $("#btn-add-son")?.addEventListener("click", () => cur() && window.FTAppModal?.person?.openAddChild?.(cur(), "M"));
     $("#btn-add-daughter")?.addEventListener("click", () => cur() && window.FTAppModal?.person?.openAddChild?.(cur(), "F"));
     $("#btn-add-spouse")?.addEventListener("click", () => cur() && window.FTAppModal?.person?.openAddSpouse?.(cur()));

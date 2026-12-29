@@ -370,6 +370,8 @@
     return hits;
   }
 
+  // Six immutable SVG templates, independent of account, theme and geometry.
+  const leafTemplates = [];
   function createOakDefs(defs, uid) {
     const mkWood = (id, x1, y1, x2, y2, mode) => {
       const g = svg("linearGradient", { id, x1, y1, x2, y2 });
@@ -385,6 +387,14 @@
     mkWood(uid + "-limb-l", "0%", "100%", "100%", "0%", "left");
     mkWood(uid + "-limb-r", "0%", "0%", "100%", "100%", "right");
 
+    if (leafTemplates.length) {
+      leafTemplates.forEach((template, idx) => {
+        const sym = template.cloneNode(true);
+        sym.id = `${uid}-oak-${idx}`;
+        defs.append(sym);
+      });
+      return;
+    }
     const oakLeafD = (x, y, angDeg, len, wid, asym = 0) => {
       const rad = (angDeg * Math.PI) / 180;
       const ux = Math.sin(rad), uy = -Math.cos(rad);
@@ -440,6 +450,7 @@
         svg("path", { d: veinsD, class: "oak-sym-vein" }),
         svg("path", { d: sp.stem, class: "oak-sym-stem" }),
       );
+      leafTemplates.push(sym.cloneNode(true));
       defs.append(sym);
     });
   }
@@ -951,6 +962,21 @@
       }
     }
 
+    // Keep collision resolution order, but only examine branches in the
+    // same horizontal strip as the label. Labels are always axis-aligned.
+    const rows = new Map();
+    const strip = y => Math.floor(y / 128);
+    let labelPad = 0;
+    for (const m of metrics.values()) labelPad = Math.max(labelPad, m.h / 2 + 6);
+    for (const bo of branchOBBs) {
+      bo.ex = Math.abs(bo.ux) * bo.hl + Math.abs(bo.nx) * bo.ht;
+      bo.ey = Math.abs(bo.uy) * bo.hl + Math.abs(bo.ny) * bo.ht;
+      const last = strip(bo.cy + bo.ey + labelPad);
+      for (let row = strip(bo.cy - bo.ey - labelPad); row <= last; row++) {
+        if (!rows.has(row)) rows.set(row, []);
+        rows.get(row).push(bo);
+      }
+    }
     const daughterIds = [...positions.keys()].filter((id) => positions.get(id).isDaughter && !positions.get(id).partnerId);
     const pushFromBranches = (id) => {
       const p = positions.get(id), m = metrics.get(id);
@@ -959,8 +985,9 @@
       let hit = false;
       for (const fh of forkHubs) {
         const vx = p.x - fh.x, vy = p.y - fh.y;
-        const dist = Math.hypot(vx, vy) || 1;
         const need = fh.r + m.h * 0.5 + 16;
+        if (vx * vx + vy * vy >= need * need) continue;
+        const dist = Math.hypot(vx, vy) || 1;
         if (dist < need) {
           const push = (need - dist) * 0.5;
           p.x += (vx / dist) * push;
@@ -969,7 +996,9 @@
         }
       }
       const dObb = makeOBB(p.x, p.y, 0, m.w * 0.5 + 6, m.h * 0.5 + 6);
-      for (const bo of branchOBBs) {
+      for (const bo of rows.get(strip(dObb.cy)) || []) {
+        if (Math.abs(bo.cx - dObb.cx) > bo.ex + dObb.hl ||
+            Math.abs(bo.cy - dObb.cy) > bo.ey + dObb.ht) continue;
         if (!obbHit(dObb, bo)) continue;
         // Escape cleanly perpendicular to the branch so pills pop into open green space!
         const dx = p.x - bo.cx, dy = p.y - bo.cy;
@@ -1101,7 +1130,7 @@
     return { visible, positions, meta };
   }
 
-  function renderFoldPill(parent, x, y, angleDeg, m, id, name, toggle, printing, isTrunk) {
+  function renderFoldPill(parent, x, y, angleDeg, m, name, printing, isTrunk) {
     if (!m.canFold || printing) return;
     const cw = m.counterW, ch = m.counterH;
     const transform = isTrunk ? `translate(${r1(x)},${r1(y)})` : `translate(${r1(x)},${r1(y)}) rotate(${r1(angleDeg)})`;
@@ -1117,16 +1146,11 @@
       svg("rect", { x: r1(-cw * 0.5), y: r1(-ch * 0.5), width: cw, height: ch, rx: r1(ch * 0.5) }),
       svg("text", { x: 0, y: 0.5, "text-anchor": "middle", "dominant-baseline": "central", style: `font-size:${m.counterFs}px` }, m.counterText),
     );
-    const fold = (e) => { e.stopPropagation(); toggle(id, e.type === "keydown"); };
-    btn.addEventListener("click", fold);
-    btn.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fold(e); }
-    });
     parent.append(btn);
   }
 
   function daughterTag(person, pPos, m, opts) {
-    const { K, color, id, select, printing } = opts;
+    const { K, color, id, printing } = opts;
     const name = person ? K.getFullName(person) : m.first;
     const dead = person ? K.isDeceased(person) : false;
     const dates = person && root.FTRadial?.formatDates ? root.FTRadial.formatDates(person, dead) : "";
@@ -1162,11 +1186,6 @@
     }, first));
     if (!printing && person) {
       g.setAttribute("tabindex", "0");
-      const click = (e) => { e.stopPropagation(); select(person, g); };
-      g.addEventListener("click", click);
-      g.addEventListener("keydown", (e) => {
-        if (e.target === g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); click(e); }
-      });
     }
     return g;
   }
@@ -1266,7 +1285,7 @@
       rootM, hubM, totalNodes, canopy, metrics, curves, daughterMeta,
     } = meta;
 
-    const canBloom = !printing && lastBloomRoot === layoutRootId && lastBloomIds.size > 0 && positions.size !== lastBloomIds.size;
+    const canBloom = !printing && positions.size - lastBloomIds.size < 70 && lastBloomRoot === layoutRootId && lastBloomIds.size > 0 && positions.size !== lastBloomIds.size;
     const prevIds = lastBloomIds;
     if (!printing) {
       lastBloomRoot = layoutRootId;
@@ -1403,9 +1422,6 @@
     }, rootM.label));
     if (!printing && rootPerson) {
       rootG.setAttribute("tabindex", "0");
-      const click = (e) => { e.stopPropagation(); options.select(rootPerson, rootG); };
-      rootG.addEventListener("click", click);
-      rootG.addEventListener("keydown", (e) => { if (e.target === rootG && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); click(e); } });
     }
     labelsLayer.append(rootG);
 
@@ -1429,11 +1445,8 @@
       }, hubM.label));
       if (!printing && hp) {
         hG.setAttribute("tabindex", "0");
-        const click = (e) => { e.stopPropagation(); options.select(hp, hG); };
-        hG.addEventListener("click", click);
-        hG.addEventListener("keydown", (e) => { if (e.target === hG && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); click(e); } });
       }
-      renderFoldPill(hG, shift + hubM.nameW * 0.5 + hubM.gap + hubM.counterW * 0.5, 0, 0, hubM, hubId, hName, options.toggle, printing, true);
+      renderFoldPill(hG, shift + hubM.nameW * 0.5 + hubM.gap + hubM.counterW * 0.5, 0, 0, hubM, hName, printing, true);
       labelsLayer.append(hG);
     }
 
@@ -1465,16 +1478,13 @@
 
       if (!printing && person) {
         g.setAttribute("tabindex", "0");
-        const click = (e) => { e.stopPropagation(); options.select(person, g); };
-        g.addEventListener("click", click);
-        g.addEventListener("keydown", (e) => { if (e.target === g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); click(e); } });
       }
 
       if (info.btnPt) {
         let deg = (info.btnPt.ang * 180) / Math.PI;
         if (deg > 90) deg -= 180;
         else if (deg < -90) deg += 180;
-        renderFoldPill(g, info.btnPt.x, info.btnPt.y, deg, m, kidId, name, options.toggle, printing, false);
+        renderFoldPill(g, info.btnPt.x, info.btnPt.y, deg, m, name, printing, false);
       }
       labelsLayer.append(g);
     }
@@ -1500,6 +1510,24 @@
       if (p) focusPositions.set(kidId, { ...p, x: info.namePt.x, y: info.namePt.y });
     }
 
+    if (!printing) {
+      // Delegate both input paths once per live layer, including nested
+      // counters. A discarded layer has no handlers on persistent targets.
+      const activate = e => {
+        const keyboard = e.type === "keydown";
+        if (keyboard && (e.repeat || (e.key !== "Enter" && e.key !== " "))) return;
+        const node = e.target.closest(".wood-person");
+        if (!node) return;
+        e.stopPropagation();
+        if (keyboard) e.preventDefault();
+        const id = node.dataset.personId;
+        if (e.target.closest(".wood-fold")) return options.toggle(id, keyboard);
+        const person = graph.byId.get(id);
+        if (person) options.select(person, node);
+      };
+      labelsLayer.addEventListener("click", activate);
+      labelsLayer.addEventListener("keydown", activate);
+    }
     group.append(art, labelsLayer);
     return focusPositions;
   }

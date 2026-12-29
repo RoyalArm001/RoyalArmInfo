@@ -575,6 +575,7 @@
   }
 
   async function persistAndNotify(prevPeople, prevBranches, nextPeople, selectedId, message, opts) {
+    if (window.FTLayout?.getMode() === "radial") return;
     isSaving = true;
     syncSaveButtonState();
     setPeople(nextPeople);
@@ -838,6 +839,7 @@
 
   // Add Ancestor above current Patriarch
   function openAddAncestor(currentRoot) {
+    if (!currentRoot || !canEdit(currentRoot)) return;
     if (!getSession()) return toast("Մուտք գործեք խմբագրելու համար");
     if (!currentRoot) return;
 
@@ -1268,6 +1270,7 @@
 
     $("#lnk-cancel").onclick = () => modal.classList.add("hidden");
     $("#lnk-save").onclick = async () => {
+      if (!canEdit(person)) return;
       const newFather = $("#lnk-father").value || null;
       const newMother = $("#lnk-mother").value || null;
       const byId = new Map(draft.map((p) => [String(p.id), p]));

@@ -1,6 +1,6 @@
 (function () {
   function canEdit(sess, person) {
-    if (!sess) return false;
+    if (!sess || window.FTLayout?.getMode?.() === "radial") return false;
     if (sess.role === "viewer" || sess.shareMode === "view" || sess.accessRole === "view") return false;
     const allowed = Array.isArray(sess.allowedClans) ? sess.allowedClans : [];
     const scoped = Boolean(sess.scopeClan) && !allowed.includes("*");

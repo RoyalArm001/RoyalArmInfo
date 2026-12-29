@@ -27,6 +27,7 @@
     return Array.isArray(saved) ? saved : (window.FT?.branches || []);
   };
   const saveBranches = (arr) => {
+    if (window.FTLayout?.getMode() === "radial") return;
     sstore(BRANCHES_KEY, arr);
     window.FT = window.FT || {};
     window.FT.branches = arr;
@@ -36,6 +37,7 @@
 
   const t = (k, ...a) => (window.FTI18N?.t ? window.FTI18N.t(k, ...a) : k);
   const savePeople = (arr) => {
+    if (window.FTLayout?.getMode() === "radial") return;
     if (window.FTAppState?.setPeople) window.FTAppState.setPeople(arr);
     else {
       sstore(PEOPLE_KEY, arr);
@@ -229,6 +231,10 @@
         }
       }
 
+      if (window.FTLayout?.getMode() === "radial") {
+        p.querySelectorAll("input, #ln-save, #ln-auto-create, #ln-auto-surnames, .ln-btn-yan, .ln-btn-apply-one")
+          .forEach(control => { control.disabled = true; });
+      }
       function collectBranchesFromDOM(){
         const cur = getBranches().map(x => ({ ...x }));
         const map = new Map(cur.map(x => [String(x.clan), x]));
@@ -565,6 +571,12 @@
     const fileInp = p.querySelector("#set-import-file");
     const btnImport = p.querySelector("#set-import");
     const status = p.querySelector("#impStatus");
+    p.syncImport = () => {
+      const locked = window.FTLayout?.getMode() === "radial";
+      if (fileInp) fileInp.disabled = locked;
+      if (btnImport) btnImport.disabled = locked;
+    };
+    p.syncImport();
 
     btnExport?.addEventListener("click", async () => {
       try{
@@ -585,6 +597,7 @@
     });
 
     btnImport?.addEventListener("click", async () => {
+      if (window.FTLayout?.getMode() === "radial") return;
       const file = fileInp?.files?.[0];
       if(!file) return toast("Ընտրեք .json պահուստային ֆայլը");
       if(!confirm("Փոխարինե՞լ ձեր հաշվի տոհմածառը ընտրված ֆայլով։")) return;
@@ -1069,6 +1082,8 @@
         document.getElementById("profile-toggle")?.focus();
       } else {
         if (!pPrint.classList.contains("hidden")) pPrint._refresh();
+        if (!pLineage.classList.contains("hidden")) pLineage._refresh?.();
+        pBackup?.syncImport();
         tabs.querySelector(".active")?.focus();
       }
     }).observe(modal, {attributes:true, attributeFilter:["class"]});
@@ -1095,6 +1110,7 @@
       if(tab === "print") pPrint._refresh();
       else pPrint._clear();
       if(tab === "colors") pColors._refresh?.();
+      if(tab === "backup") pBackup?.syncImport();
       if(tab === "lineage") pLineage._refresh?.();
       if(tab === "settings") pPrefs._refresh?.();
       if(tab === "collaborators") pCollaborators?._refresh?.();

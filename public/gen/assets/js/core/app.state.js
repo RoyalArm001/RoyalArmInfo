@@ -21,6 +21,7 @@
     return null;
   }
   function setRootId(id, opts){
+    if (window.FTLayout?.getMode() === "radial") return;
     const targetId = id ? String(id).trim() : null;
     if (targetId) sessionStorage.setItem(ROOT_KEY, targetId);
     else sessionStorage.removeItem(ROOT_KEY);
@@ -44,12 +45,14 @@
     }
   }
   function setBranches(list){
+    if (window.FTLayout?.getMode() === "radial") return;
     const clean = Array.isArray(list) ? list : [];
     jstore(BRANCHES_KEY, clean);
     window.FT = window.FT || {};
     window.FT.branches = clean;
   }
   function setPeople(arr){
+    if (window.FTLayout?.getMode() === "radial") return;
     withFamilyNames(arr);
     // Persist + keep in-memory FT.people in sync (some modules use fallback)
     jstore(PEOPLE_KEY, arr);

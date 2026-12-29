@@ -15,35 +15,66 @@
     const minReadable = 0.77;
     const map = document.getElementById("scheme-map");
     const atlas = document.createElement("canvas");
-    let mapView, space;
+    let mapView, space, mappedLayer;
+    const camera = window.FTTreeView.camera(viewport, apply);
+    document.addEventListener("ft:controls", drawMap);
 
     // Cache one miniature per layout. Panning only moves the viewport rectangle.
     function buildMap(bb) {
-      mapView = null;
-      if (!map || isFan()) return;
+      if (!map || isFan()) { mapView = null; mappedLayer = null; return; }
+      const layer = viewport.querySelector(".wood-art");
       const hint = window.FTI18N.t("schemeMap");
       map.title = hint;
       map.setAttribute("aria-label", hint);
-      const ratio = Math.min((map.width - 28) / bb.width, (map.height - 28) / bb.height);
+      const oak = currentLayout() === "radial";
+      const dpr = Math.min(3, Math.max(2, devicePixelRatio || 1));
+      const widthPx = Math.round(parseFloat(getComputedStyle(map).width) || 200);
+      if (layer && layer === mappedLayer && mapView?.dpr === dpr && map.width === Math.round(widthPx * dpr)) return;
+      mappedLayer = layer;
+      map.width = Math.round(widthPx * dpr);
+      map.height = Math.round(map.width * .66);
+      const pad = 9 * dpr;
+      const ratio = Math.min((map.width - pad * 2) / bb.width, (map.height - pad * 2) / bb.height);
       const x = map.width / 2 - (bb.x + bb.width / 2) * ratio;
       const y = map.height / 2 - (bb.y + bb.height / 2) * ratio;
       atlas.width = map.width;
       atlas.height = map.height;
       const ctx = atlas.getContext("2d");
+      if (oak) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(ratio, ratio);
+        ctx.fillStyle = "#94c8ae";
+        ctx.strokeStyle = "#94c8ae";
+        ctx.lineWidth = .75 * dpr / ratio;
+        for (const path of viewport.querySelectorAll("path.wood-branch, path.wood-log")) {
+          const shape = new Path2D(path.getAttribute("d"));
+          ctx.fill(shape);
+          ctx.stroke(shape);
+        }
+        ctx.restore();
+      }
       const { width, height } = window.FTScheme;
       for (const node of viewport.querySelectorAll(".node,.wood-person")) {
         const pt = window.FT_NODE_POS.get(node.dataset.personId);
         if (!pt) continue;
-        ctx.fillStyle = node.style.getPropertyValue("--branch");
+        ctx.fillStyle = node.style.getPropertyValue("--branch") || "#ffda94";
+        if (oak) {
+          ctx.beginPath();
+          ctx.arc(x + pt.x * ratio, y + pt.y * ratio, dpr * (ratio < .06 ? .85 : 1.65), 0, 2 * Math.PI);
+          ctx.fill();
+          continue;
+        }
         ctx.fillRect(x + (pt.x - width / 2) * ratio, y + (pt.y - height / 2) * ratio,
           width * ratio, Math.max(2, height * ratio));
       }
-      mapView = { ratio, x, y };
+      mapView = { ratio, x, y, dpr };
     }
 
     function drawMap() {
-      if (!map) return;
-      map.hidden = !mapView || scale <= fit * 1.1;
+      if (!map || document.documentElement.classList.contains("gen-controls-hidden")) return;
+      const hide = !mapView || scale <= fit * 1.1;
+      if (map.hidden !== hide) map.hidden = hide;
       if (map.hidden) return;
       const ctx = map.getContext("2d");
       const { ratio, x, y } = mapView;
@@ -53,7 +84,7 @@
       ctx.globalAlpha = 1;
       ctx.fillStyle = "#9bfce62e";
       ctx.strokeStyle = "#edfffc";
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 1.4 * mapView.dpr;
       ctx.beginPath();
       ctx.rect(x + (space.left - tx) / scale * ratio, y + (space.top - ty) / scale * ratio,
         space.w / scale * ratio, space.h / scale * ratio);
@@ -66,12 +97,12 @@
       const rect = map.getBoundingClientRect();
       const { x, y, ratio } = mapView;
       mode = "manual";
-      const px = ((e.clientX - rect.left) / rect.width * map.width - x) / ratio;
-      const py = ((e.clientY - rect.top) / rect.height * map.height - y) / ratio;
+      const px = ((e.clientX - rect.left - map.clientLeft) / map.clientWidth * map.width - x) / ratio;
+      const py = ((e.clientY - rect.top - map.clientTop) / map.clientHeight * map.height - y) / ratio;
       tx = space.cx - px * scale;
       ty = space.cy - py * scale;
       // Clicking empty space lands on the nearest family. Dragging stays smooth.
-      if (e.type !== "pointermove") {
+      if (e.type === "pointerdown") {
         let distance = Infinity, nearest;
         for (const pt of window.FT_NODE_POS.values()) {
           const d = (pt.x - px) ** 2 + (pt.y - py) ** 2;
@@ -82,14 +113,14 @@
           ty = space.cy - nearest.y * scale;
         }
       }
-      apply();
+      camera.move();
     }
     map?.addEventListener("pointerdown", e => {
       map.setPointerCapture(e.pointerId);
       jump(e);
     });
     map?.addEventListener("pointermove", e => { if (map.hasPointerCapture(e.pointerId)) jump(e); });
-    map?.addEventListener("pointerup", jump);
+    // Pointer capture ends on release. Keep the final drag position without snapping twice.
     map?.addEventListener("keydown", e => {
       const offset = {ArrowLeft:[1,0], ArrowRight:[-1,0], ArrowUp:[0,1], ArrowDown:[0,-1]}[e.key];
       if (!offset) return;
@@ -137,21 +168,26 @@
     container.addEventListener("pointerdown", hideReader);
     viewport.addEventListener("keydown", e => { if (e.key === "Escape") hideReader(); });
 
-    function apply() {
+    function apply(moving = false) {
       hideReader();
-      viewport.setAttribute("transform", `translate(${tx.toFixed(1)},${ty.toFixed(1)}) scale(${scale.toFixed(4)})`);
+      if (moving && currentLayout() === "radial") camera.preview(tx, ty, scale);
+      else camera.commit(tx, ty, scale);
       viewport.classList.toggle("tree-overview", isOverview());
       viewport.classList.toggle("radial-far", isFan() && scale < 0.30);
       drawMap();
       if (toggle) {
-        toggle.hidden = mode !== "manual" && fit >= (isFan() ? 0.92 : minReadable);
+        const hide = mode !== "manual" && fit >= (isFan() ? 0.92 : minReadable);
+        if (toggle.hidden !== hide) toggle.hidden = hide;
         const action = mode === "fit" ? "treeReadable" : "backToFullTree";
         const span = toggle.querySelector("span");
         const out = toggle.querySelector("output");
-        if (span) span.textContent = window.FTI18N.t(action);
-        if (out) out.textContent = Math.max(1, Math.round(scale * 100)) + "%";
+        const title = window.FTI18N.t(action);
+        const percent = Math.max(1, Math.round(scale * 100)) + "%";
+        if (span && span.textContent !== title) span.textContent = title;
+        if (out && out.textContent !== percent) out.textContent = percent;
         toggle.classList.toggle("is-fit", mode === "fit");
       }
+      if (moving) return;
       try { sessionStorage.setItem(key, JSON.stringify({ scale, tx, ty, mode, layout: currentLayout() })); } catch {}
     }
 
@@ -172,7 +208,7 @@
       const lm = currentLayout();
       // A data redraw must not undo a pan, zoom or search focus.
       const chart = !isFan();
-      const home = chart ? "home" : "fit";
+      const home = chart && lm !== "radial" ? "home" : "fit";
       const changedLayout = lastLayout !== lm && (lastLayout !== undefined || mode !== "manual");
       const resolved = nextMode ?? (changedLayout ? home : mode);
       viewport.classList.remove("tree-overview", "radial-far");
@@ -208,7 +244,7 @@
 
       const pickAbove = chart && aboveFit >= sideFit * 0.96;
       const chosenFit = pickAbove ? aboveFit : sideFit;
-      fit = Math.max(0.02, Math.min(1.14, chosenFit * (chart ? 0.97 : 0.93)));
+      fit = Math.max(0.001, Math.min(1.14, chosenFit * (chart ? 0.97 : 0.93)));
       const centerX = pickAbove ? w / 2 : sideLeft + sideW / 2;
       const centerY = pickAbove ? aboveTop + aboveH / 2 : top + sideH / 2;
       space = {left:sideLeft, top, w:sideW, h:sideH, cx:sideLeft + sideW / 2, cy:top + sideH / 2};
@@ -216,7 +252,7 @@
 
       // Fit a compact family on smaller displays, retaining a readable
       // starting point when the full chart spans many screens.
-      if (mode === "home") mode = fit >= 0.56 ? "fit" : "read";
+      if (mode === "home") mode = lm === "radial" || fit >= 0.56 ? "fit" : "read";
       if (mode === "fit" || (chart && mode === "read" && fit >= minReadable)) {
         scale = fit;
         tx = centerX - (bb.x + bb.width / 2) * scale;
@@ -276,7 +312,7 @@
       const k = scale / old;
       tx = cx - (cx - tx) * k;
       ty = cy - (cy - ty) * k;
-      apply();
+      camera.move();
     }
 
     container.addEventListener("wheel", (e) => {
@@ -305,7 +341,7 @@
       tx += e.clientX - last.x;
       ty += e.clientY - last.y;
       last = { x: e.clientX, y: e.clientY };
-      apply();
+      camera.move();
     });
 
     /*__TOUCH_PANZOOM__*/
@@ -333,7 +369,7 @@
         tx += t.clientX - tLast.x;
         ty += t.clientY - tLast.y;
         tLast = { x: t.clientX, y: t.clientY };
-        apply();
+        camera.move();
       }
       if (e.touches.length === 2 && pLast) {
         e.preventDefault();

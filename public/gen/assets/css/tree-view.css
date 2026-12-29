@@ -1,0 +1,64 @@
+#tree-svg[data-layout-mode="radial"], #mRadialSvg {
+  overflow: visible;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+#gen-eye {
+  position: fixed;
+  top: calc(16px + env(safe-area-inset-top));
+  right: 82px;
+  z-index: 180;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  color: #e9fff7;
+  background: #102f3ee6;
+  border: 1px solid #b2e8da55;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: opacity .2s;
+  touch-action: manipulation;
+}
+.wood-compact .wood-person :is(.wood-tag, .wood-trunk-name, .wood-branch-name, .wood-fold rect) {
+  /* At overview scale these shadows are smaller than a screen pixel.
+     Avoid allocating hundreds of independent filter surfaces. */
+  filter: none !important;
+}
+.m-top ~ #gen-eye {
+  left: 12px;
+  top: auto;
+  bottom: calc(86px + env(safe-area-inset-bottom));
+  right: auto;
+}
+.gen-controls-hidden #gen-eye { opacity: .52; right: 14px; left: auto; }
+.gen-controls-hidden #gen-eye .slash { display: none; }
+#gen-eye:is(:hover,:focus-visible) { opacity: 1; outline: 2px solid #86dcc7; }
+:where(#tree-layout-bar,#tree-view-toggle,#scheme-map,#title-banner,#legend,#btn-full-tree,
+  #unlinked-panel,#profile-toggle,#panel,#lineage-filter-chip,.m-top,.m-bottom,
+  #mRadialZoomBar,#mLineageChip,#mInfobar,.wood-fold) {
+  transition: opacity .18s ease, visibility .18s;
+}
+.gen-controls-hidden :is(#tree-layout-bar,#tree-view-toggle,#scheme-map,#title-banner,#legend,
+  #ft-update-banner,#share-banner,#btn-full-tree,#unlinked-panel,#profile-toggle,#profile-tools,#panel,#node-bubble,
+  #lineage-filter-chip,#gen-reader,.person-ctx-menu,.wood-fold,.collapse-badge,
+  .person-quick-actions,.m-top,.m-bottom,#mRadialZoomBar,#mLineageChip,#mInfobar,
+  #mPersonSheet,.m-sheet,.m-dim,.m-drawer,#toast,.m-toast) {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transition: opacity .18s ease, visibility .18s !important;
+}
+.gen-controls-hidden body.mobile-tree:not(.bg-dark):has(#mRadialTree:not(.hidden)) {
+  background: linear-gradient(95deg, #B8E3F3 0%, #DFEDE5 50%, #FFF3D6 100%) !important;
+}
+.gen-controls-hidden body.mobile-tree:not(.bg-dark) #mRadialTree {
+  background: transparent;
+}
+.gen-controls-hidden body.mobile-tree:has(#mRadialTree:not(.hidden))::before { visibility: hidden; }
+.m-ln-item-edit[hidden], #mLnAutoCreate[hidden], #mLnAutoSurnames[hidden] { display: none !important; }
+@media print { #gen-eye { display: none !important; } }
+@media (prefers-reduced-motion:reduce) {
+  .gen-controls-hidden body * { transition-duration: 0s !important; }
+}

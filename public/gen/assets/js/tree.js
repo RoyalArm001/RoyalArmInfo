@@ -15,6 +15,7 @@
   const SHIFT = { x: 340, y: 520 };
   window.FT_TREE_SHIFT = { ...SHIFT, rowHeight: GAP_Y };
 
+  let repaintOak, switchingPerson;
   const botanical = window.FTBotanical.createState();
   const collapsedSet = new Set();
   let autoCollapsedForRoot = null;
@@ -89,12 +90,24 @@
 
   function setLayoutMode(mode) {
     if (mode !== "radial" && mode !== "fan" && mode !== "scheme" && mode !== "roots") return;
+    if (mode === getLayoutMode(window.FT_LAST_COUNT)) return;
+    const selected = window.FTAppSelectedPerson;
+    const showPanel = selected && !document.getElementById("panel")?.classList.contains("hidden");
+    window.FTAppUI?.panel?.closeContextMenu?.();
+    switchingPerson = selected?.id != null ? String(selected.id) : null;
     userSelectedLayout = mode;
     try { localStorage.setItem(LAYOUT_KEY, mode); } catch {}
-    syncLayoutUi();
-    window.FTApp?.redraw?.();
-    if (mode === "fan") window.FTApp?.pz?.autoFitBottom?.();
-    else window.FTApp?.pz?.reset?.();
+    try {
+      window.FTApp?.redraw?.();
+      if (switchingPerson && window.FT_NODE_POS?.has(switchingPerson)) {
+        window.FTApp.focusPerson(switchingPerson);
+        if (showPanel) window.FTAppUI.panel.open(selected, window.FTAppState.getPeople());
+      } else if (showPanel) {
+        window.FTAppUI.panel.close();
+      }
+    } finally {
+      switchingPerson = null;
+    }
   }
 
   function syncLayoutUi(totalPlaced = window.FT_LAST_COUNT || 0) {
@@ -414,6 +427,7 @@
         autoCollapsedForRoot = layoutRootId;
       }
       for (const id of collapsedSet) if (!treeChildren.get(id)?.length) collapsedSet.delete(id);
+      if (switchingPerson && collapsedSet.size) expandBranchPath(switchingPerson);
     }
 
     // Precompute total descendant counts (full tree, not just visible!)
@@ -691,6 +705,7 @@
 
   function render(group, peopleArg, branchesArg, state) {
     if (!group) return;
+    repaintOak = null;
     window.FTLayout.expandedGroup = null;
     group.replaceChildren();
     const K = window.FTKinship;
@@ -750,32 +765,41 @@
     if (nextLiving && mode !== "scheme") nextLiving.hidden = true;
     if (mode === "radial") {
       botanical.sync(model);
-      const positions = window.FTBotanical.render(group, model, botanical, {
+      if (switchingPerson) botanical.reveal(switchingPerson);
+      const oakOptions = {
         K, highlight:activeBranchFilter,
         select(person, node) {
-          if (window.FTApp?.pz?.isOverview?.()) return window.FTApp.focusPerson(person.id);
-          if (state?.canQuickEdit?.(person)) state.onSelect?.(person);
-          else state?.onInfo?.(person, node);
+          if (window.FTApp?.pz?.isOverview?.()) window.FTApp.focusPerson(person.id);
+          state?.onInfo?.(person, node);
         },
         toggle(id, keyboard) {
           const anchor = window.FTApp?.pz?.getAnchor?.(id);
           const opening = botanical.toggle(id);
-          window.FTApp.redraw();
+          repaintOak();
+          window.FTApp.pz.layout();
           if (!window.FTApp?.pz?.restoreAnchor?.(id, anchor)) {
             window.FTApp.pz.showBranch(id, opening);
           }
           if (keyboard) group.querySelector('[data-person-id="' + CSS.escape(id) + '"] .wood-fold')?.focus({preventScroll:true});
         },
-      });
+      };
+      // A fold changes only visibility. Keep the graph, legend and permissions
+      // until the next data, filter or mode change triggers a full render.
+      repaintOak = () => {
+        const fragment = document.createDocumentFragment();
+        oakOptions.selected = String(window.FTAppSelectedPerson?.id ?? "");
+        window.FT_NODE_POS = window.FTBotanical.render(fragment, model, botanical, oakOptions);
+        group.replaceChildren(defs, fragment);
+        syncLayoutUi(placed.size);
+      };
       window.FTLayout.expandedGroup = () => {
         const copy = el("g");
         window.FTBotanical.render(copy, model, botanical, { K, printing:true });
         return copy;
       };
       window.FT_TREE_SHIFT = { x:0, y:0, mode, rootId:layoutRootId, rowHeight:GAP_Y };
-      window.FT_NODE_POS = positions;
       window.FT_LAST_COUNT = placed.size;
-      syncLayoutUi(placed.size);
+      repaintOak();
     } else if (mode === "fan") {
       window.FTRadial.renderRadialOrFan({
         mode, group, defs, layoutRootId, chosenPatriarchId, graph, K, gens,
@@ -860,6 +884,11 @@
     toggleExpandAll: () => {
       if (getLayoutMode(window.FT_LAST_COUNT) === "radial") {
         botanical.toggleAll();
+        if (repaintOak) {
+          repaintOak();
+          window.FTApp.pz.reset();
+          return;
+        }
       } else {
         const expand = collapsedSet.size > 0;
         collapsedSet.clear();
