@@ -212,7 +212,7 @@
         $("#m-first-name").value = prevRows[0].firstName || "";
         if (prevRows[0].lastName) $("#m-last-name").value = prevRows[0].lastName;
         if (prevRows[0].sex) $("#m-sex").value = prevRows[0].sex;
-        if (prevRows[0].birthYear) $("#m-birth").value = prevRows[0].birthYear;
+        if (prevRows[0].birthYear) applyPickedDate("birth", prevRows[0].birthYear);
       }
       wrap.replaceChildren();
       setSingleModeUi(1);
@@ -289,12 +289,10 @@
       selSex.value = seed.sex !== undefined ? seed.sex : (currentBulkContext.presetSex || "");
 
       const inpBy = document.createElement("input");
-      inpBy.type = "number";
-      inpBy.min = "0";
-      inpBy.max = "2200";
+      inpBy.type = "date";
+      inpBy.max = todayIso();
       inpBy.className = "bc-birth";
-      inpBy.placeholder = "1995";
-      inpBy.value = seed.birthYear || "";
+      inpBy.value = isIsoDate(seed.birthYear) ? seed.birthYear : "";
 
       grid.append(
         makeField(t("firstName") + " *", inpFn),
@@ -356,26 +354,103 @@
     }
   }
 
+  function todayIso() {
+    const now = new Date();
+    const y = String(now.getFullYear()).padStart(4, "0");
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
+  function isIsoDate(val) {
+    return /^\d{4}-\d{2}-\d{2}$/.test(String(val || "").trim());
+  }
+
+  const dateState = {
+    birth: { origYear: null, origDate: "", touched: false, cleared: false },
+    death: { origYear: null, origDate: "", touched: false, cleared: false },
+  };
+
+  function dateInputsFor(kind) {
+    return kind === "death"
+      ? ["#m-death", "#m-deceased-death", "#m-death-date"]
+      : ["#m-birth", "#m-deceased-birth", "#m-birth-date"];
+  }
+
+  function hintElsFor(kind) {
+    return kind === "death"
+      ? ["#m-death-hint", "#m-deceased-death-hint"]
+      : ["#m-birth-hint", "#m-deceased-birth-hint"];
+  }
+
+  function syncDateMax() {
+    const max = todayIso();
+    for (const sel of ["#m-birth", "#m-deceased-birth", "#m-birth-date", "#m-death", "#m-deceased-death", "#m-death-date", "#m-union-year", "#lnk-new-year"]) {
+      const el = $(sel);
+      if (el) el.max = max;
+    }
+  }
+
+  function updateDateHints(kind) {
+    const st = dateState[kind];
+    const showLegacy = !st.touched && !isIsoDate(st.origDate) && (Boolean(st.origDate) || st.origYear !== null);
+    const label = showLegacy ? `Նախկին՝ ${st.origDate || st.origYear}` : "";
+    for (const sel of hintElsFor(kind)) {
+      const el = $(sel);
+      if (!el) continue;
+      el.textContent = label;
+      el.hidden = !showLegacy;
+    }
+  }
+
+  function setDateGroupValue(kind, val) {
+    const v = isIsoDate(val) ? String(val).trim() : "";
+    for (const sel of dateInputsFor(kind)) {
+      const el = $(sel);
+      if (el) el.value = v;
+    }
+  }
+
+  function resolveDateField(kind) {
+    const st = dateState[kind];
+    if (!st.touched) {
+      return { year: st.origYear, date: st.origDate };
+    }
+    const raw = String($(dateInputsFor(kind)[0])?.value || "").trim();
+    if (st.cleared || !raw) {
+      return { year: null, date: "" };
+    }
+    if (isIsoDate(raw)) {
+      return { year: Number(raw.slice(0, 4)), date: raw };
+    }
+    return { year: K().parseYear(raw), date: raw };
+  }
+
   function fillForm(p, defaults = {}) {
+    syncDateMax();
     const parts = p
       ? K().splitLegacyName(p)
       : { firstName: "", lastName: defaults.lastName || "", patronymic: defaults.patronymic || "" };
     $("#m-first-name").value = parts.firstName || "";
     $("#m-last-name").value = parts.lastName || "";
     $("#m-patronymic").value = parts.patronymic || "";
-    $("#m-birth").value = p?.birthYear ?? "";
-    // Preserve partial AND full dates: YYYY, YYYY-MM, YYYY-MM-DD (never wipe partial dates!)
-    $("#m-birth-date").value = String(p?.birthDate || "").trim();
+
+    const rawBDate = String(p?.birthDate || "").trim();
+    const rawBYear = p?.birthYear ?? null;
+    dateState.birth = { origYear: rawBYear, origDate: rawBDate, touched: false, cleared: false };
+    setDateGroupValue("birth", isIsoDate(rawBDate) ? rawBDate : "");
+    updateDateHints("birth");
+
+    const rawDDate = String(p?.deathDate || "").trim();
+    const rawDYear = p?.deathYear ?? null;
+    dateState.death = { origYear: rawDYear, origDate: rawDDate, touched: false, cleared: false };
+    setDateGroupValue("death", isIsoDate(rawDDate) ? rawDDate : "");
+    updateDateHints("death");
+
     $("#m-birth-place").value = p?.birthPlace || "";
     $("#m-residence").value = p?.residence || "";
-    $("#m-death").value = p?.deathYear ?? "";
-    $("#m-death-date").value = String(p?.deathDate || "").trim();
     const dead = p ? K().isDeceased(p) : false;
     setDeceasedUi(dead);
-    const qb = $("#m-deceased-birth");
-    const qd = $("#m-deceased-death");
-    if (qb) qb.value = String(p?.birthDate || "").trim() || (p?.birthYear ?? "");
-    if (qd) qd.value = String(p?.deathDate || "").trim() || (p?.deathYear ?? "");
     $("#m-burial-place").value = p?.burialPlace || "";
     $("#m-occupation").value = p?.occupation || "";
     $("#m-biography").value = p?.biography || "";
@@ -417,53 +492,29 @@
     }
   }
 
-  function applyQuickDate(raw, yearSel, dateSel) {
-    const v = String(raw || "").trim();
-    const yrEl = $(yearSel);
-    const dtEl = $(dateSel);
-    if (!yrEl || !dtEl) return;
-    if (!v) {
-      yrEl.value = "";
-      dtEl.value = "";
-      return;
+  function applyPickedDate(kind, rawValue) {
+    const val = String(rawValue || "").trim();
+    dateState[kind].touched = true;
+    dateState[kind].cleared = !val;
+    setDateGroupValue(kind, val);
+    updateDateHints(kind);
+    if (kind === "death" && val) {
+      setDeceasedUi(true);
     }
-    if (/^\d{1,4}$/.test(v)) {
-      yrEl.value = v;
-      // Preserve an existing YYYY-MM / YYYY-MM-DD only if it belongs to the same year; otherwise clear stale full date.
-      const prevDt = String(dtEl.value || "").trim();
-      if (prevDt && !prevDt.startsWith(v + "-")) dtEl.value = "";
-    } else {
-      dtEl.value = v;
-      const parsed = K().parseYear(v);
-      yrEl.value = parsed !== null ? String(parsed) : "";
-    }
-  }
-
-  function mirrorToQuick(yearSel, dateSel, quickSel) {
-    const q = $(quickSel);
-    if (!q) return;
-    const dt = String($(dateSel)?.value || "").trim();
-    const yr = String($(yearSel)?.value || "").trim();
-    q.value = dt || yr;
   }
 
   function readForm() {
     const firstName = $("#m-first-name").value.trim();
     const lastName = $("#m-last-name").value.trim();
     const patronymic = $("#m-patronymic").value.trim();
-    const birthDate = $("#m-birth-date").value.trim();
-    const deathDate = $("#m-death-date").value.trim();
-    const birthYearStr = $("#m-birth").value.trim();
-    const deathYearStr = $("#m-death").value.trim();
-    const byNum = birthYearStr !== "" ? Number(birthYearStr) : null;
-    const dyNum = deathYearStr !== "" ? Number(deathYearStr) : null;
-
-    const birthYear = birthYearStr !== "" && Number.isInteger(byNum)
-      ? byNum
-      : (birthDate ? K().parseYear(birthDate) : null);
-    const deathYear = deathYearStr !== "" && Number.isInteger(dyNum)
-      ? dyNum
-      : (deathDate ? K().parseYear(deathDate) : null);
+    const bRes = resolveDateField("birth");
+    const dRes = resolveDateField("death");
+    const birthDate = bRes.date;
+    const deathDate = dRes.date;
+    const birthYear = bRes.year;
+    const deathYear = dRes.year;
+    const birthYearStr = birthYear !== null && birthYear !== undefined && String(birthYear) !== "" ? String(birthYear) : "";
+    const deathYearStr = deathYear !== null && deathYear !== undefined && String(deathYear) !== "" ? String(deathYear) : "";
 
     const decSel = $("#m-deceased-check") ? $("#m-deceased-check").checked : $("#m-deceased").value === "true";
     const deceased = decSel || deathYear !== null || Boolean(deathDate);
@@ -667,12 +718,13 @@
             card.querySelector(".bc-first")?.focus({ preventScroll: true });
             return toast(t("bulkFillNameErr", i + 1));
           }
-          if (byRaw !== "" && (!/^\d+$/.test(byRaw) || Number(byRaw) < 0 || Number(byRaw) > 2200)) {
+          if (byRaw !== "" && !isIsoDate(byRaw)) {
             card.querySelector(".bc-birth")?.focus({ preventScroll: true });
-            return toast(`Անվավեր ծննդյան տարեթիվ (${byRaw})`);
+            return toast(`Անվավեր ծննդյան ամսաթիվ (${byRaw})`);
           }
-          const birthYear = byRaw !== "" ? Number(byRaw) : null;
-          const childDraft = { birthYear, birthDate: "", deathYear: null, deathDate: "" };
+          const birthDate = isIsoDate(byRaw) ? byRaw : "";
+          const birthYear = birthDate ? Number(birthDate.slice(0, 4)) : null;
+          const childDraft = { birthYear, birthDate, deathYear: null, deathDate: "" };
           const dateChk = K().validatePersonDates(childDraft);
           if (!dateChk.ok) return toast(dateChk.error);
           if (fatherId) {
@@ -701,7 +753,7 @@
             patronymic: automatic,
             name: K().composeName(fn, ln),
             birthYear,
-            birthDate: "",
+            birthDate,
             birthPlace: "",
             residence: "",
             deathYear: null,
@@ -804,6 +856,8 @@
     const defaultSex = pSex === "M" ? "F" : (pSex === "F" ? "M" : "");
     $("#m-title").textContent = defaultSex === "F" ? t("modalAddWife") : (defaultSex === "M" ? t("modalAddHusband") : t("addSpouse"));
     $("#m-branch-wrap").style.display = "none";
+    currentBulkContext = null;
+    if ($("#m-count-wrap")) $("#m-count-wrap").hidden = true;
 
     fillForm(null, { sex: defaultSex, showUnion: true });
     openModal(true, person, `${K().getFullName(person)}`);
@@ -845,6 +899,8 @@
 
     $("#m-title").textContent = t("modalAddAncestor");
     $("#m-branch-wrap").style.display = "none";
+    currentBulkContext = null;
+    if ($("#m-count-wrap")) $("#m-count-wrap").hidden = true;
     const rParts = K().splitLegacyName(currentRoot);
     fillForm(null, { sex: "M", lastName: rParts.lastName });
     openModal(true, currentRoot, `${K().getFullName(currentRoot)}`);
@@ -903,6 +959,8 @@
     const isFather = role === "father";
     $("#m-title").textContent = isFather ? t("modalAddFather") : t("modalAddMother");
     $("#m-branch-wrap").style.display = "none";
+    currentBulkContext = null;
+    if ($("#m-count-wrap")) $("#m-count-wrap").hidden = true;
     const cParts = K().splitLegacyName(child);
     fillForm(null, { sex: isFather ? "M" : "F", lastName: isFather ? cParts.lastName : "" });
     openModal(true, child, `${K().getFullName(child)}`);
@@ -959,6 +1017,8 @@
 
     $("#m-title").textContent = t("modalEdit");
     $("#m-branch-wrap").style.display = "none";
+    currentBulkContext = null;
+    if ($("#m-count-wrap")) $("#m-count-wrap").hidden = true;
     fillForm(person);
     // Snapshot initial form state so Save patches ONLY actually modified fields!
     const initialSnap = readForm();
@@ -1230,10 +1290,11 @@
             if (rev) rev.status = sel.value;
           });
           const yr = document.createElement("input");
-          yr.type = "number";
-          yr.placeholder = "Տարի";
-          yr.value = u.startYear ?? "";
-          yr.addEventListener("input", () => {
+          yr.type = "date";
+          yr.max = todayIso();
+          if (u.startYear) yr.title = `Նախկին տարեթիվ՝ ${u.startYear}`;
+          yr.value = "";
+          yr.addEventListener("change", () => {
             const n = K().parseYear(yr.value);
             u.startYear = n;
             const rev = (partner.unions || []).find((x) => String(x.partnerId) === String(target.id));
@@ -1384,20 +1445,26 @@
       const checked = Boolean(e.target.checked);
       setDeceasedUi(checked);
       if (checked) {
-        mirrorToQuick("#m-birth", "#m-birth-date", "#m-deceased-birth");
-        mirrorToQuick("#m-death", "#m-death-date", "#m-deceased-death");
+        updateDateHints("birth");
+        updateDateHints("death");
         const focusEl = String($("#m-deceased-birth")?.value || "").trim()
           ? $("#m-deceased-death")
           : $("#m-deceased-birth");
         focusEl?.focus({ preventScroll: true });
       }
     });
-    $("#m-deceased-birth")?.addEventListener("input", (e) => applyQuickDate(e.target.value, "#m-birth", "#m-birth-date"));
-    $("#m-deceased-death")?.addEventListener("input", (e) => applyQuickDate(e.target.value, "#m-death", "#m-death-date"));
-    $("#m-birth")?.addEventListener("input", () => mirrorToQuick("#m-birth", "#m-birth-date", "#m-deceased-birth"));
-    $("#m-birth-date")?.addEventListener("input", () => mirrorToQuick("#m-birth", "#m-birth-date", "#m-deceased-birth"));
-    $("#m-death")?.addEventListener("input", () => mirrorToQuick("#m-death", "#m-death-date", "#m-deceased-death"));
-    $("#m-death-date")?.addEventListener("input", () => mirrorToQuick("#m-death", "#m-death-date", "#m-deceased-death"));
+    for (const sel of dateInputsFor("birth")) {
+      $(sel)?.addEventListener("change", (e) => applyPickedDate("birth", e.target.value));
+    }
+    for (const sel of dateInputsFor("death")) {
+      $(sel)?.addEventListener("change", (e) => applyPickedDate("death", e.target.value));
+    }
+    document.querySelectorAll("[data-clear-date]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const kind = btn.dataset.clearDate === "death" ? "death" : "birth";
+        applyPickedDate(kind, "");
+      });
+    });
     $("#m-photo")?.addEventListener("input", (e) => setPhotoPreview(e.target.value));
     $("#m-photo-clear")?.addEventListener("click", () => {
       $("#m-photo").value = "";

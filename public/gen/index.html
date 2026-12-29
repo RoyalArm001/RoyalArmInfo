@@ -40,7 +40,7 @@
   </style>
   <link rel="stylesheet" href="/gen/assets/css/desktop.mcp.css?v=1">
   <link rel="stylesheet" href="/gen/assets/css/desktop.profile.css?v=4">
-  <link rel="stylesheet" href="/gen/assets/css/desktop.person.css?v=10">
+  <link rel="stylesheet" href="/gen/assets/css/desktop.person.css?v=12">
   <link rel="stylesheet" href="/gen/assets/css/desktop.share.css?v=4">
   <script defer src="/gen/assets/js/mcp.js?v=3"></script>
   <script defer src="/gen/assets/js/share.js?v=4"></script>
@@ -266,7 +266,11 @@
         </label>
 
         <label><span data-gen-i18n="birthYear">Ծննդյան տարեթիվ</span>
-          <input id="m-birth" type="number" min="0" max="2200" placeholder="օր. 1952"/>
+          <span class="date-picker-row">
+            <input id="m-birth" type="date" max="2200-12-31"/>
+            <button type="button" class="date-clear-btn" data-clear-date="birth" title="Մաքրել" aria-label="Մաքրել">×</button>
+          </span>
+          <span id="m-birth-hint" class="date-legacy-hint" hidden></span>
         </label>
 
         <label><span data-gen-i18n="sex">Սեռ</span>
@@ -288,10 +292,18 @@
             <div class="deceased-dates-title">✝ <span data-gen-i18n="deceasedDatesTitle">Կյանքի տարիներ</span></div>
             <div class="person-years">
               <label><span data-gen-i18n="birthYear">Ծննդյան տարեթիվ</span>
-                <input id="m-deceased-birth" type="text" inputmode="numeric" maxlength="10" placeholder="օր. 1952"/>
+                <span class="date-picker-row">
+                  <input id="m-deceased-birth" type="date" max="2200-12-31"/>
+                  <button type="button" class="date-clear-btn" data-clear-date="birth" title="Մաքրել" aria-label="Մաքրել">×</button>
+                </span>
+                <span id="m-deceased-birth-hint" class="date-legacy-hint" hidden></span>
               </label>
               <label><span data-gen-i18n="deathYear">Մահվան տարեթիվ</span>
-                <input id="m-deceased-death" type="text" inputmode="numeric" maxlength="10" placeholder="օր. 2020"/>
+                <span class="date-picker-row">
+                  <input id="m-deceased-death" type="date" max="2200-12-31"/>
+                  <button type="button" class="date-clear-btn" data-clear-date="death" title="Մաքրել" aria-label="Մաքրել">×</button>
+                </span>
+                <span id="m-deceased-death-hint" class="date-legacy-hint" hidden></span>
               </label>
             </div>
           </div>
@@ -311,7 +323,7 @@
               </select>
             </label>
             <label><span data-gen-i18n="marriageYear">Ամուսնության տարեթիվ</span>
-              <input id="m-union-year" type="number" min="0" max="2200" placeholder="օր. 1978"/>
+              <input id="m-union-year" type="date" max="2200-12-31"/>
             </label>
           </div>
         </div>
@@ -335,7 +347,10 @@
 
             <div class="person-years">
               <label><span data-gen-i18n="birthDate">Ծննդյան ամսաթիվ</span>
-                <input id="m-birth-date" type="text" inputmode="numeric" maxlength="10" placeholder="YYYY, YYYY-MM կամ YYYY-MM-DD"/>
+                <span class="date-picker-row">
+                  <input id="m-birth-date" type="date" max="2200-12-31"/>
+                  <button type="button" class="date-clear-btn" data-clear-date="birth" title="Մաքրել" aria-label="Մաքրել">×</button>
+                </span>
               </label>
               <label><span data-gen-i18n="birthPlace">Ծննդավայր</span>
                 <input id="m-birth-place" maxlength="160" placeholder="օր. Գյումրի"/>
@@ -353,10 +368,17 @@
 
             <div class="person-years">
               <label><span data-gen-i18n="deathYear">Մահվան տարեթիվ</span>
-                <input id="m-death" type="number" min="0" max="2200" placeholder="օր. 2020"/>
+                <span class="date-picker-row">
+                  <input id="m-death" type="date" max="2200-12-31"/>
+                  <button type="button" class="date-clear-btn" data-clear-date="death" title="Մաքրել" aria-label="Մաքրել">×</button>
+                </span>
+                <span id="m-death-hint" class="date-legacy-hint" hidden></span>
               </label>
               <label><span data-gen-i18n="deathDate">Մահվան ամսաթիվ</span>
-                <input id="m-death-date" type="text" inputmode="numeric" maxlength="10" placeholder="YYYY, YYYY-MM կամ YYYY-MM-DD"/>
+                <span class="date-picker-row">
+                  <input id="m-death-date" type="date" max="2200-12-31"/>
+                  <button type="button" class="date-clear-btn" data-clear-date="death" title="Մաքրել" aria-label="Մաքրել">×</button>
+                </span>
               </label>
             </div>
 
@@ -441,7 +463,7 @@
             <option value="separated">Բաժանված</option>
             <option value="partner">Զուգընկեր</option>
           </select>
-          <input id="lnk-new-year" type="number" min="0" max="2200" placeholder="Տարեթիվ"/>
+          <input id="lnk-new-year" type="date" max="2200-12-31" aria-label="Ամուսնության ամսաթիվ"/>
           <button id="lnk-add-union-btn" type="button" class="primary">+</button>
         </div>
       </div>
@@ -525,16 +547,16 @@
   <script src="/gen/assets/js/core/i18n.js?v=v22"></script>
   <script src="/gen/assets/js/core/kinship.js?v=v12"></script>
   <script src="/gen/assets/js/modules/users.js?v=v10"></script>
-  <script src="/gen/assets/js/modules/users-ui.js?v=v9"></script>
+  <script src="/gen/assets/js/modules/users-ui.js?v=v10"></script>
   <script src="/gen/assets/js/core/autobackup.js?v=v5"></script>
   <script src="/gen/assets/js/modules/title.banner.js?v=v7"></script>
   <script src="/gen/assets/js/ui/title.clock.ui.js?v=v5"></script>
   <script src="/gen/assets/js/ui/toast.ui.js?v=v5"></script>
   <script src="/gen/assets/js/core/app.state.js?v=opt1"></script>
   <script src="/gen/assets/js/core/app.permissions.js?v=opt1"></script>
-  <script src="/gen/assets/js/ui/panel.ui.js?v=opt1"></script>
+  <script src="/gen/assets/js/ui/panel.ui.js?v=opt2"></script>
   <script src="/gen/assets/js/ui/legend.ui.js?v=v12"></script>
-  <script src="/gen/assets/js/modals/person.modal.js?v=opt1"></script>
+  <script src="/gen/assets/js/modals/person.modal.js?v=opt2"></script>
   <script src="/gen/assets/js/core/print-plan.js?v=1"></script>
   <script src="/gen/assets/js/modules/tree-print.js?v=2"></script>
   <script src="/gen/assets/js/modules/settings-ui.js?v=opt1"></script>

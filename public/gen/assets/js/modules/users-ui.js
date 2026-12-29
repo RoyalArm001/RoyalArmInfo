@@ -66,7 +66,10 @@
     if (!banner) {
       banner = document.createElement("div");
       banner.id = "share-banner";
-      document.body.appendChild(banner);
+      const slot = document.body.classList.contains("mobile-tree")
+        ? document.getElementById("mAccessBannerSlot")
+        : null;
+      (slot || document.body).appendChild(banner);
     }
     banner.dataset.mode = mode;
     banner.replaceChildren();

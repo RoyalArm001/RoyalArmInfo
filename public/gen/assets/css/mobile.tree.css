@@ -62,6 +62,9 @@ body.mobile-tree .m-infobar {
   border: 2px solid var(--tint);
   font-family: inherit;
   color: var(--m-text);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 .mobile-tree .m-node.is-focus { --tint: var(--m-root); padding: 16px; border-radius: 24px; }
 .mobile-tree .m-node .m-name { line-height: 1.36; overflow-wrap: anywhere; }
@@ -79,22 +82,52 @@ body.mobile-tree .m-infobar {
   box-shadow: none;
   backdrop-filter: none;
   gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
 }
 .m-controls::before { display: none; }
+.m-controls-break {
+  flex-basis: 100%;
+  height: 0;
+  margin: 0;
+  pointer-events: none;
+}
 .mobile-tree .m-controls .m-mini {
-  width: 44px;
-  height: 44px;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
   border-radius: 14px;
-  font-size: 21px;
+  font-size: 18px;
   box-shadow: none;
+  white-space: nowrap;
 }
 .mobile-tree .m-controls .add {
   width: auto;
   min-width: 0;
-  padding: 0 12px;
+  padding: 0 14px;
   font-size: 14px;
+  font-weight: 800;
   background: var(--m-accent);
   color: white;
+}
+.mobile-tree .m-controls .multi {
+  width: auto;
+  min-width: 54px;
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 800;
+  background: #ffffff;
+  color: var(--m-accent);
+  border-color: color-mix(in srgb, var(--m-accent) 42%, var(--m-border));
+}
+.mobile-tree .m-controls .move {
+  font-size: 14px;
+}
+.mobile-tree .m-controls .move:disabled {
+  opacity: 0.35;
+}
+.mobile-tree .m-controls .edit {
+  font-size: 16px;
 }
 .mobile-tree .m-bubble { min-width: 52px; width: auto; padding-inline: 10px; color: #084b51; }
 
@@ -309,12 +342,31 @@ body.mobile-tree .m-btn.danger { background: #ae354a; color: white; }
   border: 0;
   background: transparent;
   color: var(--m-sub);
-  font: 800 12.5px/1 system-ui, "Segoe UI", sans-serif;
-  padding: 7px 11px;
+  font: 800 12px/1 system-ui, "Segoe UI", sans-serif;
+  padding: 7px 9px;
   min-height: 32px;
   border-radius: 999px;
   cursor: pointer;
+  white-space: nowrap;
   transition: background 0.18s ease, color 0.18s ease;
+}
+@media (max-width: 500px) {
+  .mobile-tree .m-title-time { display: none; }
+  .mobile-tree .m-title-name { font-size: 14.5px; }
+  .m-mode-btn { padding: 6px 7.5px; font-size: 11.5px; }
+}
+@media (max-width: 390px) {
+  .mobile-tree .m-top { padding-inline: 8px; gap: 6px; }
+  .mobile-tree .m-title-name { font-size: 13.5px; }
+  .m-mode-btn { padding: 6px 6px; font-size: 11px; }
+}
+body.mobile-tree:not(.bg-dark) .m-tree-radial[data-mview="radial"] {
+  background: linear-gradient(95deg, #B8E3F3 0%, #DFEDE5 50%, #FFF3D6 100%);
+}
+body.mobile-tree:has(.m-drawer.is-open, .m-sheet.is-open, .m-modal.is-open) #gen-eye {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
 }
 .bg-dark .m-mode-btn { color: #9fc7d8; }
 .m-mode-btn.is-active {
@@ -594,6 +646,251 @@ body.bg-dark #mRadialSvg .r-daughter-label { fill: #fbcfe8; }
   stroke-width: 3;
   stroke-dasharray: 5 4;
 }
+#mRadialSvg .fan-trunk {
+  fill: var(--trunk-fill);
+  stroke: var(--trunk-stroke);
+  stroke-width: 2.2;
+}
+#mRadialSvg .r-daughter-chip.deceased .r-daughter-dot {
+  stroke: var(--rip-border);
+  fill: var(--rip-bg);
+}
+#mRadialSvg .r-daughter-tick.is-deceased-link {
+  stroke: var(--deceased-line) !important;
+  stroke-dasharray: none;
+  opacity: 0.75;
+}
+
+/* Mobile Fan per-family fold pill (+N / −N) */
+#mRadialSvg .m-fold-pill { cursor: pointer; outline: none; pointer-events: all; }
+#mRadialSvg .m-fold-pill rect {
+  fill: #076c66;
+  stroke: rgba(255, 255, 255, 0.9);
+  stroke-width: 1.5;
+  filter: drop-shadow(0 2px 6px rgba(2, 6, 23, 0.25));
+}
+#mRadialSvg .m-fold-pill[aria-expanded="true"] rect {
+  fill: #5a4332;
+  stroke: #f5d590;
+}
+#mRadialSvg .m-fold-pill text {
+  fill: #ffffff;
+  font: 700 12px system-ui, "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+/* Mobile Roots (portrait cards growing upward family-by-family) */
+#mRadialSvg .links, #mRadialSvg .unions { pointer-events: none; }
+#mRadialSvg .link, #mRadialSvg .coparent-link {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-width: 2.5;
+}
+#mRadialSvg .coparent-link { stroke-dasharray: 4 5; opacity: 0.85; }
+#mRadialSvg .union-link { fill: none; stroke: var(--gold-ring); stroke-width: 2.2; }
+#mRadialSvg .union-link.is-ended { stroke-dasharray: 5 4; opacity: 0.75; }
+#mRadialSvg .root-strand {
+  fill: color-mix(in srgb, var(--branch) 65%, #bd854e);
+  stroke: color-mix(in srgb, var(--branch) 40%, var(--name));
+  stroke-width: 1;
+  opacity: 0.9;
+}
+#mRadialSvg .root-strand.root-rail { fill: none; stroke-width: 3; }
+#mRadialSvg .root-strand.is-dimmed { opacity: 0.1; }
+#mRadialSvg .node {
+  --ring: color-mix(in srgb, var(--branch), var(--name) 16%);
+  cursor: pointer;
+  outline: none;
+}
+#mRadialSvg .person-surface {
+  fill: color-mix(in srgb, var(--branch) 8%, var(--card));
+  stroke: color-mix(in srgb, var(--branch) 62%, var(--card));
+  stroke-width: 1.8;
+}
+#mRadialSvg .node.is-patriarch .person-surface {
+  stroke: var(--gold-ring);
+  stroke-width: 2.4;
+  fill: color-mix(in srgb, var(--gold-ring) 12%, var(--card));
+}
+#mRadialSvg .node.is-golden-heir .person-surface {
+  stroke: var(--gold-ring);
+  stroke-width: 2.1;
+  fill: color-mix(in srgb, var(--gold-ring) 9%, var(--card));
+}
+#mRadialSvg .node.deceased .person-surface { stroke: var(--rip-border); stroke-opacity: 0.76; }
+#mRadialSvg .node.is-living .person-surface { stroke: #15cc89; stroke-width: 2.8; }
+#mRadialSvg .node .portrait {
+  fill: color-mix(in srgb, var(--branch) 22%, var(--card));
+  stroke: var(--ring);
+  stroke-width: 1.9;
+}
+#mRadialSvg .node.is-golden-heir .portrait { stroke: var(--gold-ring); }
+#mRadialSvg .node.is-spouse .portrait { stroke-dasharray: 5 3; }
+#mRadialSvg .node.deceased image { filter: grayscale(0.55); }
+#mRadialSvg .node :is(text, image, .patriarch-badge) { pointer-events: none; }
+#mRadialSvg .node text {
+  font: 700 17px system-ui, "Segoe UI", sans-serif;
+  fill: var(--name);
+  paint-order: stroke;
+  stroke: var(--label-halo);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+#mRadialSvg .node .family-name { font-size: 14px; font-weight: 500; fill: var(--surname); }
+#mRadialSvg .node .life-dates { font-size: 13px; font-weight: 500; fill: var(--date); font-variant-numeric: tabular-nums; }
+#mRadialSvg .node .monogram { fill: var(--name); font-size: 24px; font-weight: 700; stroke: none; }
+#mRadialSvg .node .scheme-generation { fill: var(--date); font-size: 12px; font-weight: 650; }
+#mRadialSvg .node .living-mark { fill: #15cc89; stroke: #fff; stroke-width: 2.5; }
+#mRadialSvg .rip-badge { pointer-events: none; }
+#mRadialSvg .rip-badge rect { fill: var(--rip-bg); stroke: var(--rip-border); stroke-width: 1; }
+#mRadialSvg .rip-badge text { font: 700 8.5px Georgia, "Times New Roman", serif; fill: var(--rip-text); stroke: none; }
+#mRadialSvg .patriarch-badge path { stroke: #62410c; fill: none; stroke-width: 1.6; stroke-linejoin: round; }
+#mRadialSvg .collapse-badge { cursor: pointer; outline: none; pointer-events: all; }
+#mRadialSvg .collapse-badge rect {
+  fill: #076c66;
+  stroke: rgba(255, 255, 255, 0.92);
+  stroke-width: 1.6;
+}
+#mRadialSvg .collapse-badge:not(.is-collapsed) rect {
+  fill: #5a4332;
+  stroke: #f5d590;
+}
+#mRadialSvg .collapse-badge path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#mRadialSvg .collapse-badge .collapse-label {
+  fill: #fff;
+  stroke: none;
+  font: 700 13px system-ui, "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Mobile collapsible Lineages ("Ազգեր") pill & floating menu */
+.m-fold-all-btn {
+  position: absolute;
+  left: 60px;
+  bottom: 12px;
+  z-index: 26;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100vw - 236px);
+  min-height: 44px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--m-text);
+  font: 800 12.5px/1 system-ui, "Segoe UI", sans-serif;
+  box-shadow: 0 8px 24px rgba(2, 6, 23, 0.14);
+  backdrop-filter: blur(10px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.m-fold-all-btn[hidden] { display: none !important; }
+.m-fold-all-btn .m-ln-btn-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+.m-fold-all-btn .m-ln-btn-txt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.m-fold-all-btn .m-ln-caret { flex: none; font-size: 11px; opacity: 0.72; }
+.m-fold-all-btn[aria-expanded="true"] .m-ln-caret { transform: rotate(180deg); }
+.bg-dark .m-fold-all-btn {
+  background: rgba(11, 29, 44, 0.92);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #e8f8fc;
+}
+.m-ln-popover {
+  position: absolute;
+  left: 12px;
+  bottom: 64px;
+  z-index: 32;
+  width: min(268px, calc(100vw - 24px));
+  max-height: min(360px, 52dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  gap: 5px;
+  padding: 8px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  box-shadow: 0 18px 42px rgba(2, 6, 23, 0.24);
+  backdrop-filter: blur(12px);
+}
+.m-ln-popover[hidden] { display: none !important; }
+.bg-dark .m-ln-popover {
+  background: rgba(11, 29, 44, 0.96);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+.m-ln-pop-head {
+  padding: 4px 8px 6px;
+  font: 800 11.5px/1 system-ui, sans-serif;
+  color: var(--m-sub);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--m-border);
+  margin-bottom: 2px;
+}
+.bg-dark .m-ln-pop-head { color: #9fc7d8; border-bottom-color: rgba(255, 255, 255, 0.12); }
+.m-ln-pop-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 11px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 13px;
+  background: #f8fafc;
+  color: var(--m-text);
+  font: 700 13px/1.2 system-ui, "Segoe UI", sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+.m-ln-pop-item .lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.m-ln-pop-item .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.m-ln-pop-item .cnt { font-size: 12px; color: var(--m-sub); font-variant-numeric: tabular-nums; flex: none; }
+.m-ln-pop-item.is-active {
+  background: #076c66;
+  border-color: #076c66;
+  color: #ffffff;
+}
+.m-ln-pop-item.is-active .cnt { color: rgba(255, 255, 255, 0.88); }
+.bg-dark .m-ln-pop-item {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.10);
+  color: #e8f8fc;
+}
+.bg-dark .m-ln-pop-item .cnt { color: #a5d2e2; }
+.bg-dark .m-ln-pop-item.is-active { background: #0f766e; border-color: #2fb895; color: #fff; }
+.gen-controls-hidden :is(#mBranchFoldBtn, #mLineagePopover) {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
 
 /* Floating Zoom Controls for Circular Mobile Tree */
 .m-zoom-bar {
@@ -759,31 +1056,31 @@ body.bg-dark #mRadialSvg .r-daughter-label { fill: #fbcfe8; }
   color: #991b1b;
 }
 
+.mobile-tree .m-access-slot:empty { display: none; }
+.mobile-tree .m-access-slot { padding: 10px 14px 0; }
 .mobile-tree #share-banner {
-  position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: calc(80px + var(--safe-bottom));
-  z-index: 55;
-  display: inline-flex;
-  align-items: center;
+  position: static;
+  transform: none;
+  display: flex;
+  align-items: flex-start;
   gap: 8px;
-  max-width: calc(100vw - 24px);
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: rgba(12, 34, 46, 0.90);
+  width: 100%;
+  max-width: none;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(12, 34, 46, 0.94);
   color: #f0fdf9;
   border: 1px solid rgba(85, 201, 165, 0.45);
-  font: 700 12px/1.3 system-ui, sans-serif;
-  box-shadow: 0 8px 22px rgba(2, 6, 23, 0.25);
+  font: 700 12.5px/1.38 system-ui, sans-serif;
+  box-shadow: 0 6px 18px rgba(2, 6, 23, 0.14);
   pointer-events: none;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .mobile-tree #share-banner .sh-dot {
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
+  margin-top: 4px;
   border-radius: 50%;
   background: #38bdf8;
   flex: none;
@@ -877,3 +1174,66 @@ body.bg-light #ft-update-banner[data-phase="ready"] { background: #ecfdf5; color
   flex: none; padding: 6px 10px; border-radius: 10px; border: 0;
   background: #10b981; color: #052e22; font: 800 12px/1 system-ui, sans-serif; cursor: pointer;
 }
+
+/* Native calendar picker rows & legacy year-only hints (Mobile) */
+#mAddModal .m-modal-sheet,
+#mAddModal .m-form {
+  overflow-x: hidden;
+  box-sizing: border-box;
+}
+#mAddModal .m-form .row {
+  min-width: 0;
+}
+#mAddModal .m-form .row > div {
+  min-width: 0;
+}
+#mAddModal input,
+#mAddModal select,
+#mAddModal textarea {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+.m-date-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.m-date-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.m-date-row input[type="date"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  color-scheme: light;
+}
+body.bg-dark .m-date-row input[type="date"],
+body.bg-dark .mb-birth {
+  color-scheme: dark;
+}
+.m-date-clear {
+  flex: none;
+  width: 34px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--m-border);
+  background: rgba(15, 23, 42, 0.04);
+  color: var(--m-sub);
+  font: 700 17px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+body.bg-dark .m-date-clear {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #cbd5e1;
+}
+.m-date-hint {
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #076c66;
+}
+body.bg-dark .m-date-hint { color: #7ee9c3; }
+.m-date-hint[hidden] { display: none !important; }

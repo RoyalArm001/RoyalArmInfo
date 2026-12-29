@@ -391,14 +391,17 @@ export function proxy(request) {
         // Token stays strictly in URL fragment (#sh1....) and is checked by /api/gen/share/tree.
         html = genDesktop;
       } else if (login) {
-        html = genAccount.replace('data-view="register"', 'data-view="login"')
-          .replace("<title>Գրանցում", "<title>Մուտք");
+        html = genAccount.replace(/data-view="(?:login|register)"/, 'data-view="login"')
+          .replace(/<title>(?:Գրանցում|Մուտք)/, "<title>Մուտք");
+      } else if (register) {
+        html = genAccount.replace(/data-view="(?:login|register)"/, 'data-view="register"')
+          .replace(/<title>(?:Գրանցում|Մուտք)/, "<title>Գրանցում");
       } else if (forgot) {
-        html = genAccount.replace('data-view="register"', 'data-view="forgot"')
-          .replace("<title>Գրանցում", "<title>Վերականգնում");
+        html = genAccount.replace(/data-view="(?:login|register)"/, 'data-view="forgot"')
+          .replace(/<title>(?:Գրանցում|Մուտք)/, "<title>Վերականգնում");
       } else if (reset) {
-        html = genAccount.replace('data-view="register"', 'data-view="reset"')
-          .replace("<title>Գրանցում", "<title>Նոր գաղտնաբառ");
+        html = genAccount.replace(/data-view="(?:login|register)"/, 'data-view="reset"')
+          .replace(/<title>(?:Գրանցում|Մուտք)/, "<title>Նոր գաղտնաբառ");
       } else if (authenticated && !register) {
         if (mobile) html = genMobile;
         else if (stats) html = genStats;

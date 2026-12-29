@@ -47,6 +47,11 @@
     return Boolean(s && s.id !== 'share' && s.accessType !== 'collaborator' && s.role !== 'viewer' && !s.accessRole);
   }
 
+  function isTreeMode(m){
+    const view = m ?? getMobileView();
+    return view === 'radial' || view === 'roots' || view === 'fan';
+  }
+
   function canMobileEdit(person){
     if(getMobileView() === 'radial') return false;
     const s = getSession();
@@ -547,11 +552,13 @@ document.addEventListener('click', (e)=>{
   function setFocus(id, opts={}){
     clearTimeout(focusTimer);
     if(!id) return;
-    if(getMobileView() === 'radial'){
-      try{ localStorage.setItem(LS.FOCUS, String(id)); }catch{}
-      renderRadialTree({ highlightId: String(id), keepTransform: !opts.fit });
+    if(isTreeMode()){
+      const sid = String(id);
+      try{ localStorage.setItem(LS.FOCUS, sid); }catch{}
+      activeFoldState()?.reveal(sid);
+      renderRadialTree({ highlightId: sid, keepTransform: !opts.fit });
       if(opts.fit) fitRadialView();
-      else focusRadialPerson(String(id));
+      else focusRadialPerson(sid);
       return;
     }
     const animate = opts.animate !== false && !document.documentElement.classList.contains('no-anim') && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -693,15 +700,60 @@ document.addEventListener('click', (e)=>{
     },{passive:false});
   }
 
-  function elNode(person, width, {focus=false,relation='',canDelete=false}={}){
+  function elNode(person, width, {focus=false,relation=''}={}){
     const id = String(person.id);
     const el = document.createElement(focus ? 'div' : 'button');
     el.className = 'm-node ' + (focus ? 'is-focus' : 'is-child');
     el.dataset.id = id;
     el.style.width = width+'px';
+    let holdTimer = null;
+    let holdStart = null;
+    let longPressed = false;
+    const clearHold = () => {
+      if(holdTimer){ clearTimeout(holdTimer); holdTimer = null; }
+      holdStart = null;
+    };
+    const triggerSheet = () => {
+      clearHold();
+      longPressed = true;
+      try{ navigator.vibrate?.(18); }catch{}
+      openMobilePersonSheet(person);
+    };
+    el.addEventListener('pointerdown', (e) => {
+      if(e.button !== 0 && e.pointerType === 'mouse') return;
+      longPressed = false;
+      holdStart = { x: e.clientX, y: e.clientY };
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(triggerSheet, 460);
+    });
+    el.addEventListener('pointermove', (e) => {
+      if(!holdStart || !holdTimer) return;
+      if(Math.hypot(e.clientX - holdStart.x, e.clientY - holdStart.y) > 10) clearHold();
+    });
+    for(const ev of ['pointerup','pointercancel','pointerleave']) el.addEventListener(ev, clearHold);
+    el.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      triggerSheet();
+    });
     if(!focus){
       el.type = 'button';
-      el.addEventListener('click',()=>setFocus(id));
+      el.addEventListener('click', (e) => {
+        if(longPressed){ e.preventDefault(); e.stopPropagation(); longPressed = false; return; }
+        setFocus(id);
+      });
+    }else{
+      el.setAttribute('tabindex', '0');
+      el.setAttribute('role', 'group');
+      el.setAttribute('aria-label', K.getFullName(person));
+      el.addEventListener('click', () => {
+        if(longPressed){ longPressed = false; return; }
+      });
+      el.addEventListener('keydown', (e) => {
+        if(e.target === el && (e.key === 'Enter' || e.key === ' ')){
+          e.preventDefault();
+          openMobilePersonSheet(person);
+        }
+      });
     }
     function label(target,cls,text){
       const span = document.createElement('span');
@@ -727,33 +779,10 @@ document.addEventListener('click', (e)=>{
     const meta = [person.birthYear,death].filter(Boolean).join(' – ');
     if(meta) label(el,'m-meta',meta);
     if(focus && person.spouse) label(el,'m-spouse','Կողակից՝ '+person.spouse);
-    if(focus && canMobileEdit(person)){
-      const controls = label(el,'m-controls','');
-      const mvState = K.getSiblingMoveState ? K.getSiblingMoveState(getPeople(), id) : { canLeft:false, canRight:false };
-      function action(cls,text,hint,fn,disabled=false){
-        const btn = document.createElement('button');
-        btn.className = 'm-mini '+cls;
-        btn.type = 'button';
-        btn.textContent = text;
-        btn.disabled = !!disabled;
-        btn.setAttribute('aria-label',hint);
-        btn.addEventListener('click',()=>fn(id));
-        controls.appendChild(btn);
-      }
-      action('add','+ Երեխա','Ավելացնել երեխա', (pid) => openAddModal(pid, 1));
-      if(!person.isSpouseCard) action('multi','+2..','Մի քանի երեխա', (pid) => openAddModal(pid, 2));
-      if(mvState.canLeft || mvState.canRight){
-        action('move','◀',tr('moveBranchLeft'), (pid) => moveMobileBranch(pid, -1), !mvState.canLeft);
-        action('move','▶',tr('moveBranchRight'), (pid) => moveMobileBranch(pid, 1), !mvState.canRight);
-      }
-      action('edit','✎','Խմբագրել',openEditModal);
-      if(canDelete) action('danger','−','Ջնջել',openDeleteConfirm);
-    }
     return el;
   }
 
   function setPeople(arr, branches = window.FT.branches || []){
-    if(getMobileView() === 'radial') return false;
     const previous = sessionStorage.getItem(LS.PEOPLE);
     try {
       const data = JSON.stringify(K.fillSurnames(arr));
@@ -836,7 +865,12 @@ document.addEventListener('click', (e)=>{
         const full = [prev[0].name, prev[0].surname].filter(Boolean).join(' ').trim();
         $('#mAddName').value = full;
         if(prev[0].gender) $('#mAddGender').value = prev[0].gender;
-        if(prev[0].birthYear) $('#mAddBirth').value = prev[0].birthYear;
+        if(prev[0].birthYear){
+          $('#mAddBirth').value = prev[0].birthYear;
+          _mDateState.birth.touched = true;
+          _mDateState.birth.cleared = false;
+          updateMobileDateHints();
+        }
       }
       list.replaceChildren();
       setMobileAddCountUi(1);
@@ -890,7 +924,7 @@ document.addEventListener('click', (e)=>{
       w3.append(l3, sel);
       const w4 = document.createElement('div');
       const l4 = document.createElement('label'); l4.textContent = tr('birthYear');
-      const i4 = document.createElement('input'); i4.type='text'; i4.inputMode='numeric'; i4.maxLength=4; i4.className='mb-birth'; i4.value = s.birthYear || ''; i4.placeholder = '1995';
+      const i4 = document.createElement('input'); i4.type='date'; i4.max=mobileTodayIso(); i4.className='mb-birth'; i4.value = isMobileIsoDate(s.birthYear) ? s.birthYear : '';
       w4.append(l4, i4);
       r2.append(w3, w4);
 
@@ -906,6 +940,35 @@ document.addEventListener('click', (e)=>{
       list.appendChild(moreBtn);
     }
     setMobileAddCountUi(count);
+  }
+
+  function mobileTodayIso(){
+    const now = new Date();
+    return `${String(now.getFullYear()).padStart(4,'0')}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+  }
+  function isMobileIsoDate(v){ return /^\d{4}-\d{2}-\d{2}$/.test(String(v||'').trim()); }
+  let _mDateState = {
+    birth: { origYear: null, origDate: '', touched: false, cleared: false },
+    death: { origYear: null, origDate: '', touched: false, cleared: false },
+  };
+  function updateMobileDateHints(){
+    for(const [k, sel] of [['birth','#mAddBirthHint'],['death','#mAddDeathHint']]){
+      const st = _mDateState[k];
+      const el = $(sel);
+      if(!el) continue;
+      const show = !st.touched && !isMobileIsoDate(st.origDate) && (Boolean(st.origDate) || st.origYear != null);
+      el.textContent = show ? `Նախկին՝ ${st.origDate || st.origYear}` : '';
+      el.hidden = !show;
+    }
+  }
+  function resolveMobileDate(k){
+    const st = _mDateState[k];
+    if(!st.touched) return { year: st.origYear, date: st.origDate };
+    const el = k === 'birth' ? $('#mAddBirth') : $('#mAddDeath');
+    const raw = String(el?.value || '').trim();
+    if(st.cleared || !raw) return { year: null, date: '' };
+    if(isMobileIsoDate(raw)) return { year: Number(raw.slice(0,4)), date: raw };
+    return { year: K.parseYear(raw), date: raw };
   }
 
   function openAddModal(parentId, initialCount = 1){
@@ -929,8 +992,15 @@ document.addEventListener('click', (e)=>{
     const title = $('#mAddTitle');
     if(title) title.textContent = safeCount > 1 ? tr('addMultipleChildren').replace(/^\+\s*/, '') : 'Ավելացնել երեխա';
     $('#mAddName').value = '';
+    $('#mAddBirth').max = mobileTodayIso();
+    $('#mAddDeath').max = mobileTodayIso();
     $('#mAddBirth').value = '';
     $('#mAddDeath').value = '';
+    _mDateState = {
+      birth: { origYear: null, origDate: '', touched: false, cleared: false },
+      death: { origYear: null, origDate: '', touched: false, cleared: false },
+    };
+    updateMobileDateHints();
     $('#mAddGender').value = '';
     if($('#mAddDeceased')) $('#mAddDeceased').value = 'false';
     if($('#mAddSpouse')) $('#mAddSpouse').value = '';
@@ -968,8 +1038,17 @@ document.addEventListener('click', (e)=>{
     $('#mAddName').value = K.getFullName(p);
     $('#mAddSpouse').readOnly = !!p.unions?.length;
     $('#mAddGender').disabled = getPeople().some(child => child.fatherId === p.id || child.motherId === p.id);
-    $('#mAddBirth').value = p.birthYear ?? '';
-    $('#mAddDeath').value = p.deathYear ?? '';
+    const rawBDate = String(p.birthDate || '').trim();
+    const rawDDate = String(p.deathDate || '').trim();
+    _mDateState = {
+      birth: { origYear: p.birthYear ?? null, origDate: rawBDate, touched: false, cleared: false },
+      death: { origYear: p.deathYear ?? null, origDate: rawDDate, touched: false, cleared: false },
+    };
+    $('#mAddBirth').max = mobileTodayIso();
+    $('#mAddDeath').max = mobileTodayIso();
+    $('#mAddBirth').value = isMobileIsoDate(rawBDate) ? rawBDate : '';
+    $('#mAddDeath').value = isMobileIsoDate(rawDDate) ? rawDDate : '';
+    updateMobileDateHints();
     const gender = K.normSex(p);
     $('#mAddGender').value = gender === 'U' ? '' : gender.toLowerCase();
     if($('#mAddDeceased')) $('#mAddDeceased').value = (p.deceased || p.deathYear || p.status === 'deceased') ? 'true' : 'false';
@@ -1003,7 +1082,6 @@ document.addEventListener('click', (e)=>{
   }
 
   function saveAddModal(){
-    if(getMobileView() === 'radial') return;
     const bulkCards = $$('#mBulkChildren .m-bulk-card');
     if(_modalMode === 'add' && bulkCards.length > 1){
       if(!_addParentId) return;
@@ -1031,11 +1109,14 @@ document.addEventListener('click', (e)=>{
           card.querySelector('.mb-name')?.focus({preventScroll:true});
           return toast(tr('bulkFillNameErr', i + 1));
         }
-        if(by && (!/^\d{1,4}$/.test(by) || Number(by) > curYear)){
+        if(by && !isMobileIsoDate(by)){
           card.querySelector('.mb-birth')?.focus({preventScroll:true});
-          return toast('Մուտքագրեք ճիշտ տարեթիվ։');
+          return toast('Ընտրեք ճիշտ ամսաթիվ։');
         }
-        const byN = by !== '' ? Math.round(Number(by)) : null;
+        const birthDate = isMobileIsoDate(by) ? by : '';
+        const byN = birthDate ? Number(birthDate.slice(0,4)) : null;
+        const dChk = K.validatePersonDates({ birthYear: byN, birthDate, deathYear: null, deathDate: '' });
+        if(!dChk.ok) return toast(dChk.error);
         const id = genMobileId() + '_' + i;
         let clan = parentObj.clan || null;
         if(_addParentId === rootId && g === 'm'){
@@ -1066,7 +1147,9 @@ document.addEventListener('click', (e)=>{
           gender: g,
           sex: g.toUpperCase(),
           birthYear: byN,
+          birthDate,
           deathYear: null,
+          deathDate: '',
           deceased: false,
           status: 'alive',
           spouse: '',
@@ -1087,21 +1170,23 @@ document.addEventListener('click', (e)=>{
 
     const name = ($('#mAddName').value||'').trim();
     if(!name){ toast('Գրեք անունը'); return; }
-    const by = ($('#mAddBirth').value||'').trim();
-    const dy = ($('#mAddDeath').value||'').trim();
+    const bRes = resolveMobileDate('birth');
+    const dRes = resolveMobileDate('death');
+    const byN = bRes.year;
+    const dyN = dRes.year;
+    const bDate = bRes.date;
+    const dDate = dRes.date;
     const g = $('#mAddGender').value;
     const decSel = $('#mAddDeceased') ? $('#mAddDeceased').value === 'true' : false;
     const spouse = ($('#mAddSpouse')?.value || '').trim();
     const photoUrl = safeMobilePhotoUrl($('#mAddPhoto')?.value || '');
     if(!photoUrl && $('#mAddPhoto').value.trim()) return toast('Ստուգեք լուսանկարի հղումը։');
     const note = ($('#mAddNote')?.value || '').trim();
-    const byN = by !== '' && Number.isFinite(Number(by)) ? Math.round(Number(by)) : null;
-    const dyN = dy !== '' && Number.isFinite(Number(dy)) ? Math.round(Number(dy)) : null;
-    if ([by,dy].some(y => y && (!/^\d{1,4}$/.test(y) || Number(y) > new Date().getFullYear()))) {
-      return toast('Մուտքագրեք ճիշտ տարեթիվ։');
+    if(_mDateState.birth.touched || _mDateState.death.touched){
+      const dChk = K.validatePersonDates({ birthYear: byN, birthDate: bDate, deathYear: dyN, deathDate: dDate });
+      if(!dChk.ok) return toast(dChk.error);
     }
-    if(byN != null && dyN != null && byN > dyN) return toast('Մահվան տարին չի կարող նախորդել ծննդյան տարուն։');
-    const deceased = decSel || dyN !== null;
+    const deceased = decSel || dyN !== null || Boolean(dDate);
 
     const people = getPeople();
     if(_modalMode === 'edit' && _editPersonId){
@@ -1119,14 +1204,19 @@ document.addEventListener('click', (e)=>{
         target.lastName = parts.lastName;
         if(parts.patronymic) target.patronymic = parts.patronymic;
       }
-      for(const [field,year] of [['birthDate',byN],['deathDate',dyN]]){
-        if(target[field] && Number(target[field].slice(0,4)) !== year){
-          target[field] = year == null ? '' : String(year).padStart(4,'0') + target[field].slice(4);
-        }
+      if(_mDateState.birth.touched){
+        target.birthYear = byN;
+        target.birthDate = bDate;
+      }
+      if(_mDateState.death.touched){
+        target.deathYear = dyN;
+        target.deathDate = dDate;
+      }
+      if(!decSel && _mDateState.death.touched && !dDate && dyN === null){
+        target.deathYear = null;
+        target.deathDate = '';
       }
       target.name = name;
-      target.birthYear = byN;
-      target.deathYear = dyN;
       target.deceased = deceased;
       target.status = deceased ? 'deceased' : 'alive';
       target.gender = g;
@@ -1183,7 +1273,9 @@ document.addEventListener('click', (e)=>{
       gender: g,
       sex: g.toUpperCase(),
       birthYear: byN,
+      birthDate: bDate,
       deathYear: dyN,
+      deathDate: dDate,
       deceased,
       status: deceased ? 'deceased' : 'alive',
       spouse,
@@ -1301,38 +1393,202 @@ document.addEventListener('click', (e)=>{
       }
     }catch{}
   }
-  // Keep the saved "radial" view preference for the new tree.
-  const mobileBranches = window.FTBotanical.createState();
-  const RVIEW = { x: 0, y: 0, scale: 0.2, manual: false, box: null };
+  // Mobile views: Card ("focus"), Roots ("roots"), Fan ("fan"). Legacy oak ("radial") is disabled on mobile.
+  function createMobileFoldState(){
+    let key, parents = new Map(), counts = new Map(), foldable = new Set(), closed = new Set();
+    let lastChildren = new Map();
+    function sync(model){
+      const { layoutRootId, treeChildren, attachedPartners } = model;
+      const reset = key !== layoutRootId;
+      if(reset) closed.clear();
+      const prevFoldable = foldable;
+      key = layoutRootId;
+      lastChildren = treeChildren;
+      parents = new Map();
+      counts = new Map();
+      foldable = new Set();
+      for(const [id, kids] of [...treeChildren].reverse()){
+        let c = 0;
+        for(const kid of kids){
+          const cid = String(kid.id);
+          parents.set(cid, id);
+          c += 1 + (counts.get(cid) || 0);
+        }
+        for(const pt of attachedPartners.get(id) || []) parents.set(String(pt.person.id), id);
+        counts.set(id, c);
+        if(kids.length && id !== key){
+          foldable.add(id);
+          if(reset || !prevFoldable.has(id)) closed.add(id);
+        }
+      }
+      for(const id of [...closed]) if(!foldable.has(id)) closed.delete(id);
+    }
+    return {
+      sync,
+      rootId: () => key,
+      count: (id) => counts.get(String(id)) || 0,
+      hasKids: (id) => foldable.has(String(id)),
+      collapsed: (id) => closed.has(String(id)),
+      get hasBranches(){ return foldable.size > 0; },
+      get allOpen(){ return closed.size === 0; },
+      get childrenOf(){ return lastChildren; },
+      toggle(id){
+        const k = String(id);
+        if(closed.delete(k)) return true;
+        if(foldable.has(k)){ closed.add(k); return false; }
+        return false;
+      },
+      toggleAll(){
+        if(closed.size) closed.clear();
+        else for(const id of foldable) closed.add(id);
+      },
+      reveal(id){
+        let cur = parents.get(String(id));
+        while(cur){ closed.delete(cur); cur = parents.get(cur); }
+      },
+    };
+  }
+  const rootsFold = createMobileFoldState();
+  const fanFold = createMobileFoldState();
+  const mobileOak = window.FTBotanical ? window.FTBotanical.createState() : null;
+  const activeFoldState = (m) => {
+    const view = m ?? getMobileView();
+    if(view === 'radial') return mobileOak;
+    return view === 'fan' ? fanFold : rootsFold;
+  };
+  const RVIEW = { x: 0, y: 0, scale: 0.55, fit: 0.55, manual: false, box: null };
+  let lastModel = null;
 
   function getMobileView(){
     const saved = localStorage.getItem(LS.VIEW);
-    if(saved === 'focus' || saved === 'radial') return saved;
-    return getPeople().length >= 6 ? 'radial' : 'focus';
+    if(saved === 'focus' || saved === 'radial' || saved === 'roots' || saved === 'fan') return saved;
+    return getPeople().length >= 6 ? 'roots' : 'focus';
+  }
+
+  function closeLineagePopover(){
+    const pop = $('#mLineagePopover');
+    const btn = $('#mBranchFoldBtn');
+    if(pop) pop.hidden = true;
+    if(btn) btn.setAttribute('aria-expanded', 'false');
+  }
+
+  function renderLineagePopover(){
+    const pop = $('#mLineagePopover');
+    const btn = $('#mBranchFoldBtn');
+    if(!pop || !btn) return;
+    const people = getPeople();
+    const branches = getBranches();
+    const savedRoot = localStorage.getItem('ft_root_id_v1') || null;
+    const stats = K.computeTreeStats(people, branches, savedRoot);
+    const active = stats.branches.find(b => activeLineageKey && (activeLineageKey === b.key || activeLineageKey === String(b.founderId)));
+
+    btn.replaceChildren();
+    if(active){
+      const d = document.createElement('span');
+      d.className = 'm-ln-btn-dot';
+      d.style.background = active.color || '#55C9A5';
+      btn.append(d);
+    }
+    const txt = document.createElement('span');
+    txt.className = 'm-ln-btn-txt';
+    txt.textContent = active ? active.name : 'Ազգեր';
+    const caret = document.createElement('span');
+    caret.className = 'm-ln-caret';
+    caret.setAttribute('aria-hidden', 'true');
+    caret.textContent = '▴';
+    btn.append(txt, caret);
+
+    pop.replaceChildren();
+    const head = document.createElement('div');
+    head.className = 'm-ln-pop-head';
+    head.textContent = 'Ազգերի ցանկ';
+    pop.appendChild(head);
+
+    const pick = (key, founderId) => {
+      activeLineageKey = key || null;
+      if(founderId) try{ localStorage.setItem(LS.FOCUS, String(founderId)); }catch{}
+      closeLineagePopover();
+      resetView();
+      RVIEW.manual = false;
+      renderMobileLineageDrawer();
+      renderActiveTree({ resetRadial: true, readable: getMobileView() !== 'radial' });
+    };
+
+    const makeItem = (name, count, color, isAct, onClick) => {
+      const it = document.createElement('button');
+      it.type = 'button';
+      it.role = 'menuitem';
+      it.className = 'm-ln-pop-item' + (isAct ? ' is-active' : '');
+      const lbl = document.createElement('span');
+      lbl.className = 'lbl';
+      if(color){
+        const dot = document.createElement('span');
+        dot.className = 'dot';
+        dot.style.background = color;
+        lbl.appendChild(dot);
+      }
+      const nm = document.createElement('span');
+      nm.textContent = name;
+      lbl.appendChild(nm);
+      const cnt = document.createElement('span');
+      cnt.className = 'cnt';
+      cnt.textContent = String(count);
+      it.append(lbl, cnt);
+      it.addEventListener('click', (e) => { e.stopPropagation(); onClick(); });
+      return it;
+    };
+
+    pop.appendChild(makeItem(tr('mAllTree'), stats.total, '#076c66', !active, () => pick(null, null)));
+    for(const b of stats.branches){
+      const isAct = Boolean(active && active.key === b.key);
+      pop.appendChild(makeItem(b.name, b.total, b.color || '#55C9A5', isAct, () => pick(b.key, b.founderId)));
+    }
+  }
+
+  function syncFoldAllButton(){
+    const btn = $('#mBranchFoldBtn');
+    if(!btn) return;
+    const mode = getMobileView();
+    if(!isTreeMode(mode)){
+      btn.hidden = true;
+      closeLineagePopover();
+      return;
+    }
+    btn.hidden = false;
+    renderLineagePopover();
   }
 
   function setMobileView(mode, opts = {}){
-    const next = mode === 'radial' ? 'radial' : 'focus';
+    const next = (mode === 'radial' || mode === 'roots' || mode === 'fan' || mode === 'focus') ? mode : 'roots';
+    closeLineagePopover();
     try{ localStorage.setItem(LS.VIEW, next); }catch{}
     $('#mFocusTree')?.classList.toggle('hidden', next !== 'focus');
-    $('#mRadialTree')?.classList.toggle('hidden', next !== 'radial');
+    const radialWrap = $('#mRadialTree');
+    radialWrap?.classList.toggle('hidden', !isTreeMode(next));
+    radialWrap?.setAttribute('data-mview', next);
+    $('#mRadialSvg')?.setAttribute('data-mview', next);
     $$('#mModeBar .m-mode-btn').forEach(btn => {
       const on = btn.dataset.mview === next;
       btn.classList.toggle('is-active', on);
       btn.setAttribute('aria-pressed', String(on));
     });
-    if(opts.render !== false) renderMobileLineageDrawer();
-    if(opts.render !== false) renderActiveTree({
-      resetRadial: opts.resetRadial !== false,
-      highlightId: localStorage.getItem(LS.FOCUS)
-    });
+    if(opts.render !== false){
+      renderMobileLineageDrawer();
+      renderActiveTree({
+        resetRadial: opts.resetRadial !== false,
+        readable: next !== 'radial' && opts.readable !== false,
+        highlightId: localStorage.getItem(LS.FOCUS),
+      });
+    }
+    syncFoldAllButton();
   }
 
   function renderActiveTree(opts = {}){
-    if(getMobileView() === 'radial'){
+    if(isTreeMode()){
       renderRadialTree(opts);
     }else{
       renderFocusTree(opts);
+      syncFoldAllButton();
     }
   }
 
@@ -1348,7 +1604,7 @@ document.addEventListener('click', (e)=>{
     if(pct && pct.textContent !== label) pct.textContent = label;
   }
 
-  function fitRadialView(){
+  function fitRadialView(opts = {}){
     const wrap = $('#mRadialTree');
     const vp = $('#mRadialViewport');
     if(!wrap || !vp) return;
@@ -1361,12 +1617,43 @@ document.addEventListener('click', (e)=>{
     }else{
       RVIEW.box = { x: bb.x, y: bb.y, width: bb.width, height: bb.height };
     }
-    const scale = Math.max(0.001, Math.min(1.15, Math.min((W - 18) / bb.width, (H - 34) / bb.height)));
-    RVIEW.fit = scale;
-    RVIEW.scale = scale;
-    RVIEW.x = W / 2 - (bb.x + bb.width / 2) * scale;
-    RVIEW.y = H / 2 - (bb.y + bb.height / 2) * scale;
+    const mode = getMobileView();
+    const fitScale = Math.max(0.05, Math.min(1.12, Math.min((W - 22) / bb.width, (H - 86) / bb.height)));
+    RVIEW.fit = fitScale;
+    const readableTarget = mode === 'fan' ? 0.44 : mode === 'roots' ? 0.54 : 0;
+    if(opts.readable && readableTarget > 0 && fitScale < readableTarget && lastModel?.layoutRootId){
+      const rootPt = window.FT_NODE_POS?.get?.(String(lastModel.layoutRootId));
+      RVIEW.scale = readableTarget;
+      if(rootPt){
+        RVIEW.x = W / 2 - rootPt.x * RVIEW.scale;
+        RVIEW.y = (mode === 'fan' ? H * 0.72 : H * 0.68) - rootPt.y * RVIEW.scale;
+      }else{
+        RVIEW.x = W / 2 - (bb.x + bb.width / 2) * RVIEW.scale;
+        RVIEW.y = (H - 58) / 2 - (bb.y + bb.height / 2) * RVIEW.scale;
+      }
+    }else{
+      RVIEW.scale = fitScale;
+      RVIEW.x = W / 2 - (bb.x + bb.width / 2) * RVIEW.scale;
+      RVIEW.y = (H - 56) / 2 - (bb.y + bb.height / 2) * RVIEW.scale;
+    }
     RVIEW.manual = false;
+    applyRadialView();
+  }
+
+  function focusFamily(id, opening){
+    const wrap = $('#mRadialTree');
+    const pt = window.FT_NODE_POS?.get?.(String(id));
+    if(!wrap || !pt) return;
+    const W = wrap.clientWidth, H = wrap.clientHeight;
+    if(!W || !H) return;
+    const mode = getMobileView();
+    const minScale = mode === 'fan' ? 0.48 : 0.50;
+    const targetScale = opening ? Math.max(minScale, Math.min(RVIEW.scale, 0.78)) : RVIEW.scale;
+    RVIEW.scale = Math.min(3.4, Math.max(targetScale, RVIEW.scale < 0.35 ? minScale : RVIEW.scale));
+    RVIEW.x = W / 2 - pt.x * RVIEW.scale;
+    const anchorY = opening ? H * 0.66 : (H - 54) * 0.50;
+    RVIEW.y = anchorY - pt.y * RVIEW.scale;
+    RVIEW.manual = true;
     applyRadialView();
   }
 
@@ -1376,7 +1663,7 @@ document.addEventListener('click', (e)=>{
     const W = wrap.clientWidth, H = wrap.clientHeight;
     const fx = Number.isFinite(cx) ? cx : W / 2;
     const fy = Number.isFinite(cy) ? cy : H / 2;
-    const nextScale = Math.max(Math.min(.04, RVIEW.fit || .04), Math.min(3.8, RVIEW.scale * factor));
+    const nextScale = Math.max(Math.min(.08, RVIEW.fit || .08), Math.min(3.8, RVIEW.scale * factor));
     const ratio = nextScale / RVIEW.scale;
     RVIEW.x = fx - (fx - RVIEW.x) * ratio;
     RVIEW.y = fy - (fy - RVIEW.y) * ratio;
@@ -1391,10 +1678,9 @@ document.addEventListener('click', (e)=>{
     if(!wrap || !pt) return;
     const W = wrap.clientWidth, H = wrap.clientHeight;
     if(!W || !H) return;
-    const nextScale = Math.max(RVIEW.scale, 0.72);
-    RVIEW.scale = Math.min(3.8, nextScale);
+    RVIEW.scale = Math.min(3.4, Math.max(RVIEW.scale, 0.66));
     RVIEW.x = W / 2 - pt.x * RVIEW.scale;
-    RVIEW.y = H / 2 - pt.y * RVIEW.scale;
+    RVIEW.y = (H - 54) / 2 - pt.y * RVIEW.scale;
     RVIEW.manual = true;
     applyRadialView();
   }
@@ -1418,11 +1704,12 @@ document.addEventListener('click', (e)=>{
     };
 
     wrap.addEventListener('pointerdown', e => {
-      if(e.button !== 0 || e.target.closest('#mRadialZoomBar')) return;
+      if(e.button !== 0 || e.target.closest('#mRadialZoomBar,#mBranchFoldBtn,#mLineagePopover')) return;
+      if(!$('#mLineagePopover')?.hidden) closeLineagePopover();
       if(!pointers.size){ start = ptOf(e); drag = false; }
       else drag = true;
       pointers.set(e.pointerId, ptOf(e));
-      if(!e.target.closest('.wood-person')){
+      if(!e.target.closest('.node,.r-node,.r-daughter-chip,.collapse-badge,.m-fold-pill,.wood-person,.wood-fold')){
         try{ wrap.setPointerCapture(e.pointerId); }catch{}
       }
     });
@@ -1437,7 +1724,7 @@ document.addEventListener('click', (e)=>{
       if(!before || !after) return;
       RVIEW.manual = true;
       const factor = before.d ? after.d / Math.max(1, before.d) : 1;
-      const nextScale = Math.max(Math.min(.04, RVIEW.fit || .04), Math.min(3.8, RVIEW.scale * factor));
+      const nextScale = Math.max(Math.min(.08, RVIEW.fit || .08), Math.min(3.8, RVIEW.scale * factor));
       const ratio = nextScale / RVIEW.scale;
       RVIEW.x = after.x - (before.x - RVIEW.x) * ratio;
       RVIEW.y = after.y - (before.y - RVIEW.y) * ratio;
@@ -1448,26 +1735,395 @@ document.addEventListener('click', (e)=>{
       wrap.addEventListener(ev, e => pointers.delete(e.pointerId));
     }
     wrap.addEventListener('click', e => {
-      if(drag && e.detail && !e.target.closest('#mRadialZoomBar')) e.stopPropagation();
+      if(drag && e.detail && !e.target.closest('#mRadialZoomBar,#mBranchFoldBtn,#mLineagePopover')) e.stopPropagation();
     }, true);
     wrap.addEventListener('wheel', e => {
-      if(getMobileView() !== 'radial') return;
+      if(!isTreeMode() || e.target.closest('#mLineagePopover')) return;
       e.preventDefault();
       const p = ptOf(e);
       zoomRadialBy(Math.exp(-0.0012 * e.deltaY), p.x, p.y);
     }, { passive: false });
 
-    $('#mZoomIn')?.addEventListener('click', () => zoomRadialBy(1.35));
-    $('#mZoomOut')?.addEventListener('click', () => zoomRadialBy(1 / 1.35));
-    $('#mZoomFit')?.addEventListener('click', () => fitRadialView());
+    $('#mZoomIn')?.addEventListener('click', () => zoomRadialBy(1.32));
+    $('#mZoomOut')?.addEventListener('click', () => zoomRadialBy(1 / 1.32));
+    $('#mZoomFit')?.addEventListener('click', () => fitRadialView({ readable: false }));
+    $('#mBranchFoldBtn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const pop = $('#mLineagePopover');
+      const btn = $('#mBranchFoldBtn');
+      if(!pop || !btn) return;
+      const openNow = pop.hidden;
+      if(openNow) renderLineagePopover();
+      pop.hidden = !openNow;
+      btn.setAttribute('aria-expanded', String(openNow));
+    });
+  }
+
+  function svgEl(tag, attrs = {}, text = null){
+    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for(const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+    if(text != null) node.textContent = text;
+    return node;
+  }
+
+  function buildVisChildren(model, fold){
+    const vis = new Map();
+    const walk = (id) => {
+      const kids = fold.collapsed(id) ? [] : (model.treeChildren.get(id) || []);
+      vis.set(id, kids);
+      for(const k of kids) walk(String(k.id));
+    };
+    walk(model.layoutRootId);
+    return vis;
+  }
+
+  function mobileToggleFamily(id){
+    const st = activeFoldState();
+    const opening = st.toggle(id);
+    renderRadialTree({ keepTransform: true, resetRadial: false });
+    focusFamily(id, opening);
+  }
+
+  function renderMobileRootsTree(vp, defs, model, fold){
+    const { layoutRootId, chosenPatriarchId, graph, branchOfPerson, treeChildren, attachedPartners, extraParentLinks } = model;
+    const { width, partnerStep: SPOUSE_GAP } = window.FTScheme;
+    const SHIFT = { x: 0, y: 0 };
+    const visChildren = buildVisChildren(model, fold);
+    const pos = window.FTScheme.roots(layoutRootId, visChildren, attachedPartners);
+    const colorOf = (id) => (id === chosenPatriarchId || id === layoutRootId ? '#f5c96a' : (branchOfPerson.get(id)?.color || '#55C9A5'));
+    const splitName = (nm) => window.FTRadial.splitName2(nm);
+    const fmtDates = (p, dead) => window.FTRadial.formatDates(p, dead);
+    const measureCtx = document.createElement('canvas').getContext('2d');
+    const fitCardText = (val, type, maxW = width - 14) => {
+      if(!measureCtx) return val;
+      measureCtx.font = (type === 'given-name' ? '700 17px' : '500 14px') + ' system-ui, sans-serif';
+      const fits = (s) => measureCtx.measureText(s).width <= maxW;
+      if(fits(val)) return val;
+      let s = val;
+      while(s && !fits(s + '…')) s = s.slice(0, -1);
+      return s + '…';
+    };
+    const textBottom = (id) => {
+      const p = graph.byId.get(id);
+      if(!p) return 47;
+      const surname = splitName(K.getFullName(p))[1];
+      const dates = fmtDates(p, K.isDeceased(p));
+      return 47 + (surname ? 19 : 0) + (dates ? 19 : 0);
+    };
+
+    const gLinks = svgEl('g', { class: 'links' });
+    const gUnions = svgEl('g', { class: 'unions' });
+    const gNodes = svgEl('g', { class: 'nodes' });
+    vp.append(gLinks, gUnions, gNodes);
+
+    const joined = new Map();
+    for(const { parentId, childId } of extraParentLinks){
+      const partner = pos.get(parentId);
+      if(!partner?.isSpouse) continue;
+      const main = pos.get(partner.partnerId);
+      if(main && partner.x - main.x === SPOUSE_GAP && graph.parentsOf.get(childId)?.all.includes(partner.partnerId)){
+        joined.set(childId, (main.x + partner.x) / 2);
+      }
+    }
+    const drawnStems = new Set();
+    const connect = (parent, child, secondary = false) => {
+      const a = pos.get(parent), b = pos.get(child);
+      if(!a || !b) return;
+      const joint = joined.get(child);
+      if(joint !== undefined && secondary) return;
+      const x1 = SHIFT.x + (joint ?? a.x);
+      const y1 = SHIFT.y + a.y + (joint != null ? 0 : -73);
+      const x2 = SHIFT.x + b.x, y2 = SHIFT.y + b.y;
+      const col = colorOf(child);
+      const fork = secondary ? 0 : (b.fork || 0);
+      const sx = fork ? SHIFT.x + b.stem : x1;
+      const sy = y1 - fork;
+      const stemKey = parent + '/' + fork + '/' + x1;
+      if(fork && !drawnStems.has(stemKey)){
+        drawnStems.add(stemKey);
+        const stem = svgEl('path', { class: 'root-strand', d: `M${x1-9} ${y1} Q${sx-18} ${sy+fork/2} ${sx-4} ${sy} H${sx+4} Q${sx-3} ${sy+fork/2} ${x1+9} ${y1}Z` });
+        stem.style.setProperty('--branch', colorOf(parent));
+        gLinks.appendChild(stem);
+      }
+      const tip = y2 + textBottom(child);
+      const dx = x2 - sx, dy = sy - tip;
+      const bend = Math.abs(dx) < 35 ? 24 : dx * 0.08;
+      const thickness = Math.max(2.5, 10 - a.depth * 1.5);
+      const start = sy - Math.min(dy * 0.46, 72);
+      const end = tip + dy * 0.52;
+      const path = svgEl('path');
+      if(secondary){
+        path.setAttribute('class', 'coparent-link' + (K.isDeceased(graph.byId.get(child)) ? ' is-deceased-link' : ''));
+        path.setAttribute('stroke', K.isDeceased(graph.byId.get(child)) ? '#64748b' : col);
+        path.setAttribute('d', `M${sx} ${sy} C${sx} ${start} ${x2} ${end} ${x2} ${tip}`);
+      }else{
+        path.setAttribute('class', 'root-strand');
+        path.style.setProperty('--branch', col);
+        if(b.via != null){
+          const via = SHIFT.x + b.via;
+          const forkY = sy - 50, joinY = y2 - 28;
+          path.setAttribute('d', `M${sx} ${sy} C${sx} ${forkY} ${via} ${forkY} ${via} ${forkY-36} V${joinY+34} Q${via} ${joinY} ${x2-45} ${joinY}`);
+          path.classList.add('root-rail');
+        }else if(b.longRoot){
+          const elbow = sy - 110;
+          path.setAttribute('d', `M${sx-thickness} ${sy} C${sx+bend-thickness} ${start} ${x2-5} ${sy-28} ${x2-5} ${elbow} C${x2-5} ${elbow-42} ${x2-28} ${tip+48} ${x2} ${tip} C${x2-16} ${tip+48} ${x2+5} ${elbow-42} ${x2+5} ${elbow} C${x2+5} ${sy-28} ${sx+bend+thickness} ${start} ${sx+thickness} ${sy}Z`);
+        }else{
+          path.setAttribute('d', `M${sx-thickness} ${sy} C${sx+bend-thickness} ${start} ${x2-bend-2} ${end} ${x2} ${tip} C${x2-bend+4} ${end} ${sx+bend+thickness} ${start} ${sx+thickness} ${sy}Z`);
+        }
+      }
+      gLinks.appendChild(path);
+    };
+
+    const drawnPairs = new Set();
+    for(const [pid, kids] of visChildren){
+      for(const kid of kids){
+        const cid = String(kid.id);
+        drawnPairs.add(pid + '->' + cid);
+        connect(pid, cid);
+      }
+    }
+    for(const { parentId, childId } of extraParentLinks){
+      if(pos.has(parentId) && pos.has(childId) && !drawnPairs.has(parentId + '->' + childId)){
+        connect(parentId, childId, true);
+      }
+    }
+    for(const [id, pt] of pos){
+      if(!pt.isSpouse || !pt.partnerId) continue;
+      const partnerPt = pos.get(pt.partnerId);
+      if(!partnerPt) continue;
+      const status = pt.union?.status || 'married';
+      const uDead = K.isDeceased(graph.byId.get(id)) || K.isDeceased(graph.byId.get(pt.partnerId));
+      gUnions.appendChild(svgEl('path', {
+        class: 'union-link' + (status !== 'married' ? ' is-ended' : '') + (uDead ? ' is-deceased-union' : ''),
+        d: `M ${partnerPt.x} ${partnerPt.y} L ${pt.x} ${pt.y}`,
+      }));
+    }
+
+    let pIdx = 0;
+    const nodePositions = new Map();
+    for(const [id, pt] of pos){
+      const p = graph.byId.get(id);
+      if(!p) continue;
+      nodePositions.set(id, { x: pt.x, y: pt.y });
+    const isPat = id === layoutRootId;
+    const isChosenPat = id === chosenPatriarchId;
+    const dead = K.isDeceased(p);
+    const dCount = fold.count(id);
+    const isGold = !isPat && !isChosenPat && pt.depth >= 1 && pt.depth <= 3 && K.normSex(p) === 'M' && dCount > 0;
+      const col = colorOf(id);
+      const fullName = K.getFullName(p);
+      const [first, last] = splitName(fullName);
+      const dates = fmtDates(p, dead);
+      const gen = (pt.depth || 0) + 1;
+      const g = svgEl('g', {
+        class: 'node' + (dead ? ' deceased' : '') + (isPat ? ' is-patriarch' : '') + (isGold ? ' is-golden-heir' : '') + (pt.isSpouse ? ' is-spouse' : '') + (!dead && gen >= 5 ? ' is-living' : ''),
+        'data-person-id': id,
+        transform: `translate(${pt.x.toFixed(1)},${pt.y.toFixed(1)})`,
+        tabindex: '0',
+        role: 'group',
+        'aria-label': [fullName, dates, tr('generationFmt', gen)].filter(Boolean).join(' · '),
+      });
+      g.style.setProperty('--branch', col);
+      g.appendChild(svgEl('circle', { class: 'person-surface', cy: -28, r: 45 }));
+      const portrait = svgEl('g', { transform: 'translate(0,-28)' });
+      portrait.appendChild(svgEl('circle', { class: 'portrait', r: 40 }));
+      const initials = [first, last].filter(Boolean).map(s => Array.from(s)[0]).join('').toUpperCase();
+      portrait.appendChild(svgEl('text', { class: 'monogram', 'text-anchor': 'middle', 'dominant-baseline': 'central', y: 0 }, initials));
+      const photo = String(p.photoUrl || p.photo || '').trim();
+      if(photo){
+        const cid = 'm-root-p-' + (pIdx++);
+        const cp = svgEl('clipPath', { id: cid });
+        cp.appendChild(svgEl('circle', { cy: 0, r: 39 }));
+        defs.appendChild(cp);
+        const img = svgEl('image', { href: photo, x: -39, y: -39, width: 78, height: 78, preserveAspectRatio: 'xMidYMid slice', 'clip-path': `url(#${cid})` });
+        img.addEventListener('error', () => img.remove(), { once: true });
+        portrait.appendChild(img);
+      }
+      g.appendChild(portrait);
+      if(!isPat){
+        g.appendChild(svgEl('text', { class: 'scheme-generation', x: -50, y: -57, 'text-anchor': 'end', 'dominant-baseline': 'central' }, tr('generationShort', gen)));
+      }
+      const lines = [['given-name', first], ['family-name', last], ['life-dates', dates]].filter(([, v]) => v);
+      lines.forEach(([type, val], i) => {
+        const text = svgEl('text', { class: type, y: 33 + i * 19, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, fitCardText(val, type));
+        g.appendChild(text);
+      });
+      if(dead) window.FTRadial.addRipBadge(g, 49, -54, 'rip-badge');
+      else if(gen >= 5) g.appendChild(svgEl('circle', { class: 'living-mark', cx: 34, cy: -57, r: 7 }));
+
+      if(isPat){
+        const bg = svgEl('g', { class: 'patriarch-badge', transform: `translate(0,${42 + lines.length * 19})` });
+        bg.append(
+          svgEl('rect', { x: -68, y: -14, width: 136, height: 28, rx: 14 }),
+          svgEl('path', { d: 'M-51 -4l4 3 4-6 4 6 4-3-2 9h-12z M-48 8h10' }),
+          svgEl('text', { class: 'head-label', x: 10, y: 0, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, tr('patriarch')),
+        );
+        g.appendChild(bg);
+      }else if(fold.hasKids(id) && dCount > 0){
+        const isClosed = fold.collapsed(id);
+        const w = Math.max(66, 44 + String(dCount).length * 9);
+        const btn = svgEl('g', {
+          class: 'collapse-badge' + (isClosed ? ' is-collapsed' : ''),
+          transform: 'translate(56,-8)',
+          role: 'button',
+          tabindex: '0',
+          'aria-expanded': String(!isClosed),
+          'aria-label': tr(isClosed ? 'expandBranch' : 'collapseBranch') + ' · ' + fullName,
+        });
+        btn.append(
+          svgEl('rect', { x: -w / 2, y: -16, width: w, height: 32, rx: 16 }),
+          svgEl('path', { d: isClosed ? 'M-5 2L0 -3L5 2' : 'M-5 -2L0 3L5 -2', transform: `translate(${15 - w / 2},0)` }),
+          svgEl('text', { class: 'collapse-label', x: 9, y: 0.5, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, String(dCount)),
+        );
+        const onFold = (e) => { e.stopPropagation(); mobileToggleFamily(id); };
+        btn.addEventListener('click', onFold);
+        btn.addEventListener('keydown', (e) => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); onFold(e); } });
+        g.appendChild(btn);
+      }
+      g.addEventListener('click', (e) => {
+        e.stopPropagation();
+        try{ localStorage.setItem(LS.FOCUS, id); }catch{}
+        if(!document.documentElement.classList.contains('gen-controls-hidden')) openMobilePersonSheet(p);
+      });
+      gNodes.appendChild(g);
+    }
+    window.FT_NODE_POS = nodePositions;
+    window.FT_LAST_COUNT = nodePositions.size;
+  }
+
+  function renderMobileFanTree(vp, defs, model, fold){
+    const visChildren = buildVisChildren(model, fold);
+    // Keep depth-1 brothers evenly balanced around the semicircular fan even when one branch opens!
+    window.FTRadial.renderRadialOrFan({
+      mode: 'fan',
+      group: vp,
+      defs,
+      layoutRootId: model.layoutRootId,
+      chosenPatriarchId: model.layoutRootId,
+      graph: model.graph,
+      K,
+      gens: model.gens,
+      branchOfPerson: model.branchOfPerson,
+      treeChildren: visChildren,
+      attachedPartners: model.attachedPartners,
+      extraParentLinks: model.extraParentLinks,
+      minRootWeight: 6,
+      state: {
+        canQuickEdit: () => false,
+        onInfo: (person) => {
+          try{ localStorage.setItem(LS.FOCUS, String(person.id)); }catch{}
+          if(!document.documentElement.classList.contains('gen-controls-hidden')) openMobilePersonSheet(person);
+        },
+      },
+    });
+    // Decorate every foldable node with its real total descendant count & clickable +N / −N pill,
+    // positioned clear of both the node name and any adjacent wife dot/label!
+    vp.querySelectorAll('.r-node').forEach(node => {
+      const id = node.dataset.personId;
+      if(!id || id === model.layoutRootId || !fold.hasKids(id)) return;
+      const total = fold.count(id);
+      if(!total) return;
+      const isClosed = fold.collapsed(id);
+      const isFounderSon = node.classList.contains('is-founder-son');
+      const pill = node.querySelector('.r-founder-pill');
+      const fLbl = node.querySelector('.r-founder-label');
+      if(isFounderSon && fLbl){
+        const person = model.graph.byId.get(id);
+        const [first] = window.FTRadial.splitName2(person ? K.getFullName(person) : id);
+        fLbl.textContent = first;
+      }
+      const txt = (isClosed ? '+' : '\u2212') + total;
+      const bw = Math.max(40, 18 + txt.length * 8.5);
+      const bh = 24;
+      let px = 0, py = 0;
+      if(isFounderSon && pill){
+        const rightEdge = Number(pill.getAttribute('x')) + Number(pill.getAttribute('width'));
+        px = rightEdge - bw / 2 + 8;
+        py = Number(pill.getAttribute('y')) + Number(pill.getAttribute('height')) + 2;
+      }else if(node.classList.contains('is-patriarch')){
+        px = 0;
+        py = 72;
+      }else{
+        const lblEl = node.querySelector('.r-label-mid, .r-label-parent, .r-label');
+        if(lblEl && lblEl.getBBox){
+          try{
+            const tb = lblEl.getBBox();
+            const isLeft = lblEl.getAttribute('text-anchor') === 'end';
+            px = isLeft ? tb.x - bw / 2 - 7 : tb.x + tb.width + bw / 2 + 7;
+            py = tb.y + tb.height / 2;
+          }catch{
+            px = 0; py = 20;
+          }
+        }else{
+          px = 0; py = 20;
+        }
+      }
+      const btn = svgEl('g', {
+        class: 'm-fold-pill',
+        role: 'button',
+        tabindex: '0',
+        'aria-expanded': String(!isClosed),
+        'aria-label': tr(isClosed ? 'expandBranch' : 'collapseBranch'),
+        transform: `translate(${px.toFixed(1)},${py.toFixed(1)})`,
+      });
+      btn.append(
+        svgEl('rect', { x: -bw / 2, y: -bh / 2, width: bw, height: bh, rx: bh / 2 }),
+        svgEl('text', { x: 0, y: 0.5, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, txt),
+      );
+      const onFold = (e) => { e.stopPropagation(); mobileToggleFamily(id); };
+      btn.addEventListener('click', onFold);
+      btn.addEventListener('keydown', (e) => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); onFold(e); } });
+      node.appendChild(btn);
+    });
+  }
+
+  function renderMobileOakTree(vp, model, opts){
+    if(!window.FTBotanical || !mobileOak) return;
+    mobileOak.sync(model);
+    if(opts.highlightId) mobileOak.reveal(opts.highlightId);
+    const options = {
+      K, narrow: ($('#mRadialTree')?.clientWidth || 390) < 720,
+      selected: opts.highlightId || localStorage.getItem(LS.FOCUS),
+      select: (person) => {
+        options.selected = String(person.id);
+        try{ localStorage.setItem(LS.FOCUS, options.selected); }catch{}
+        if(!document.documentElement.classList.contains('gen-controls-hidden')) openMobilePersonSheet(person);
+      },
+      toggle(id, keyboard){
+        const prev = window.FT_NODE_POS?.get?.(String(id));
+        const anchor = prev ? { x: RVIEW.x + prev.x * RVIEW.scale, y: RVIEW.y + prev.y * RVIEW.scale } : null;
+        mobileOak.toggle(id);
+        paint();
+        const next = window.FT_NODE_POS?.get?.(String(id));
+        if(anchor && next){
+          RVIEW.x = anchor.x - next.x * RVIEW.scale;
+          RVIEW.y = anchor.y - next.y * RVIEW.scale;
+          RVIEW.manual = true;
+          applyRadialView();
+        }
+        syncFoldAllButton();
+        if(keyboard) vp.querySelector('[data-person-id="' + CSS.escape(id) + '"] .wood-fold')?.focus({ preventScroll: true });
+      },
+    };
+    function paint(){
+      const fragment = document.createDocumentFragment();
+      window.FT_NODE_POS = window.FTBotanical.render(fragment, model, mobileOak, options);
+      vp.replaceChildren(fragment);
+    }
+    paint();
   }
 
   function renderRadialTree(opts = {}){
     const svg = $('#mRadialSvg');
     const vp = $('#mRadialViewport');
     const wrap = $('#mRadialTree');
-    if(!svg || !vp || !wrap || !window.FTRadial) return;
+    if(!svg || !vp || !wrap || !window.FTRadial || !window.FTScheme) return;
     if(!wrap.clientWidth || !wrap.clientHeight) return;
+
+    const mode = getMobileView();
+    if(!isTreeMode(mode)) return;
+    svg.setAttribute('data-mview', mode);
+    wrap.setAttribute('data-mview', mode);
 
     const fullPeople = getPeople();
     const scoped = getActiveScopedTree(fullPeople);
@@ -1485,41 +2141,29 @@ document.addEventListener('click', (e)=>{
     defs.replaceChildren();
     vp.replaceChildren();
     if(!model) return;
+    lastModel = model;
 
-    mobileBranches.sync(model);
-    if(opts.highlightId) mobileBranches.reveal(opts.highlightId);
-    const options = {
-      K, narrow:wrap.clientWidth < 720,
-      selected:opts.highlightId || localStorage.getItem(LS.FOCUS),
-      select: person => {
-        options.selected = String(person.id);
-        try { localStorage.setItem(LS.FOCUS, options.selected); } catch {}
-        if(!document.documentElement.classList.contains('gen-controls-hidden')) openMobilePersonSheet(person);
-      },
-      toggle(id, keyboard) {
-        const prev = window.FT_NODE_POS?.get?.(String(id));
-        const anchor = prev ? { x: RVIEW.x + prev.x * RVIEW.scale, y: RVIEW.y + prev.y * RVIEW.scale } : null;
-        mobileBranches.toggle(id);
-        paint();
-        const next = window.FT_NODE_POS?.get?.(String(id));
-        if (anchor && next) {
-          RVIEW.x = anchor.x - next.x * RVIEW.scale;
-          RVIEW.y = anchor.y - next.y * RVIEW.scale;
-          RVIEW.manual = true;
-          applyRadialView();
-        }
-        if(keyboard) vp.querySelector('[data-person-id="' + CSS.escape(id) + '"] .wood-fold')?.focus({preventScroll:true});
+    if(mode === 'radial'){
+      renderMobileOakTree(vp, model, opts);
+      syncFoldAllButton();
+      if(opts.resetRadial || !opts.keepTransform || !RVIEW.manual){
+        fitRadialView({ readable: false });
+      }else{
+        applyRadialView();
       }
-    };
-    function paint(){
-      const fragment = document.createDocumentFragment();
-      window.FT_NODE_POS = window.FTBotanical.render(fragment, model, mobileBranches, options);
-      vp.replaceChildren(fragment);
+      return;
     }
-    paint();
+
+    const fold = activeFoldState(mode);
+    fold.sync(model);
+    if(opts.highlightId) fold.reveal(opts.highlightId);
+
+    if(mode === 'fan') renderMobileFanTree(vp, defs, model, fold);
+    else renderMobileRootsTree(vp, defs, model, fold);
+    syncFoldAllButton();
 
     if(opts.resetRadial || !opts.keepTransform || !RVIEW.manual){
-      fitRadialView();
+      fitRadialView({ readable: opts.readable !== false });
     }else{
       applyRadialView();
     }
@@ -1584,6 +2228,19 @@ document.addEventListener('click', (e)=>{
       $('#mPsMoveRight').textContent = tr('moveBranchRight');
       $('#mPsMoveRight').hidden = !(editable && (mvState.canLeft || mvState.canRight));
       $('#mPsMoveRight').disabled = !mvState.canRight;
+    }
+    const tbBtn = $('#mPsToggleBranch');
+    if(tbBtn){
+      const st = activeFoldState();
+      const mode = getMobileView();
+      const showTb = isTreeMode(mode) && st && (mode === 'radial'
+        ? (id !== lastModel?.layoutRootId && st.count(id) > 0)
+        : (id !== st.rootId() && st.hasKids(id)));
+      tbBtn.hidden = !showTb;
+      if(showTb){
+        const cnt = st.count(id);
+        tbBtn.textContent = st.collapsed(id) ? `${tr('expandBranch')} (+${cnt})` : tr('collapseBranch');
+      }
     }
     $('#mPsDelete').hidden = !canDel;
 
@@ -1900,7 +2557,8 @@ document.addEventListener('click', (e)=>{
     $('#mConfirmModal .m-modal-dim').addEventListener('click',closeDeleteConfirm);
     document.addEventListener('keydown',e=>{
       if(e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
-      if($('#mCollabModal.is-open')) closeMobileCollabModal();
+      if($('#mLineagePopover') && !$('#mLineagePopover').hidden) closeLineagePopover();
+      else if($('#mCollabModal.is-open')) closeMobileCollabModal();
       else if($('#mPersonSheet.is-open')) closePersonSheet();
       else if($('#mShareModal.is-open')) closeMobileShare();
       else if($('#mAddModal.is-open')) closeAddModal();
@@ -1914,11 +2572,34 @@ document.addEventListener('click', (e)=>{
       e.preventDefault();
       if(await window.FTGenSync.pushNow()) location.href = link.href || '/gen/backup.html?view=mobile';
     });
-    $('#mAddDeath').addEventListener('input',e=>{
-      $('#mAddDeceased').value = String(!!e.target.value.trim());
+    $('#mAddBirth').addEventListener('change',e=>{
+      _mDateState.birth.touched = true;
+      _mDateState.birth.cleared = !e.target.value;
+      updateMobileDateHints();
+    });
+    $('#mAddDeath').addEventListener('change',e=>{
+      _mDateState.death.touched = true;
+      _mDateState.death.cleared = !e.target.value;
+      if(e.target.value) $('#mAddDeceased').value = 'true';
+      updateMobileDateHints();
+    });
+    $$('[data-mclear-date]').forEach(btn=>{
+      btn.addEventListener('click',()=>{
+        const kind = btn.dataset.mclearDate === 'death' ? 'death' : 'birth';
+        const inp = kind === 'death' ? $('#mAddDeath') : $('#mAddBirth');
+        if(inp) inp.value = '';
+        _mDateState[kind].touched = true;
+        _mDateState[kind].cleared = true;
+        updateMobileDateHints();
+      });
     });
     $('#mAddDeceased').addEventListener('change',e=>{
-      if(e.target.value === 'false') $('#mAddDeath').value = '';
+      if(e.target.value === 'false'){
+        $('#mAddDeath').value = '';
+        _mDateState.death.touched = true;
+        _mDateState.death.cleared = true;
+        updateMobileDateHints();
+      }
     });
     const photoFile = $('#mAddPhotoFile');
     const photoInput = $('#mAddPhoto');
@@ -2029,6 +2710,17 @@ document.addEventListener('click', (e)=>{
       setMobileView('focus', { render: false });
       if(id) setFocus(id, { animate: false });
       else renderFocusTree();
+    });
+    $('#mPsToggleBranch')?.addEventListener('click', ()=>{
+      const id = _sheetPersonId;
+      closePersonSheet();
+      if(!id || !isTreeMode()) return;
+      if(getMobileView() === 'radial' && mobileOak){
+        mobileOak.toggle(id);
+        renderRadialTree({ keepTransform: true, resetRadial: false });
+      }else{
+        mobileToggleFamily(id);
+      }
     });
     $('#mPsEdit')?.addEventListener('click', ()=>{
       const id = _sheetPersonId;
@@ -2162,9 +2854,9 @@ document.addEventListener('click', (e)=>{
     if(window.ResizeObserver){
       new ResizeObserver(()=>renderFocusTree()).observe($('#mFocusTree'));
       new ResizeObserver(()=>{
-        if(getMobileView() === 'radial'){
-          if(!$('#mRadialViewport')?.childElementCount) renderRadialTree({ resetRadial: true });
-          else if(!RVIEW.manual) fitRadialView();
+        if(isTreeMode()){
+          if(!$('#mRadialViewport')?.childElementCount) renderRadialTree({ resetRadial: true, readable: true });
+          else if(!RVIEW.manual) fitRadialView({ readable: true });
         }
       }).observe($('#mRadialTree'));
     }else window.addEventListener('resize', ()=>renderActiveTree({ keepTransform: true }));

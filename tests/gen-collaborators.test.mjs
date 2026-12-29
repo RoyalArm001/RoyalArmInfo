@@ -314,12 +314,14 @@ test("FTAppPerm.canEdit enforces viewer & scoped collaborator boundaries", () =>
   assert.equal(canEdit(fullCollab, pRoot), true);
 });
 
-test("mobile circular view and collaborator UI wire cleanly without inline scripts", () => {
+test("mobile circular view and desktop collaborator UI wire cleanly without inline scripts", () => {
   const mobileHtml = readFileSync(new URL("../public/gen/mobile.html", import.meta.url), "utf8");
   const indexHtml = readFileSync(new URL("../public/gen/index.html", import.meta.url), "utf8");
-  for (const id of ["mModeBar", "mRadialTree", "mRadialSvg", "mPersonSheet", "mCollabOpen", "mCollabModal"]) {
+  for (const id of ["mModeBar", "mRadialTree", "mRadialSvg", "mPersonSheet"]) {
     assert.ok(mobileHtml.includes(`id="${id}"`), `Missing #${id} in mobile.html`);
   }
+  assert.equal(mobileHtml.includes('id="mCollabOpen"'), false);
+  assert.equal(mobileHtml.includes('id="gm-open"'), false);
   assert.match(mobileHtml, /core\/radial\.js/);
   assert.match(indexHtml, /core\/radial\.js/);
   assert.match(indexHtml, /id="btn-collab-users"/);

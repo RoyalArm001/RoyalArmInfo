@@ -321,7 +321,7 @@
     if (more) more.style.display = can ? "" : "none";
 
     const bulkBar = $("#panel-bulk-bar");
-    if (bulkBar) bulkBar.hidden = !(can && !current.isSpouseCard);
+    if (bulkBar) bulkBar.hidden = true;
 
     const moveState = K.getSiblingMoveState ? K.getSiblingMoveState(people, current.id) : { canLeft: false, canRight: false };
     const orderRow = $("#panel-order-row");

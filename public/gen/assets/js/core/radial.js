@@ -241,7 +241,7 @@
     const {
       mode, group, defs, layoutRootId, chosenPatriarchId, graph, K, gens,
       branchOfPerson, treeChildren, attachedPartners, extraParentLinks, state,
-      activeBranchFilter = null, onRendered,
+      activeBranchFilter = null, minRootWeight = 1, onRendered,
     } = opts;
     const isFan = mode === "fan";
     const depths = new Map([[layoutRootId, 0]]);
@@ -276,9 +276,10 @@
       if (tDaughters.length) tuckedDaughters.set(id, tDaughters);
       renderChildren.set(id, bKids);
       if (!bKids.length) {
+        const w = d === 1 ? minRootWeight : 1;
         descCount.set(id, totalDesc);
-        leafWeight.set(id, 1);
-        return { desc: totalDesc, w: 1 };
+        leafWeight.set(id, w);
+        return { desc: totalDesc, w };
       }
       let w = 0;
       for (const k of bKids) {
