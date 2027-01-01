@@ -49,11 +49,10 @@
 
   function isTreeMode(m){
     const view = m ?? getMobileView();
-    return view === 'radial' || view === 'roots' || view === 'fan';
+    return view === 'roots' || view === 'fan';
   }
 
   function canMobileEdit(person){
-    if(getMobileView() === 'radial') return false;
     const s = getSession();
     if(!s) return false;
     if(s.role === 'viewer' || s.shareMode === 'view' || s.accessRole === 'view') return false;
@@ -152,16 +151,14 @@
     $('#mShareUrl').value = '';
     $('#mShareResult').hidden = true;
     openDrawer(false);
-    m.classList.add('is-open');
-    m.setAttribute('aria-hidden', 'false');
+    setOverlay(m, true);
     document.body.classList.add('m-modal-open');
   }
 
   function closeMobileShare(){
     const m = $('#mShareModal');
     if(!m) return;
-    m.classList.remove('is-open');
-    m.setAttribute('aria-hidden', 'true');
+    setOverlay(m, false);
     document.body.classList.remove('m-modal-open');
   }
 
@@ -420,13 +417,34 @@
   }
 
   // ----- Drawer / Search -----
+  // Return focus before making an overlay inert or hiding it from assistive technology.
+  const openers = new WeakMap();
+  function setOverlay(panel, open, fallback = '#mModeBar .is-active'){
+    if(!panel || open === panel.classList.contains('is-open')) return;
+    if(open){
+      const active = document.activeElement;
+      if(active && active !== document.body && !panel.contains(active)) openers.set(panel, active);
+      panel.inert = false;
+      panel.setAttribute('aria-hidden', 'false');
+      panel.classList.add('is-open');
+      panel.querySelector('button:not([disabled]):not([hidden]), input:not([disabled])')?.focus({preventScroll:true});
+      return;
+    }
+    if(panel.contains(document.activeElement)){
+      const opener = openers.get(panel);
+      const target = opener?.isConnected && opener.getClientRects().length ? opener : $(fallback);
+      target?.focus({preventScroll:true});
+      if(panel.contains(document.activeElement)) document.activeElement.blur();
+    }
+    openers.delete(panel);
+    panel.inert = true;
+    panel.setAttribute('aria-hidden', 'true');
+    panel.classList.remove('is-open');
+  }
+
   function openDrawer(on){
-    const dim = $('.m-dim');
-    const dr  = $('.m-drawer');
-    if(dim) dim.classList.toggle('is-open', !!on);
-    if(dr){ dr.classList.toggle('is-open', !!on); dr.inert = !on; }
-    if(dim) dim.setAttribute('aria-hidden', on ? 'false' : 'true');
-    if(dr)  dr.setAttribute('aria-hidden', on ? 'false' : 'true');
+    $('.m-dim')?.classList.toggle('is-open', on);
+    setOverlay($('.m-drawer'), on, '.m-nav[data-action="menu"]');
   }
 
   let searchParent = null;
@@ -434,8 +452,7 @@
     searchParent = on ? parentId : null;
     const sheet = $('#mSearchSheet');
     if(!sheet) return;
-    sheet.classList.toggle('is-open', !!on);
-    sheet.setAttribute('aria-hidden', on ? 'false' : 'true');
+    setOverlay(sheet, on, '.m-nav[data-action="search"]');
     if(on){
       const inp = $('#mSearchInput');
       if(inp){ inp.value=''; if (!searchParent) inp.focus(); }
@@ -1011,8 +1028,7 @@ document.addEventListener('click', (e)=>{
     _mBulkContext = { parent, pSex, defLastName, patronymic: pSex === 'M' ? K.patronymicFromFather(parent) : '' };
     if($('#mBulkBar')) $('#mBulkBar').hidden = false;
     renderMobileBulkRows(safeCount, safeCount > 1 ? [] : undefined);
-    m.classList.add('is-open');
-    m.setAttribute('aria-hidden', 'false');
+    setOverlay(m, true);
     document.body.classList.add('m-modal-open');
     m.querySelector('.m-form').scrollTop = 0;
     if(safeCount === 1) $('#mAddName').focus({preventScroll:true});
@@ -1058,8 +1074,7 @@ document.addEventListener('click', (e)=>{
     if($('#mAddPhotoFile')) $('#mAddPhotoFile').value = '';
     if($('#mAddNote')) $('#mAddNote').value = p.note || '';
     setMobilePhotoPreview(photoVal);
-    m.classList.add('is-open');
-    m.setAttribute('aria-hidden', 'false');
+    setOverlay(m, true);
     document.body.classList.add('m-modal-open');
     m.querySelector('.m-form').scrollTop = 0;
     $('#mAddName').focus({preventScroll:true});
@@ -1069,8 +1084,7 @@ document.addEventListener('click', (e)=>{
     cancelPhoto();
     const m = $('#mAddModal');
     if(!m) return;
-    m.classList.remove('is-open');
-    m.setAttribute('aria-hidden', 'true');
+    setOverlay(m, false);
     document.body.classList.remove('m-modal-open');
     _addParentId = null;
     _editPersonId = null;
@@ -1299,15 +1313,13 @@ document.addEventListener('click', (e)=>{
     const m = $('#mConfirmModal');
     if(!m) { if(confirm(`Ջնջե՞լ՝ ${label} ?`)) quickDeletePerson(_confirmDeleteId); return; }
     $('#mConfirmText').textContent = `Ջնջե՞լ՝ ${label}։`;
-    m.classList.add('is-open');
-    m.setAttribute('aria-hidden', 'false');
+    setOverlay(m, true);
     document.body.classList.add('m-modal-open');
   }
   function closeDeleteConfirm(){
     const m = $('#mConfirmModal');
     if(!m) return;
-    m.classList.remove('is-open');
-    m.setAttribute('aria-hidden', 'true');
+    setOverlay(m, false);
     document.body.classList.remove('m-modal-open');
     _confirmDeleteId = null;
   }
@@ -1393,7 +1405,7 @@ document.addEventListener('click', (e)=>{
       }
     }catch{}
   }
-  // Mobile views: Card ("focus"), Roots ("roots"), Fan ("fan"). Legacy oak ("radial") is disabled on mobile.
+  // Mobile views: Card ("focus"), Roots ("roots"), Fan ("fan").
   function createMobileFoldState(){
     let key, parents = new Map(), counts = new Map(), foldable = new Set(), closed = new Set();
     let lastChildren = new Map();
@@ -1450,18 +1462,13 @@ document.addEventListener('click', (e)=>{
   }
   const rootsFold = createMobileFoldState();
   const fanFold = createMobileFoldState();
-  const mobileOak = window.FTBotanical ? window.FTBotanical.createState() : null;
-  const activeFoldState = (m) => {
-    const view = m ?? getMobileView();
-    if(view === 'radial') return mobileOak;
-    return view === 'fan' ? fanFold : rootsFold;
-  };
+  const activeFoldState = (mode = getMobileView()) => mode === 'fan' ? fanFold : rootsFold;
   const RVIEW = { x: 0, y: 0, scale: 0.55, fit: 0.55, manual: false, box: null };
-  let lastModel = null;
 
   function getMobileView(){
     const saved = localStorage.getItem(LS.VIEW);
-    if(saved === 'focus' || saved === 'radial' || saved === 'roots' || saved === 'fan') return saved;
+    if(saved === 'radial') return 'roots'; // Migrate the old mobile preference.
+    if(saved === 'focus' || saved === 'roots' || saved === 'fan') return saved;
     return getPeople().length >= 6 ? 'roots' : 'focus';
   }
 
@@ -1511,7 +1518,7 @@ document.addEventListener('click', (e)=>{
       resetView();
       RVIEW.manual = false;
       renderMobileLineageDrawer();
-      renderActiveTree({ resetRadial: true, readable: getMobileView() !== 'radial' });
+      renderActiveTree({ resetRadial: true });
     };
 
     const makeItem = (name, count, color, isAct, onClick) => {
@@ -1559,7 +1566,7 @@ document.addEventListener('click', (e)=>{
   }
 
   function setMobileView(mode, opts = {}){
-    const next = (mode === 'radial' || mode === 'roots' || mode === 'fan' || mode === 'focus') ? mode : 'roots';
+    const next = (isTreeMode(mode) || mode === 'focus') ? mode : 'roots';
     closeLineagePopover();
     try{ localStorage.setItem(LS.VIEW, next); }catch{}
     $('#mFocusTree')?.classList.toggle('hidden', next !== 'focus');
@@ -1573,10 +1580,10 @@ document.addEventListener('click', (e)=>{
       btn.setAttribute('aria-pressed', String(on));
     });
     if(opts.render !== false){
+      clearTimeout(focusTimer);
       renderMobileLineageDrawer();
       renderActiveTree({
         resetRadial: opts.resetRadial !== false,
-        readable: next !== 'radial' && opts.readable !== false,
         highlightId: localStorage.getItem(LS.FOCUS),
       });
     }
@@ -1604,7 +1611,7 @@ document.addEventListener('click', (e)=>{
     if(pct && pct.textContent !== label) pct.textContent = label;
   }
 
-  function fitRadialView(opts = {}){
+  function fitRadialView(){
     const wrap = $('#mRadialTree');
     const vp = $('#mRadialViewport');
     if(!wrap || !vp) return;
@@ -1617,42 +1624,40 @@ document.addEventListener('click', (e)=>{
     }else{
       RVIEW.box = { x: bb.x, y: bb.y, width: bb.width, height: bb.height };
     }
-    const mode = getMobileView();
-    const fitScale = Math.max(0.05, Math.min(1.12, Math.min((W - 22) / bb.width, (H - 86) / bb.height)));
-    RVIEW.fit = fitScale;
-    const readableTarget = mode === 'fan' ? 0.44 : mode === 'roots' ? 0.54 : 0;
-    if(opts.readable && readableTarget > 0 && fitScale < readableTarget && lastModel?.layoutRootId){
-      const rootPt = window.FT_NODE_POS?.get?.(String(lastModel.layoutRootId));
-      RVIEW.scale = readableTarget;
-      if(rootPt){
-        RVIEW.x = W / 2 - rootPt.x * RVIEW.scale;
-        RVIEW.y = (mode === 'fan' ? H * 0.72 : H * 0.68) - rootPt.y * RVIEW.scale;
-      }else{
-        RVIEW.x = W / 2 - (bb.x + bb.width / 2) * RVIEW.scale;
-        RVIEW.y = (H - 58) / 2 - (bb.y + bb.height / 2) * RVIEW.scale;
-      }
-    }else{
-      RVIEW.scale = fitScale;
-      RVIEW.x = W / 2 - (bb.x + bb.width / 2) * RVIEW.scale;
-      RVIEW.y = (H - 56) / 2 - (bb.y + bb.height / 2) * RVIEW.scale;
-    }
+    // Fit the actual rendered bounds between the lineage chip and the zoom dock.
+    const top = $('#mLineageChip')?.hidden ? 12 : 54;
+    const bottom = Math.max(top + 1, H - ($('#mRadialZoomBar')?.offsetHeight || 46) - 24);
+    const fitScale = Math.max(.001, Math.min(1.12, (W - 24) / bb.width, (bottom - top) / bb.height));
+    RVIEW.fit = RVIEW.scale = fitScale;
+    RVIEW.x = W / 2 - (bb.x + bb.width / 2) * fitScale;
+    RVIEW.y = (top + bottom) / 2 - (bb.y + bb.height / 2) * fitScale;
     RVIEW.manual = false;
     applyRadialView();
   }
 
-  function focusFamily(id, opening){
+  // A fan can open sideways. Frame the parent and its immediate children
+  // using their label bounds instead of assuming descendants are above it.
+  function focusFamily(id){
     const wrap = $('#mRadialTree');
-    const pt = window.FT_NODE_POS?.get?.(String(id));
-    if(!wrap || !pt) return;
-    const W = wrap.clientWidth, H = wrap.clientHeight;
-    if(!W || !H) return;
-    const mode = getMobileView();
-    const minScale = mode === 'fan' ? 0.48 : 0.50;
-    const targetScale = opening ? Math.max(minScale, Math.min(RVIEW.scale, 0.78)) : RVIEW.scale;
-    RVIEW.scale = Math.min(3.4, Math.max(targetScale, RVIEW.scale < 0.35 ? minScale : RVIEW.scale));
-    RVIEW.x = W / 2 - pt.x * RVIEW.scale;
-    const anchorY = opening ? H * 0.66 : (H - 54) * 0.50;
-    RVIEW.y = anchorY - pt.y * RVIEW.scale;
+    const family = new Set([String(id)]);
+    for(const child of activeFoldState().childrenOf.get(String(id)) || []) family.add(String(child.id));
+    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    for(const node of wrap.querySelectorAll('[data-person-id]')){
+      if(!family.has(node.dataset.personId)) continue;
+      const point = window.FT_NODE_POS.get(node.dataset.personId);
+      if(!point) continue;
+      const box = node.getBBox();
+      left = Math.min(left, point.x + box.x);
+      top = Math.min(top, point.y + box.y);
+      right = Math.max(right, point.x + box.x + box.width);
+      bottom = Math.max(bottom, point.y + box.y + box.height);
+    }
+    if(!Number.isFinite(left)) return fitRadialView();
+    const start = $('#mLineageChip')?.hidden ? 12 : 54;
+    const width = wrap.clientWidth, height = wrap.clientHeight - start - 74;
+    RVIEW.scale = Math.min(1.12, (width - 26) / (right - left), Math.max(60, height) / (bottom - top));
+    RVIEW.x = width / 2 - (left + right) * RVIEW.scale / 2;
+    RVIEW.y = start + height / 2 - (top + bottom) * RVIEW.scale / 2;
     RVIEW.manual = true;
     applyRadialView();
   }
@@ -1709,7 +1714,7 @@ document.addEventListener('click', (e)=>{
       if(!pointers.size){ start = ptOf(e); drag = false; }
       else drag = true;
       pointers.set(e.pointerId, ptOf(e));
-      if(!e.target.closest('.node,.r-node,.r-daughter-chip,.collapse-badge,.m-fold-pill,.wood-person,.wood-fold')){
+      if(!e.target.closest('.node,.r-node,.r-daughter-chip,.collapse-badge,.m-fold-pill')){
         try{ wrap.setPointerCapture(e.pointerId); }catch{}
       }
     });
@@ -1746,7 +1751,7 @@ document.addEventListener('click', (e)=>{
 
     $('#mZoomIn')?.addEventListener('click', () => zoomRadialBy(1.32));
     $('#mZoomOut')?.addEventListener('click', () => zoomRadialBy(1 / 1.32));
-    $('#mZoomFit')?.addEventListener('click', () => fitRadialView({ readable: false }));
+    $('#mZoomFit')?.addEventListener('click', () => fitRadialView());
     $('#mBranchFoldBtn')?.addEventListener('click', (e) => {
       e.stopPropagation();
       const pop = $('#mLineagePopover');
@@ -1781,7 +1786,22 @@ document.addEventListener('click', (e)=>{
     const st = activeFoldState();
     const opening = st.toggle(id);
     renderRadialTree({ keepTransform: true, resetRadial: false });
-    focusFamily(id, opening);
+    if(opening) focusFamily(id);
+    else fitRadialView();
+  }
+
+  // Two short branches per tier, leaving a clear channel for the next tier.
+  function portraitCrown(tips, lower, limbs){
+    let base = 0;
+    for(let i = 0; i < tips.length; i += 2){
+      const pair = tips.slice(i, i + 2);
+      pair.forEach((kid, j) => {
+        const x = pair.length === 1 && !limbs ? 0 : (j ? 139 : -139);
+        lower.push({kid, x, rise: base + 218, base});
+      });
+      base += 178;
+    }
+    return base;
   }
 
   function renderMobileRootsTree(vp, defs, model, fold){
@@ -1789,7 +1809,7 @@ document.addEventListener('click', (e)=>{
     const { width, partnerStep: SPOUSE_GAP } = window.FTScheme;
     const SHIFT = { x: 0, y: 0 };
     const visChildren = buildVisChildren(model, fold);
-    const pos = window.FTScheme.roots(layoutRootId, visChildren, attachedPartners);
+    const pos = window.FTScheme.roots(layoutRootId, visChildren, attachedPartners, RVIEW.portrait ? portraitCrown : undefined);
     const colorOf = (id) => (id === chosenPatriarchId || id === layoutRootId ? '#f5c96a' : (branchOfPerson.get(id)?.color || '#55C9A5'));
     const splitName = (nm) => window.FTRadial.splitName2(nm);
     const fmtDates = (p, dead) => window.FTRadial.formatDates(p, dead);
@@ -1847,7 +1867,7 @@ document.addEventListener('click', (e)=>{
       }
       const tip = y2 + textBottom(child);
       const dx = x2 - sx, dy = sy - tip;
-      const bend = Math.abs(dx) < 35 ? 24 : dx * 0.08;
+      const bend = dx * .08;
       const thickness = Math.max(2.5, 10 - a.depth * 1.5);
       const start = sy - Math.min(dy * 0.46, 72);
       const end = tip + dy * 0.52;
@@ -1980,6 +2000,11 @@ document.addEventListener('click', (e)=>{
         btn.addEventListener('keydown', (e) => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); onFold(e); } });
         g.appendChild(btn);
       }
+      g.addEventListener('keydown', e => {
+        if(e.target !== g || e.repeat || !['Enter',' '].includes(e.key)) return;
+        e.preventDefault();
+        openMobilePersonSheet(p);
+      });
       g.addEventListener('click', (e) => {
         e.stopPropagation();
         try{ localStorage.setItem(LS.FOCUS, id); }catch{}
@@ -1991,10 +2016,52 @@ document.addEventListener('click', (e)=>{
     window.FT_LAST_COUNT = nodePositions.size;
   }
 
+  // The first generation fits a tall half-ellipse on phones. Expanded families
+  // and partner groups continue to use the full multi-generation fan layout.
+  function portraitFan(vp, model, state, children){
+    const {layoutRootId: root, graph, branchOfPerson} = model;
+    const links = svgEl('g', {class:'links'});
+    const nodes = svgEl('g', {class:'nodes'});
+    const colorOf = id => branchOfPerson.get(id)?.color || '#55C9A5';
+    const ctx = {graph, K, chosenPatriarchId:root, colorOf, descCount:new Map(), state};
+    const pos = new Map([[root, {x:0, y:0}]]);
+    const rows = Math.ceil(children.length / 2);
+    const radius = Math.max(265, 140 + rows * 100);
+    const arc = svgEl('path', {class:'m-fan-arc', d:`M-180 -125 Q-180 -${radius} 0 -${radius} Q180 -${radius} 180 -125`});
+    links.append(arc);
+    children.forEach((child, index) => {
+      const id = String(child.id);
+      const rank = Math.min(index, children.length - index - 1);
+      const side = Math.sign(index - (children.length - 1) / 2);
+      const x = side * (180 - 36 * rank / Math.max(1, rows - 1));
+      const y = side ? -(150 + rank * 100) : -radius;
+      const path = svgEl('path', {
+        class:'m-fan-ray', stroke:colorOf(id),
+        d:'M0 0 Q'+(x * .12)+' '+(y * .89)+' '+x+' '+y
+      });
+      links.append(path);
+      pos.set(id,{x,y});
+      nodes.append(window.FTRadial.buildRadialNode(ctx,id,x,y,Math.atan2(y,x),1,false,false));
+    });
+    nodes.append(window.FTRadial.buildRadialNode(ctx,root,0,0,-Math.PI/2,0,false,false));
+    vp.append(links,nodes);
+    window.FT_NODE_POS = pos;
+    window.FT_LAST_COUNT = pos.size;
+  }
+
   function renderMobileFanTree(vp, defs, model, fold){
     const visChildren = buildVisChildren(model, fold);
-    // Keep depth-1 brothers evenly balanced around the semicircular fan even when one branch opens!
-    window.FTRadial.renderRadialOrFan({
+    const kids = visChildren.get(model.layoutRootId) || [];
+    const state = {
+      onInfo(person){
+        if(!document.documentElement.classList.contains('gen-controls-hidden')) openMobilePersonSheet(person);
+      },
+    };
+    if(RVIEW.portrait && kids.length > 2 &&
+       visChildren.size === kids.length + 1 &&
+       ![...visChildren.keys()].some(id => model.attachedPartners.get(id)?.length)){
+      portraitFan(vp, model, state, kids);
+    }else window.FTRadial.renderRadialOrFan({
       mode: 'fan',
       group: vp,
       defs,
@@ -2008,13 +2075,7 @@ document.addEventListener('click', (e)=>{
       attachedPartners: model.attachedPartners,
       extraParentLinks: model.extraParentLinks,
       minRootWeight: 6,
-      state: {
-        canQuickEdit: () => false,
-        onInfo: (person) => {
-          try{ localStorage.setItem(LS.FOCUS, String(person.id)); }catch{}
-          if(!document.documentElement.classList.contains('gen-controls-hidden')) openMobilePersonSheet(person);
-        },
-      },
+      state,
     });
     // Decorate every foldable node with its real total descendant count & clickable +N / −N pill,
     // positioned clear of both the node name and any adjacent wife dot/label!
@@ -2034,12 +2095,16 @@ document.addEventListener('click', (e)=>{
       }
       const txt = (isClosed ? '+' : '\u2212') + total;
       const bw = Math.max(40, 18 + txt.length * 8.5);
-      const bh = 24;
+      const bh = 32;
       let px = 0, py = 0;
       if(isFounderSon && pill){
         const rightEdge = Number(pill.getAttribute('x')) + Number(pill.getAttribute('width'));
         px = rightEdge - bw / 2 + 8;
-        py = Number(pill.getAttribute('y')) + Number(pill.getAttribute('height')) + 2;
+        py = Number(pill.getAttribute('y')) + Number(pill.getAttribute('height')) + 10;
+        if(!isClosed){
+          px = Number(pill.getAttribute('x')) + bw / 2;
+          py = Number(pill.getAttribute('y')) - 10;
+        }
       }else if(node.classList.contains('is-patriarch')){
         px = 0;
         py = 72;
@@ -2063,7 +2128,7 @@ document.addEventListener('click', (e)=>{
         role: 'button',
         tabindex: '0',
         'aria-expanded': String(!isClosed),
-        'aria-label': tr(isClosed ? 'expandBranch' : 'collapseBranch'),
+        'aria-label': tr(isClosed ? 'expandBranch' : 'collapseBranch') + ' · ' + K.getFullName(model.graph.byId.get(id)) + ' · ' + total,
         transform: `translate(${px.toFixed(1)},${py.toFixed(1)})`,
       });
       btn.append(
@@ -2077,42 +2142,6 @@ document.addEventListener('click', (e)=>{
     });
   }
 
-  function renderMobileOakTree(vp, model, opts){
-    if(!window.FTBotanical || !mobileOak) return;
-    mobileOak.sync(model);
-    if(opts.highlightId) mobileOak.reveal(opts.highlightId);
-    const options = {
-      K, narrow: ($('#mRadialTree')?.clientWidth || 390) < 720,
-      selected: opts.highlightId || localStorage.getItem(LS.FOCUS),
-      select: (person) => {
-        options.selected = String(person.id);
-        try{ localStorage.setItem(LS.FOCUS, options.selected); }catch{}
-        if(!document.documentElement.classList.contains('gen-controls-hidden')) openMobilePersonSheet(person);
-      },
-      toggle(id, keyboard){
-        const prev = window.FT_NODE_POS?.get?.(String(id));
-        const anchor = prev ? { x: RVIEW.x + prev.x * RVIEW.scale, y: RVIEW.y + prev.y * RVIEW.scale } : null;
-        mobileOak.toggle(id);
-        paint();
-        const next = window.FT_NODE_POS?.get?.(String(id));
-        if(anchor && next){
-          RVIEW.x = anchor.x - next.x * RVIEW.scale;
-          RVIEW.y = anchor.y - next.y * RVIEW.scale;
-          RVIEW.manual = true;
-          applyRadialView();
-        }
-        syncFoldAllButton();
-        if(keyboard) vp.querySelector('[data-person-id="' + CSS.escape(id) + '"] .wood-fold')?.focus({ preventScroll: true });
-      },
-    };
-    function paint(){
-      const fragment = document.createDocumentFragment();
-      window.FT_NODE_POS = window.FTBotanical.render(fragment, model, mobileOak, options);
-      vp.replaceChildren(fragment);
-    }
-    paint();
-  }
-
   function renderRadialTree(opts = {}){
     const svg = $('#mRadialSvg');
     const vp = $('#mRadialViewport');
@@ -2122,6 +2151,7 @@ document.addEventListener('click', (e)=>{
 
     const mode = getMobileView();
     if(!isTreeMode(mode)) return;
+    RVIEW.portrait = wrap.clientHeight > wrap.clientWidth;
     svg.setAttribute('data-mview', mode);
     wrap.setAttribute('data-mview', mode);
 
@@ -2141,18 +2171,6 @@ document.addEventListener('click', (e)=>{
     defs.replaceChildren();
     vp.replaceChildren();
     if(!model) return;
-    lastModel = model;
-
-    if(mode === 'radial'){
-      renderMobileOakTree(vp, model, opts);
-      syncFoldAllButton();
-      if(opts.resetRadial || !opts.keepTransform || !RVIEW.manual){
-        fitRadialView({ readable: false });
-      }else{
-        applyRadialView();
-      }
-      return;
-    }
 
     const fold = activeFoldState(mode);
     fold.sync(model);
@@ -2163,7 +2181,10 @@ document.addEventListener('click', (e)=>{
     syncFoldAllButton();
 
     if(opts.resetRadial || !opts.keepTransform || !RVIEW.manual){
-      fitRadialView({ readable: opts.readable !== false });
+      fitRadialView();
+      if(opts.highlightId && String(opts.highlightId) !== model.layoutRootId && RVIEW.scale < .38){
+        focusRadialPerson(String(opts.highlightId));
+      }
     }else{
       applyRadialView();
     }
@@ -2173,8 +2194,7 @@ document.addEventListener('click', (e)=>{
   function closePersonSheet(){
     const sh = $('#mPersonSheet');
     if(!sh) return;
-    sh.classList.remove('is-open');
-    sh.setAttribute('aria-hidden', 'true');
+    setOverlay(sh, false);
     document.body.classList.remove('m-modal-open');
     _sheetPersonId = null;
   }
@@ -2233,9 +2253,7 @@ document.addEventListener('click', (e)=>{
     if(tbBtn){
       const st = activeFoldState();
       const mode = getMobileView();
-      const showTb = isTreeMode(mode) && st && (mode === 'radial'
-        ? (id !== lastModel?.layoutRootId && st.count(id) > 0)
-        : (id !== st.rootId() && st.hasKids(id)));
+      const showTb = isTreeMode(mode) && id !== st.rootId() && st.hasKids(id);
       tbBtn.hidden = !showTb;
       if(showTb){
         const cnt = st.count(id);
@@ -2245,8 +2263,7 @@ document.addEventListener('click', (e)=>{
     $('#mPsDelete').hidden = !canDel;
 
     const sh = $('#mPersonSheet');
-    sh.classList.add('is-open');
-    sh.setAttribute('aria-hidden', 'false');
+    setOverlay(sh, true);
     document.body.classList.add('m-modal-open');
   }
 
@@ -2409,8 +2426,7 @@ document.addEventListener('click', (e)=>{
     }
     const passInp = $('#mCollabPass');
     if(passInp && !passInp.value) passInp.value = genMobilePass();
-    m.classList.add('is-open');
-    m.setAttribute('aria-hidden', 'false');
+    setOverlay(m, true);
     document.body.classList.add('m-modal-open');
     if(window.FTUsers?.listCollaborators){
       const st = $('#mCollabStatus');
@@ -2429,8 +2445,7 @@ document.addEventListener('click', (e)=>{
   function closeMobileCollabModal(){
     const m = $('#mCollabModal');
     if(!m) return;
-    m.classList.remove('is-open');
-    m.setAttribute('aria-hidden', 'true');
+    setOverlay(m, false);
     document.body.classList.remove('m-modal-open');
   }
 
@@ -2715,12 +2730,7 @@ document.addEventListener('click', (e)=>{
       const id = _sheetPersonId;
       closePersonSheet();
       if(!id || !isTreeMode()) return;
-      if(getMobileView() === 'radial' && mobileOak){
-        mobileOak.toggle(id);
-        renderRadialTree({ keepTransform: true, resetRadial: false });
-      }else{
-        mobileToggleFamily(id);
-      }
+      mobileToggleFamily(id);
     });
     $('#mPsEdit')?.addEventListener('click', ()=>{
       const id = _sheetPersonId;
@@ -2852,12 +2862,15 @@ document.addEventListener('click', (e)=>{
     // render after first frame so layout has sizes
     requestAnimationFrame(()=>{ renderActiveTree({ resetRadial: true }); });
     if(window.ResizeObserver){
-      new ResizeObserver(()=>renderFocusTree()).observe($('#mFocusTree'));
       new ResizeObserver(()=>{
-        if(isTreeMode()){
-          if(!$('#mRadialViewport')?.childElementCount) renderRadialTree({ resetRadial: true, readable: true });
-          else if(!RVIEW.manual) fitRadialView({ readable: true });
-        }
+        if(!isTreeMode()) renderFocusTree();
+      }).observe($('#mFocusTree'));
+      new ResizeObserver(([entry])=>{
+        const {width, height} = entry.contentRect;
+        if(!isTreeMode() || !width || !height) return;
+        if(!$('#mRadialViewport')?.childElementCount || RVIEW.portrait !== (height > width)){
+          renderRadialTree({ resetRadial: true });
+        }else if(!RVIEW.manual) fitRadialView();
       }).observe($('#mRadialTree'));
     }else window.addEventListener('resize', ()=>renderActiveTree({ keepTransform: true }));
   }

@@ -360,8 +360,14 @@ body.mobile-tree .m-btn.danger { background: #ae354a; color: white; }
   .mobile-tree .m-title-name { font-size: 13.5px; }
   .m-mode-btn { padding: 6px 6px; font-size: 11px; }
 }
-body.mobile-tree:not(.bg-dark) .m-tree-radial[data-mview="radial"] {
-  background: linear-gradient(95deg, #B8E3F3 0%, #DFEDE5 50%, #FFF3D6 100%);
+#mRadialSvg .m-fan-arc { fill: none; stroke: var(--ring-line); stroke-width: 2; }
+#mRadialSvg .m-fan-ray { fill: none; stroke-width: 4; stroke-linecap: round; opacity: .86; }
+.gen-controls-hidden #mRadialSvg .m-fold-pill { visibility: hidden; pointer-events: none; }
+@media (max-width: 360px) {
+  .mobile-tree .m-zoom-bar { right: 8px; gap: 0; }
+  .mobile-tree .m-zoom-btn { width: 33px; }
+  .mobile-tree .m-zoom-pct { min-width: 35px; }
+  .mobile-tree .m-fold-all-btn { padding-inline: 9px; max-width: calc(100% - 218px); }
 }
 body.mobile-tree:has(.m-drawer.is-open, .m-sheet.is-open, .m-modal.is-open) #gen-eye {
   opacity: 0 !important;
@@ -738,7 +744,8 @@ body.bg-dark #mRadialSvg .r-daughter-label { fill: #fbcfe8; }
   stroke-width: 3px;
   stroke-linejoin: round;
 }
-#mRadialSvg .node .family-name { font-size: 14px; font-weight: 500; fill: var(--surname); }
+#mRadialSvg .node .given-name { font-size: 20px; }
+#mRadialSvg .node .family-name { font-size: 16px; font-weight: 500; fill: var(--surname); }
 #mRadialSvg .node .life-dates { font-size: 13px; font-weight: 500; fill: var(--date); font-variant-numeric: tabular-nums; }
 #mRadialSvg .node .monogram { fill: var(--name); font-size: 24px; font-weight: 700; stroke: none; }
 #mRadialSvg .node .scheme-generation { fill: var(--date); font-size: 12px; font-weight: 650; }

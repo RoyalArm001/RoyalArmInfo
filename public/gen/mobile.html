@@ -19,8 +19,7 @@
     #account-loading{position:fixed;inset:0;z-index:999999;display:grid;place-content:center;text-align:center;gap:16px;padding:24px;background:#0a2326;color:#e2fff0;font:16px/1.55 sans-serif}
     #account-loading a{color:#87e8c2}
   </style>
-  <link rel="stylesheet" href="/gen/assets/css/mobile.tree.css?v=13">
-  <link rel="stylesheet" href="/gen/assets/css/botanical.css?v=13">
+  <link rel="stylesheet" href="/gen/assets/css/mobile.tree.css?v=14">
   <link rel="stylesheet" href="/gen/assets/css/tree-view.css?v=1">
 </head>
 <body class="ft-mobile mobile-tree">
@@ -36,7 +35,6 @@
   </div>
   <div id="mModeBar" class="m-mode-bar" role="group" aria-label="Ցուցադրման ռեժիմ">
     <button type="button" class="m-mode-btn is-active" data-mview="focus" aria-pressed="true" data-gen-i18n="mobileViewCard">Քարտ</button>
-    <button type="button" class="m-mode-btn" data-mview="radial" aria-pressed="false" data-gen-i18n="mobileViewTree">Ծառ</button>
     <button type="button" class="m-mode-btn" data-mview="roots" aria-pressed="false" data-gen-i18n="layoutRoots">Արմատ</button>
     <button type="button" class="m-mode-btn" data-mview="fan" aria-pressed="false" data-gen-i18n="layoutFan">Հովհար</button>
   </div>
@@ -58,7 +56,7 @@
   </div>
   <!-- Mobile Roots & Fan canvas -->
   <div id="mRadialTree" class="m-tree-radial hidden" aria-label="Տոհմածառ">
-    <svg id="mRadialSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Տոհմածառ">
+    <svg id="mRadialSvg" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Տոհմածառ">
       <g id="mRadialViewport"></g>
     </svg>
     <div id="mLineagePopover" class="m-ln-popover" role="menu" aria-label="Ազգեր" hidden></div>
@@ -87,7 +85,7 @@
   </button>
 </nav>
 <!-- Search Sheet -->
-<div class="m-sheet" id="mSearchSheet" role="dialog" aria-label="Որոնում" aria-hidden="true">
+<div class="m-sheet" inert id="mSearchSheet" role="dialog" aria-label="Որոնում" aria-hidden="true">
   <div class="m-sheet-backdrop" data-action="close-search"></div>
   <div class="m-sheet-card">
     <div class="m-sheet-head">
@@ -185,13 +183,12 @@
 <script src="/gen/assets/js/core/radial.js?v=v2"></script>
 <script src="/gen/assets/js/core/scheme.js?v=4"></script>
 <script src="/gen/assets/js/core/tree-view.js?v=1"></script>
-<script src="/gen/assets/js/core/botanical.js?v=14"></script>
 <script src="/gen/assets/js/core/update-watch.js?v=1"></script>
-<script src="/gen/assets/js/mobile.app.js?v=mob8"></script>
+<script defer src="/gen/assets/js/mobile.app.js?v=mob9"></script>
 <script src="/gen/assets/js/register-sw.js?v=2"></script>
 
   <!-- Add / Edit Person Modal -->
-  <div id="mAddModal" class="m-modal" aria-hidden="true">
+  <div id="mAddModal" class="m-modal" inert aria-hidden="true">
     <div class="m-modal-dim"></div>
     <div class="m-modal-sheet" role="dialog" aria-modal="true" aria-labelledby="mAddTitle">
       <h3 id="mAddTitle">Ավելացնել երեխա</h3>
@@ -278,7 +275,7 @@
   </div>
 
   <!-- Confirm Delete Modal -->
-  <div id="mConfirmModal" class="m-modal" aria-hidden="true">
+  <div id="mConfirmModal" class="m-modal" inert aria-hidden="true">
     <div class="m-modal-dim"></div>
     <div class="m-modal-sheet" role="dialog" aria-modal="true" aria-labelledby="mConfirmText">
       <h3 id="mConfirmText">Ջնջե՞լ</h3>
@@ -290,7 +287,7 @@
   </div>
 
   <!-- Mobile Lineage Share Sheet -->
-  <div id="mShareModal" class="m-modal" aria-hidden="true">
+  <div id="mShareModal" class="m-modal" inert aria-hidden="true">
     <div class="m-modal-dim" id="mShareDim"></div>
     <div class="m-modal-sheet" role="dialog" aria-modal="true" aria-labelledby="mShareTitle">
       <h3 id="mShareTitle">Կիսվել ազգով</h3>

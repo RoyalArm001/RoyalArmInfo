@@ -314,7 +314,7 @@ test("FTAppPerm.canEdit enforces viewer & scoped collaborator boundaries", () =>
   assert.equal(canEdit(fullCollab, pRoot), true);
 });
 
-test("mobile circular view and desktop collaborator UI wire cleanly without inline scripts", () => {
+test("mobile charts and desktop collaborator UI wire cleanly without inline scripts", () => {
   const mobileHtml = readFileSync(new URL("../public/gen/mobile.html", import.meta.url), "utf8");
   const indexHtml = readFileSync(new URL("../public/gen/index.html", import.meta.url), "utf8");
   for (const id of ["mModeBar", "mRadialTree", "mRadialSvg", "mPersonSheet"]) {
@@ -326,4 +326,16 @@ test("mobile circular view and desktop collaborator UI wire cleanly without inli
   assert.match(indexHtml, /core\/radial\.js/);
   assert.match(indexHtml, /id="btn-collab-users"/);
   assert.equal(/<script(?![^>]*\bsrc=)[^>]*>/i.test(mobileHtml), false);
+  assert.doesNotMatch(mobileHtml, /\son\w+\s*=|\bhref\s*=\s*["']javascript:/i);
+  for (const [, src, body] of mobileHtml.matchAll(/<script\b[^>]*\bsrc="([^"]+)"[^>]*>([\s\S]*?)<\/script>/gi)) {
+    assert.match(src, /^\/gen\/assets\/js\//);
+    assert.equal(body.trim(), "");
+  }
+  assert.deepEqual([...mobileHtml.matchAll(/data-mview="([^"]+)"/g)].map(m => m[1]), ["focus", "roots", "fan"]);
+  assert.doesNotMatch(mobileHtml, /botanical\.(css|js)/);
+  assert.match(mobileHtml, /<aside class="m-drawer"[^>]*>[\s\S]*?id="mAccessBannerSlot"[\s\S]*?<\/aside>/);
+  for (const [tag] of mobileHtml.matchAll(/<(?:div|aside) class="m-(?:drawer|sheet|modal)"[^>]*>/g)) {
+    assert.match(tag, /\binert\b/);
+    assert.match(tag, /aria-hidden="true"/);
+  }
 });
